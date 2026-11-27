@@ -1,11 +1,17 @@
 #ifndef FUNC_H
 #define FUNC_H
+#include <QString>
 class QBoxLayout;
 class QWidget;
 inline const int MainWindowWidgetCount=3;
 extern int mainWindowSplitterLength[MainWindowWidgetCount];
 int findWidgetIndexInLayout(QBoxLayout* layout, QWidget* widget);
 extern QRect mainwindowGeometry;
+
+/// Last folders used by the merge pairing window ("mergeARoot" / "mergeBRoot").
+/// A is only a fallback: the folder the editor has open wins when there is one.
+extern QString mergeARoot;
+extern QString mergeBRoot;
 
 // 字体注册随 S5 搬进 common/ui/fonts.*,两程序共用。
 #include "fonts.h"

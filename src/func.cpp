@@ -5,8 +5,11 @@
 #include "pch.h"
 #include"mainwindow.h"
 
-void setStyleSheetOnce(QWidget* widget,const QString& sheet)
-{
+/// The merge pairing window's last two folders, persisted in config.json.
+QString mergeARoot;
+QString mergeBRoot;
+
+void setStyleSheetOnce(QWidget* widget,const QString& sheet){
     if (!widget)
         return;
     static const char* const kLastSheet = "teLastStyleSheet";
@@ -170,6 +173,10 @@ int load_config(){
         configObj = doc.object();
 
         defaultPath = configObj.value("defaultPath").toString();
+        // Optional: a config written before the merge window stored them simply
+        // leaves both empty, which the window treats as "nothing remembered".
+        mergeARoot = configObj.value("mergeARoot").toString();
+        mergeBRoot = configObj.value("mergeBRoot").toString();
 
         if(configObj.contains("nsfwMode"))
             nsfwMode = configObj.value("nsfwMode").toInt();
@@ -268,6 +275,10 @@ int save_config() {
     configObj.insert("autoSaveSecs", autoSaveSec);
 
     configObj.insert("defaultPath", defaultPath);
+    if (!mergeARoot.isEmpty())
+        configObj.insert("mergeARoot", mergeARoot);
+    if (!mergeBRoot.isEmpty())
+        configObj.insert("mergeBRoot", mergeBRoot);
 
     QJsonArray customTags;
     if (custom_controls)

@@ -264,13 +264,27 @@ tePictureListView::~tePictureListView(){
 }
 
 void tePictureListView::selectNext(){
-    if(auto selections = selectionModel()->selectedRows();!selections.empty()&&selections[0].row()<model()->rowCount())
-        selectionModel()->select(model()->index(selections[0].row()+1,0),QItemSelectionModel::ClearAndSelect);
+    if(auto selections = selectionModel()->selectedRows();!selections.empty()){
+        // Merge mode hides the pictures that take no part in the review; the
+        // keyboard has to skip them instead of landing on an invisible row.
+        for(int row=selections[0].row()+1;row<model()->rowCount();++row){
+            if(isRowHidden(row))
+                continue;
+            selectionModel()->select(model()->index(row,0),QItemSelectionModel::ClearAndSelect);
+            return;
+        }
+    }
 }
 
 void tePictureListView::selectPrevious(){
-    if(auto selections = selectionModel()->selectedRows();!selections.empty()&&selections[0].row()>0)
-        selectionModel()->select(model()->index(selections[0].row()-1,0),QItemSelectionModel::ClearAndSelect);
+    if(auto selections = selectionModel()->selectedRows();!selections.empty()){
+        for(int row=selections[0].row()-1;row>=0;--row){
+            if(isRowHidden(row))
+                continue;
+            selectionModel()->select(model()->index(row,0),QItemSelectionModel::ClearAndSelect);
+            return;
+        }
+    }
 }
 
 void tePictureListView::selectIndexList(QVector<QModelIndex> indexes){

@@ -137,6 +137,32 @@ void EditorControl::dropAll(std::set<std::shared_ptr<teTag>>&tags,teObject*owner
 }
 
 void EditorControl::markMerged(teTag& survivor,teTag& absorbed){
+    // Provenance first: the survivor's text is still the pre-merge spelling here
+    // (every caller edits it afterwards), which is what dissolving restores.
+    TagMergeRecord& record=survivor.mergeRecord;
+    if(record.survivorText.isEmpty())
+        record.survivorText=static_cast<QString>(survivor);
+    // A chained merge inherits what the tag it ate had already absorbed, so the
+    // popup lists every original tag, not just the last one.
+    if(!absorbed.mergeRecord.absorbedTexts.isEmpty()){
+        record.absorbedTexts+=absorbed.mergeRecord.absorbedTexts;
+        record.absorbedFrom+=absorbed.mergeRecord.absorbedFrom;
+        record.absorbedPositions+=absorbed.mergeRecord.absorbedPositions;
+    }
+    record.absorbedTexts.append(static_cast<QString>(absorbed));
+    record.absorbedFrom.append(absorbed.mergeOrigin.isEmpty()
+                                   ?QStringLiteral("A"):absorbed.mergeOrigin);
+    int position=-1;
+    if(taglistwidget&&taglistwidget->showing_list){
+        const auto tags=taglistwidget->showing_list->getTags();
+        for(int i=0;i<tags.size();++i)
+            if(tags[i].get()==&absorbed){
+                position=i;
+                break;
+            }
+    }
+    record.absorbedPositions.append(position);
+
     survivor.mergeSuppressed=true;
     absorbed.mergeSuppressed=true;
     if(taglistwidget&&taglistwidget->showing_list)

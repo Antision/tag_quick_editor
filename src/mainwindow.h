@@ -63,6 +63,11 @@ class teSelectionTagModel;
 class LogWidget;
 class ConnectivityOverlay;
 class ImageDeduplicateWindow;
+class MergePairWindow;
+class MergeSession;
+class ProvenancePopup;
+class QLabel;
+class QFrame;
 
 /// Outcome of teResolveDuplicateStems().
 struct teDuplicateStemReport{
@@ -131,6 +136,22 @@ public:
     /// use, closes and deletes itself; QPointer because the window owns its own
     /// lifetime (it is not a child widget).
     QPointer<ImageDeduplicateWindow> dedupWindow;
+    /// A/B pairing window (Tools menu). One instance per run, like the dedup
+    /// window; its "merge plan" signal is what starts the merge mode.
+    QPointer<MergePairWindow> mergePairWindow;
+    /// The merge review of the currently loaded plan (nullptr when inactive).
+    MergeSession* mergeSession = nullptr;
+    QFrame* mergeBar = nullptr;
+    QLabel* mergeLabel = nullptr;
+    /// The `M` provenance popup; created on first hover, owned by this window.
+    ProvenancePopup* provenancePopup = nullptr;
+    /// The dedup window used for the "compare pairs" link of the merge flow.
+    /// Separate from `dedupWindow`, so it cannot interrupt the user's own
+    /// deduplication session.
+    QPointer<ImageDeduplicateWindow> mergeCompareWindow;
+    quint64 mergeCompareSerial = 0;
+    bool mergeCompareActive = false;
+    bool mergeMode = false;
     QTimer* autoSaveTimer=nullptr;
     /// Coalesces picture list selection changes into one tag list reload.
     QTimer* selectionTimer=nullptr;
@@ -188,6 +209,19 @@ public:
 
 public slots:
     void dialog_LoadPath(bool clear=true);
+    /// Loads `folderPath` (the body of the Open/Add dialog, also used by the
+    /// merge entry which has to open A without a file dialog).
+    bool openFolderPath(const QString& folderPath,bool clear=true,bool askSave=true);
+    /// Tools -> Merge Tags: opens the A/B pairing window (one instance per run).
+    void showMergePairWindow();
+    /**
+     * @brief Enters the merge mode for a plan written by the pairing window.
+     *
+     * Opens the plan's A folder when it is not the one being edited, then shows
+     * A pictures with their merged tags and the `+ − M` chips.
+     */
+    void enterMergeMode(const QString& planPath);
+    bool mergeModeActive() const { return mergeMode; }
     /// Options -> NSFW Mode: 开关 nsfw 编辑器并把它排到(或移出)第二栏
     void onNsfwModeToggled(bool on);
     /// Options -> "Tag Edit Popup": the right-hand popup follows every row, or
@@ -209,6 +243,51 @@ public slots:
 private slots:
     void on_sortByLexButton_clicked();
     void on_sortByOccurrenceButton_clicked();
+    /// "Save all" in the merge bar: writes every caption, runs the file actions
+    /// and leaves the mode (MERGE-11). Returns false when something failed and
+    /// the review stays open so the user can retry.
+    bool saveMergeAll();
+    /// Exit requested by the bar / by opening another folder: Save and exit,
+    /// Discard, or Cancel when there are unwritten merges.
+    bool leaveMergeModeInteractive();
+    /// The chip click of an `+ − M` row (MERGE-07/09).
+    void onMergeChipClicked(teTag* core,const QString& chipId);
+    /// Hovering `M` shows the provenance popup (MERGE-10).
+    void onMergeChipHovered(teTag* core,const QString& chipId,const QPoint& globalPos);
+    /// Context menu batch toggle of the selected `+ − M` rows (MERGE-07).
+    void onMergeActivateRequested(bool activate);
+    /// Opens ImageDeduplicateWindow with the pairs (MERGE-02: real comparison).
+    void openMergeCompare(const QVector<QPair<QString,QString>>& pairs);
+    /// Reads the decisions made in it and pushes them back to the pair window.
+    void onMergeCompareClosed();
+private:
+    /// Shows/raises the compare window, with one deferred raise for the first map.
+    void bringMergeCompareForward(ImageDeduplicateWindow* window);
+    void buildMergeBar();
+    void refreshMergeBar();
+    /// Leaves the mode without asking and reloads A (file actions changed it).
+    void finishMergeMode();
+    /**
+     * @brief Hides the pictures a merge session has nothing to review on.
+     *
+     * MERGE-04: the list shows A only - and within A, only the pictures whose
+     * tags really take part in the merge (RemoveB, plus RemoveA for a
+     * caption-only plan). Images that were jumped or never paired used to sit in
+     * the list and made the review look like it had failed.
+     */
+    void applyMergePictureFilter(bool active);
+    /// First row not hidden by the merge filter, or -1.
+    int firstVisiblePictureRow() const;
+    /// Runs the editor scan for every mergeable pair the user never opened, so
+    /// "Save all" writes the same text a visit would have produced.
+    bool ensureAllMergePicturesPrepared();
+    /// Shows the captions about to be written (MERGE-11); false = cancelled.
+    bool showMergePreview();
+    /// Rebuilds A's image_features.tscch in the background (MERGE-12).
+    void rebuildMergeCache();
+    tePictureFile* findPictureByPath(const QString& path) const;
+    /// The single opened root folder, or empty when several are open.
+    QString openedRootFolder() const;
 };
 
 #endif // MAINWINDOW_H

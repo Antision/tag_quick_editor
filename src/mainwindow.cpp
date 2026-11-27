@@ -13,11 +13,22 @@
 #include"teeditor_derive.h"
 #include "logwidget.h"
 #include "imagededuplicatewindow.h"   // common/dedup:Tools -> Image Deduplication
+#include "mergepairwindow.h"          // A/B pairing (MERGE-02/03)
+#include "mergesession.h"             // the tag half of the merge mode (S12)
+#include "mergeplan.h"
+#include "pairstate_math.h"           // PairState, for the compare session
+#include "litemessage.h"              // LiteWindow prompts on the dark UI
+#include "provenancepopup.h"
 #include "windows_frame.h"
 #include "task_runner.h"
 #include "svgicon.h"
 #include "testyle.h"
 
+#include <QDialog>
+#include <QDialogButtonBox>
+#include <QDir>
+#include <QFrame>
+#include <QHBoxLayout>
 #include <QPainterPath>
 #include <QRegion>
 #include <QResizeEvent>
@@ -35,6 +46,9 @@ teCustomControlList* custom_controls = nullptr;
 editorListLayout editorlistlayout;
 int mainWindowSplitterLength[MainWindowWidgetCount];
 QRect mainwindowGeometry;
+/// Defined below the dialog helpers; the merge entry needs to know which folder
+/// is open without reaching through the UI.
+extern std::set<tePath> folder_paths;
 
 QPair<QList<tePictureFile*>, QList<tePictureFile*>> findDifferences(
     QList<tePictureFile*> lastfiles,
@@ -133,6 +147,7 @@ MainWindow::MainWindow(QWidget *parent)
     attachLogWindow();
     connect(ui->action_log_window,&QAction::triggered,this,&MainWindow::showLogWindow,Qt::DirectConnection);
     connect(ui->action_image_dedup,&QAction::triggered,this,&MainWindow::showDedupWindow,Qt::DirectConnection);
+    connect(ui->action_merge_tags,&QAction::triggered,this,&MainWindow::showMergePairWindow,Qt::DirectConnection);
 
     teDetachTask("tags-load", load_tags);
 
@@ -185,7 +200,25 @@ MainWindow::MainWindow(QWidget *parent)
         int totalWidth = this->width();
         splitter->setSizes({totalWidth/7*1,totalWidth/7*2,static_cast<int>(totalWidth/7*(2+editorlistlayout.editors.size()*2))});
     }
-    centralWidget()->layout()->addWidget(splitter);
+    // The merge bar sits above the splitter; the splitter is the only item the
+    // original horizontal layout has left after its three widgets moved in.
+    auto* mergeContainer = new QWidget;
+    auto* mergeContainerLayout = new QVBoxLayout(mergeContainer);
+    mergeContainerLayout->setContentsMargins(0,0,0,0);
+    mergeContainerLayout->setSpacing(0);
+    buildMergeBar();
+    mergeContainerLayout->addWidget(mergeBar);
+    mergeContainerLayout->addWidget(splitter,1);
+    centralWidget()->layout()->addWidget(mergeContainer);
+    mergeSession = new MergeSession;
+    connect(ui->taglist,&TagListView::mergeChipClicked,this,&MainWindow::onMergeChipClicked);
+    connect(ui->taglist,&TagListView::mergeChipHovered,this,&MainWindow::onMergeChipHovered);
+    connect(ui->taglist,&TagListView::mergeChipHoverLeft,this,[this]{
+        if(provenancePopup)
+            provenancePopup->dismiss();
+    });
+    connect(ui->taglist,&TagListView::mergeActivateRequested,
+            this,&MainWindow::onMergeActivateRequested);
     multitaglist = new teSelectionTagListView;
     multitaglistmodel=multitaglist->model;
 
@@ -373,6 +406,8 @@ MainWindow::MainWindow(QWidget *parent)
     ui->editorlist->tagListWidget = ui->taglist;
     global_window=this;
     connect(ui->action_undo,&QAction::triggered,ui->taglist,&TagListView::undo,Qt::DirectConnection);
+    // Undo restores the merge provenance with the words (see teTagSnapshot), so
+    // it needs no warning of its own: the chips come back with their rows.
     connect(ui->action_redo,&QAction::triggered,ui->taglist,&TagListView::redo,Qt::DirectConnection);
     // Lucide 图标(运行时着色):菜单栏动作与排序按钮。旧 PNG 已删除。
     ui->action_save->setIcon(svgicon::menuIcon(":/icons/save.svg",QSize(14,14)));
@@ -728,6 +763,10 @@ void MainWindow::autoSaveTick()
 {
     if (autoSaveSec <= 0)
         return;
+    // Merge mode writes files and recycles pictures; an unattended timer must
+    // never do that (the "Save all" button is the explicit gesture).
+    if (mergeMode)
+        return;
     saveState(true);
 }
 
@@ -758,6 +797,514 @@ void MainWindow::showDedupWindow()
     dedupWindow->activateWindow();
 }
 
+QString MainWindow::openedRootFolder() const
+{
+    if (folder_paths.size() != 1)
+        return {};
+    return folder_paths.begin()->qstring;
+}
+
+tePictureFile* MainWindow::findPictureByPath(const QString& path) const
+{
+    const QString clean = QDir::cleanPath(QDir::fromNativeSeparators(path));
+    for (tePictureFile* file : picturefileModel->picturefiles) {
+        if (!file)
+            continue;
+        if (QDir::cleanPath(QDir::fromNativeSeparators(file->filepath.qstring))
+                .compare(clean, Qt::CaseInsensitive) == 0)
+            return file;
+    }
+    return nullptr;
+}
+
+void MainWindow::buildMergeBar()
+{
+    mergeBar = new QFrame;
+    mergeBar->setObjectName(QStringLiteral("mergeBar"));
+    mergeBar->setFixedHeight(34);
+    mergeBar->setStyleSheet(QStringLiteral(
+        "#mergeBar{background:#241a3a;border-bottom:1px solid #6045d6;}"
+        "#mergeBar QLabel{color:#ffd23f;font-weight:bold;}"
+        "#mergeBar QPushButton{color:white;border:1px solid #6045d6;"
+        "background:#2d2050;padding:3px 10px;border-radius:3px;}"
+        "#mergeBar QPushButton:hover{background:#3d2b70;}"));
+    auto* layout = new QHBoxLayout(mergeBar);
+    layout->setContentsMargins(10, 0, 10, 0);
+    layout->setSpacing(8);
+    mergeLabel = new QLabel;
+    layout->addWidget(mergeLabel, 1);
+    auto* saveButton = new QPushButton(tr("Save all"));
+    saveButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/save.svg")));
+    connect(saveButton, &QPushButton::clicked, this, [this] { saveMergeAll(); });
+    layout->addWidget(saveButton);
+    auto* cacheButton = new QPushButton(tr("Rebuild cache"));
+    cacheButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/refresh-cw.svg")));
+    cacheButton->setToolTip(tr("Rebuild image_features.tscch for folder A"));
+    connect(cacheButton, &QPushButton::clicked, this, [this] { rebuildMergeCache(); });
+    layout->addWidget(cacheButton);
+    auto* exitButton = new QPushButton(tr("Exit merge mode"));
+    exitButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/log-out.svg")));
+    connect(exitButton, &QPushButton::clicked, this, [this] { leaveMergeModeInteractive(); });
+    layout->addWidget(exitButton);
+    mergeBar->hide();
+}
+
+void MainWindow::refreshMergeBar()
+{
+    if (!mergeMode || !mergeSession || !mergeLabel)
+        return;
+    const MergePlan& plan = mergeSession->plan();
+    mergeLabel->setText(tr("Merge mode - pairs: %1, B-only imported: %2")
+                            .arg(plan.pairs.size())
+                            .arg(plan.imported.size()));
+}
+
+void MainWindow::showMergePairWindow()
+{
+    if (!mergePairWindow) {
+        mergePairWindow = new MergePairWindow(nullptr);
+        mergePairWindow->setAttribute(Qt::WA_DeleteOnClose);
+        connect(mergePairWindow, &MergePairWindow::mergeRequested,
+                this, &MainWindow::enterMergeMode, Qt::DirectConnection);
+        connect(mergePairWindow, &MergePairWindow::comparePairsRequested,
+                this, &MainWindow::openMergeCompare, Qt::DirectConnection);
+    }
+    mergePairWindow->setARoot(openedRootFolder());
+    mergePairWindow->show();
+    mergePairWindow->raise();
+    mergePairWindow->activateWindow();
+}
+
+void MainWindow::openMergeCompare(const QVector<QPair<QString, QString>>& pairs)
+{
+    if (pairs.isEmpty() || !mergePairWindow)
+        return;
+    if (!mergeCompareWindow) {
+        mergeCompareWindow = new ImageDeduplicateWindow(nullptr);
+        connect(mergeCompareWindow, &ImageDeduplicateWindow::importSessionClosed,
+                this, &MainWindow::onMergeCompareClosed);
+    }
+
+    // Carry the decisions already made in the pair window into the compare
+    // session; otherwise opening it would silently reset them to Pending.
+    QVector<ImageDeduplicateWindow::PairInitialState> states;
+    const MergePlan& plan = mergePairWindow->plan();
+    for (const MergePair& pair : plan.pairs) {
+        int state = int(PairState::Pending);
+        switch (pair.decision) {
+        case MergeDecision::RemoveA:    state = int(PairState::RemovedA); break;
+        case MergeDecision::RemoveB:    state = int(PairState::RemovedB); break;
+        case MergeDecision::RemoveBoth: state = int(PairState::RemovedBoth); break;
+        case MergeDecision::Jump:       state = int(PairState::Skipped); break;
+        case MergeDecision::Pending:    state = int(PairState::Pending); break;
+        }
+        ImageDeduplicateWindow::PairInitialState one;
+        one.pathA = mergeAbsolutePath(plan.aRoot, pair.aRel);
+        one.pathB = mergeAbsolutePath(plan.bRoot, pair.bRel);
+        one.state = state;
+        states.append(one);
+    }
+
+    ImageDeduplicateWindow* window = mergeCompareWindow.data();
+    // Same batch that is already open: just bring it forward. Pushing the
+    // preview's states here would overwrite decisions the user is making in the
+    // live compare window (they are only exported when it closes).
+    if (window->sessionActive() && window->hasPairBatch(pairs)) {
+        mergeCompareActive = true;
+        bringMergeCompareForward(window);
+        return;
+    }
+
+    mergeCompareActive = true;
+    // Show it *before* the session starts. Creating, loading and only then
+    // showing made the first click look dead when the load took a moment - and
+    // it never appeared at all when another session was still busy and the
+    // request had to queue.
+    telog(QStringLiteral("[merge] compare: %1 pairs").arg(pairs.size()));
+    bringMergeCompareForward(window);
+    // Pair mode is the dedup window's "explicit pairs, deferred file ops" path:
+    // a/s/d compare exactly these pairs and nothing touches the disk. A same
+    // batch that is merely closed is reused inside loadPairSessionWithStates().
+    window->enqueueSession(tr("Tag merge compare"),
+                           [this, window, pairs, states] {
+        window->loadPairSessionWithStates(pairs, states);
+        mergeCompareActive = true;
+        mergeCompareSerial = window->sessionSerial();
+        bringMergeCompareForward(window);
+    });
+}
+
+void MainWindow::bringMergeCompareForward(ImageDeduplicateWindow* window)
+{
+    if (!window)
+        return;
+    window->show();
+    if (window->isMinimized())
+        window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
+    window->raise();
+    window->activateWindow();
+    // A window raised in the same event that mapped it can still end up behind
+    // its owner on Windows; one deferred raise is what makes the first click
+    // really bring it to the front.
+    QTimer::singleShot(0, window, [window] {
+        window->raise();
+        window->activateWindow();
+    });
+}
+
+void MainWindow::onMergeCompareClosed()
+{
+    if (!mergeCompareActive || !mergeCompareWindow)
+        return;
+    if (mergeCompareWindow->sessionSerial() != mergeCompareSerial)
+        return;                             // another session replaced ours
+    mergeCompareActive = false;
+    QVector<MergeCompareResult> mapped;
+    const QVector<ImageDeduplicateWindow::ImportPairResult> results =
+        mergeCompareWindow->importPairResults();
+    mapped.reserve(results.size());
+    for (const auto& result : results) {
+        MergeCompareResult one;
+        one.aPath = result.pathA;
+        one.bPath = result.pathB;
+        one.state = result.state;
+        one.removedMask = result.removedMask;
+        mapped.append(one);
+    }
+    if (mergePairWindow)
+        mergePairWindow->applyCompareResults(mapped);
+}
+
+void MainWindow::enterMergeMode(const QString& planPath)
+{
+    if (mergeMode && !leaveMergeModeInteractive())
+        return;
+
+    MergePlan plan;
+    QString error;
+    if (!readMergePlan(planPath, &plan, &error)) {
+        liteError(this, tr("Merge tags"),
+                  tr("Could not read %1:\n%2").arg(planPath, error));
+        return;
+    }
+    if (plan.mergeableCount() == 0) {
+        liteInfo(this, tr("Merge tags"),
+                 tr("This plan has no pair to merge (all Jump / Remove both)."));
+    }
+
+    const QString current = QDir::cleanPath(QDir::fromNativeSeparators(openedRootFolder()));
+    const QString wanted = QDir::cleanPath(QDir::fromNativeSeparators(plan.aRoot));
+    if (current.compare(wanted, Qt::CaseInsensitive) != 0) {
+        if (!openFolderPath(plan.aRoot, true, true))
+            return;
+    }
+
+    mergeSession->setPlan(plan);
+    mergeMode = true;
+    mergeBar->show();
+    ui->taglist->setMergeActionsVisible(true);
+    applyMergePictureFilter(true);
+    refreshMergeBar();
+    telog(QStringLiteral("[merge] plan %1: %2 pairs, %3 B-only")
+              .arg(planPath).arg(plan.pairs.size()).arg(plan.bOnly.size()));
+
+    // Re-show the current picture through the merge path: prepare() appends B's
+    // tags and the load runs the editor scan (MERGE-05 steps 1-3). A multi
+    // selection would show the multi tag list, which has no merge chips.
+    const QList<tePictureFile*> selected = selectedPictureFiles();
+    const bool selectionIsMergePicture =
+        selected.size() == 1 && mergeSession->isMergePicture(selected.first()->filepath.qstring);
+    const int firstRow = firstVisiblePictureRow();
+    ui->taglist->closeCaption();
+    if (!selectionIsMergePicture && firstRow >= 0)
+        picturefileListView->selectIndexList({picturefileModel->index(firstRow, 0)});
+    else
+        applyPendingSelection();
+}
+
+bool MainWindow::ensureAllMergePicturesPrepared()
+{
+    if (!mergeSession)
+        return false;
+    const MergePlan& plan = mergeSession->plan();
+    for (const MergePair& pair : plan.pairs) {
+        const QString aPath = mergeAbsolutePath(plan.aRoot, pair.aRel);
+        if (!mergeSession->isMergePicture(aPath))
+            continue;
+        tePictureFile* file = findPictureByPath(aPath);
+        if (!file)
+            continue;                  // applyAll() reports it
+        if (mergeSession->isPrepared(aPath))
+            continue;
+        // The list must not be displayed while rows are appended by hand, and it
+        // must be displayed for the editors to scan it. Closing the caption is
+        // the "neither" state in between.
+        ui->taglist->closeCaption();
+        if (!mergeSession->prepare(file))
+            continue;
+        ui->taglist->loadCaption(aPath);
+        mergeSession->computeStates(file);
+        if (auto* model = ui->taglist->tagModel())
+            model->refreshAll();
+    }
+    return true;
+}
+
+bool MainWindow::showMergePreview()
+{
+    const QVector<QPair<QString, QString>> rows =
+        mergeSession->previewTexts(picturefileModel->picturefiles);
+    if (rows.isEmpty())
+        return true;
+
+    QDialog dialog(this);
+    dialog.setWindowTitle(tr("Captions to be written"));
+    dialog.setStyleSheet(QStringLiteral(
+        "QDialog{background:#161616;}"
+        "QLabel{color:#e8e8e8;}"
+        "QPlainTextEdit{background:#0d0d0d;color:#e8e8e8;"
+        "border:1px solid #4c399e;font-family:Consolas,monospace;}"
+        "QPushButton{color:white;border:1px solid #6045d6;background:#2d2050;"
+        "padding:4px 14px;border-radius:3px;}"));
+    auto* layout = new QVBoxLayout(&dialog);
+    auto* hint = new QLabel(tr("%1 captions will be written. Review them, then apply.").arg(rows.size()));
+    layout->addWidget(hint);
+    auto* view = new QPlainTextEdit;
+    view->setReadOnly(true);
+    view->setLineWrapMode(QPlainTextEdit::NoWrap);
+    QString text;
+    for (const auto& row : rows)
+        text += QStringLiteral("=== %1 ===\n%2\n\n").arg(row.first, row.second);
+    view->setPlainText(text);
+    layout->addWidget(view, 1);
+    auto* buttons = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    buttons->button(QDialogButtonBox::Ok)->setText(tr("Write captions"));
+    connect(buttons, &QDialogButtonBox::accepted, &dialog, &QDialog::accept);
+    connect(buttons, &QDialogButtonBox::rejected, &dialog, &QDialog::reject);
+    layout->addWidget(buttons);
+    dialog.resize(780, 580);
+    return dialog.exec() == QDialog::Accepted;
+}
+
+void MainWindow::rebuildMergeCache()
+{
+    if (!mergeMode || !mergeSession)
+        return;
+    const QString root = mergeSession->aRoot();
+    if (root.isEmpty())
+        return;
+    telog(QStringLiteral("[merge] rebuilding %1/image_features.tscch").arg(root));
+    teDetachTask("merge-rebuild-cache", [root] {
+        QString error;
+        DedupWorker::CacheUpdateStats stats;
+        DedupWorker::updateFileEntryCache(root, false, true, {}, {}, &error, &stats);
+        QString line;
+        if (error.isEmpty()) {
+            line = QStringLiteral("[merge] cache rebuilt: %1 entries, %2 reused, %3 recomputed")
+                       .arg(stats.total).arg(stats.reused).arg(stats.recomputed);
+        } else {
+            line = QStringLiteral("[merge] cache rebuild failed: %1").arg(error);
+        }
+        QMetaObject::invokeMethod(qApp, [line] { telog(line); }, Qt::QueuedConnection);
+    });
+}
+
+bool MainWindow::saveMergeAll()
+{
+    if (!mergeMode || !mergeSession)
+        return true;
+    ensureAllMergePicturesPrepared();
+    if (!showMergePreview())
+        return false;
+
+    QStringList log;
+    QString error;
+    const bool ok = mergeSession->applyAll(picturefileModel->picturefiles, &log, &error);
+    if (logWindow) {
+        for (const QString& line : log)
+            logWindow->append(line, LogWidget::Level::Info);
+        if (!error.isEmpty())
+            logWindow->append(error, LogWidget::Level::Error);
+    }
+    if (!ok) {
+        QStringList lines = log;
+        if (!error.isEmpty())
+            lines.append(error);
+        liteError(this, tr("Merge tags"),
+                  tr("Some pairs could not be written:\n\n%1")
+                      .arg(lines.join(QLatin1Char('\n'))));
+        refreshMergeBar();
+        return false;
+    }
+    save_config();
+    finishMergeMode();
+    return true;
+}
+
+bool MainWindow::leaveMergeModeInteractive()
+{
+    if (!mergeMode)
+        return true;
+    const bool dirty = mergeSession && mergeSession->anyDirty();
+    if (dirty) {
+        const int answer = liteMessage(
+            this, tr("Merge tags"),
+            tr("Save the merge results before leaving merge mode?"),
+            {{tr("Cancel"), 0}, {tr("Discard"), 2}, {tr("Save"), 1}},
+            LiteMessageIcon::Warning, 2);
+        if (answer == 0)
+            return false;
+        if (answer == 1)
+            return saveMergeAll();
+    }
+    finishMergeMode();
+    return true;
+}
+
+void MainWindow::applyMergePictureFilter(bool active)
+{
+    if (!picturefileListView || !picturefileModel)
+        return;
+    QVector<bool> show(picturefileModel->rowCount(), true);
+    bool any = false;
+    if (active && mergeSession) {
+        for (int row = 0; row < show.size(); ++row) {
+            const tePictureFile* file = picturefileModel->picturefiles.value(row);
+            show[row] = file && mergeSession->isMergePicture(file->filepath.qstring);
+            any = any || show[row];
+        }
+        // A plan made only of RemoveA/RemoveBoth has nothing to review; hiding
+        // every row would leave an empty window instead of a usable list.
+        if (!any)
+            show.fill(true);
+    }
+    for (int row = 0; row < show.size(); ++row)
+        picturefileListView->setRowHidden(row, !show[row]);
+}
+
+int MainWindow::firstVisiblePictureRow() const
+{
+    if (!picturefileListView || !picturefileModel)
+        return -1;
+    for (int row = 0; row < picturefileModel->rowCount(); ++row)
+        if (!picturefileListView->isRowHidden(row))
+            return row;
+    return -1;
+}
+
+void MainWindow::finishMergeMode()
+{
+    if (!mergeMode)
+        return;
+    const QString root = mergeSession ? mergeSession->aRoot() : QString();
+    mergeMode = false;
+    if (mergeBar)
+        mergeBar->hide();
+    if (ui->taglist)
+        ui->taglist->setMergeActionsVisible(false);
+    if (provenancePopup)
+        provenancePopup->dismiss();
+    if (mergeSession)
+        mergeSession->clear();
+    applyMergePictureFilter(false);
+    // The file actions moved/recycled pictures: reloading A is the only way the
+    // model, the thumbnails and the plan stay in agreement.
+    if (!root.isEmpty())
+        openFolderPath(root, true, false);
+}
+
+void MainWindow::onMergeChipClicked(teTag* core, const QString& chipId)
+{
+    if (!mergeMode || !mergeSession || !core)
+        return;
+    const QList<tePictureFile*> files = selectedPictureFiles();
+    if (files.size() != 1)
+        return;
+    tePictureFile* file = files.first();
+    const MergeSession::ChipResult result = mergeSession->activateChip(file, core, chipId);
+    if (result == MergeSession::ChipResult::Changed) {
+        if (auto* model = ui->taglist->tagModel())
+            model->refreshAll();
+    } else if (result == MergeSession::ChipResult::Dissolved) {
+        // MERGE-09: run a full scan with automatic merges disabled, then make
+        // sure nothing came back together. The suppressed marks alone would
+        // suffice; the scan is the proof the requirement asks for.
+        const bool previousSwitch = MergeSwitch;
+        MergeSwitch = false;
+        ui->editorlist->readList(&file->taglist);
+        MergeSwitch = previousSwitch;
+        if (auto* model = ui->taglist->tagModel())
+            model->refreshAll();
+    }
+    refreshMergeBar();
+}
+
+void MainWindow::onMergeChipHovered(teTag* core, const QString& chipId,
+                                    const QPoint& globalPos)
+{
+    if (!mergeMode || chipId != QLatin1String("merge:modified") || !core
+        || core->mergeRecord.absorbedTexts.isEmpty()) {
+        if (provenancePopup)
+            provenancePopup->dismiss();
+        return;
+    }
+    if (!provenancePopup)
+        provenancePopup = new ProvenancePopup(this);
+    provenancePopup->showFor(core->mergeRecord.survivorText,
+                             core->mergeRecord.absorbedTexts,
+                             core->mergeRecord.absorbedFrom,
+                             globalPos);
+}
+
+void MainWindow::onMergeActivateRequested(bool activate)
+{
+    if (!mergeMode || !mergeSession)
+        return;
+    const QList<tePictureFile*> files = selectedPictureFiles();
+    if (files.size() != 1)
+        return;
+    tePictureFile* file = files.first();
+    QVector<teTag*> cores;
+    if (QItemSelectionModel* selection = ui->taglist->selectionModel()) {
+        for (const QModelIndex& index : selection->selectedRows()) {
+            if (auto* core = index.data(TagListModel::TagCoreRole).value<teTag*>())
+                cores.append(core);
+        }
+    }
+
+    bool dissolved = false;
+    for (teTag* core : cores) {
+        if (!core || core->mergeState == TagMergeState::None)
+            continue;
+        if (activate) {
+            // M is always active; "activating" it would mean merging again,
+            // which MERGE-09 does not allow in place.
+            if (core->mergeState != TagMergeState::Modified)
+                core->mergeActive = true;
+        } else if (core->mergeState == TagMergeState::Modified) {
+            dissolved = (mergeSession->activateChip(file, core,
+                                                    QStringLiteral("merge:modified"))
+                             == MergeSession::ChipResult::Dissolved)
+                        || dissolved;
+        } else {
+            core->mergeActive = false;
+        }
+    }
+    if (dissolved) {
+        const bool previousSwitch = MergeSwitch;
+        MergeSwitch = false;
+        ui->editorlist->readList(&file->taglist);
+        MergeSwitch = previousSwitch;
+    } else {
+        // Chip states travel in the undo snapshots; the batch toggle is not an
+        // edit, so the next step has to start from the states it produced.
+        file->taglist.refreshUndoBaseline();
+    }
+    if (auto* model = ui->taglist->tagModel())
+        model->refreshAll();
+    refreshMergeBar();
+}
+
 void MainWindow::attachLogWindow()
 {
     if (!logWindow)
@@ -786,7 +1333,20 @@ void MainWindow::emitloadlists(const QItemSelection &selected, const QItemSelect
         shownMultiTagFiles.clear();
         // The list is a QListView now; its own scrollbar is the one to reset.
         ui->taglist->scrollToTop();
-        ui->taglist->loadCaption(selectedFiles.first()->filepath.qstring);
+        tePictureFile* file = selectedFiles.first();
+        if (mergeMode && mergeSession && mergeSession->isMergePicture(file->filepath.qstring)) {
+            // MERGE-05: append B's tags *before* the view loads the list, so the
+            // editor scan that load() runs sees them; classify the rows after.
+            ui->taglist->closeCaption();
+            mergeSession->prepare(file);
+            ui->taglist->loadCaption(file->filepath.qstring);
+            mergeSession->computeStates(file);
+            if (auto* model = ui->taglist->tagModel())
+                model->refreshAll();
+            refreshMergeBar();
+        } else {
+            ui->taglist->loadCaption(file->filepath.qstring);
+        }
         return;
     }
 
@@ -858,6 +1418,14 @@ MainWindow::~MainWindow()
     delete filterWindow;
     delete imageWidget;
     delete logWindow;
+    delete provenancePopup;
+    provenancePopup = nullptr;
+    delete mergeSession;
+    mergeSession = nullptr;
+    if (mergePairWindow)
+        delete mergePairWindow;
+    if (mergeCompareWindow)
+        delete mergeCompareWindow;
     delete ui;
     // captionSource is deleted from the `destroyed` handler (see the constructor):
     // the view that points at it is a child widget and dies after this body.
@@ -869,6 +1437,12 @@ MainWindow::~MainWindow()
 }
 
 void MainWindow::save(){
+    if(mergeMode){
+        // Saving in merge mode is not "write every list": it applies the plan's
+        // file actions and the per-row activation filter (MERGE-07/11).
+        saveMergeAll();
+        return;
+    }
     picturefileListView->setProperty("saving",true);
     picturefileListView->style()->unpolish(picturefileListView);
     picturefileListView->style()->polish(picturefileListView);
@@ -955,11 +1529,10 @@ int MainWindow::loadState()
     QJsonArray picturesArr = configObj.value("pictures").toArray();
 
     if (configObj.value("running").toBool() && !picturesArr.isEmpty()) {
-        QMessageBox msgBox;
-        msgBox.setWindowTitle("");
-        msgBox.setText("An unexpected exit was detected during your last session. Would you like to load the auto-saved states of your unsaved files?");
-        msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No);
-        if (msgBox.exec() == QMessageBox::No) {
+        if (!liteConfirm(nullptr, tr("Recover session"),
+                         tr("An unexpected exit was detected during your last session. "
+                            "Load the auto-saved states of your unsaved files?"),
+                         tr("Load"), tr("Ignore"), LiteMessageIcon::Question)) {
             return 0;
         }
     } else {
@@ -1138,20 +1711,33 @@ LRESULT MainWindow::OnTestBorder(const QPoint &pt)
 }
 
 int MainWindow::checkSave(){
+    if(mergeMode){
+        if(!mergeSession||!mergeSession->anyDirty())
+            return 1;
+        const int answer=liteMessage(
+            this,tr("Merge tags"),tr("Save the merge results?"),
+            {{tr("Cancel"),0},{tr("Discard"),2},{tr("Save"),1}},
+            LiteMessageIcon::Warning,2);
+        if(answer==0)
+            return 0;
+        if(answer==1)
+            return saveMergeAll()?1:0;
+        // Discard: the reload that follows throws the unwritten merges away.
+        return 1;
+    }
     for(tePictureFile*file:picturefileModel->picturefiles){
         if(!file->taglist.isSaved)
             goto saveFlag;
     }
     return 1;
 saveFlag:
-    QMessageBox msgBox;
-    msgBox.setWindowTitle("");
-    msgBox.setText("Save Changes?");
-    msgBox.setStandardButtons(QMessageBox::Yes | QMessageBox::No|QMessageBox::Cancel);
-    int ret = msgBox.exec();
-    if (ret == QMessageBox::Cancel) {
+    const int ret=liteMessage(
+        this,tr("Save changes?"),tr("Save changes before continuing?"),
+        {{tr("Cancel"),0},{tr("No"),2},{tr("Yes"),1}},
+        LiteMessageIcon::Warning,2);
+    if (ret == 0) {
         return 0;
-    }else if(ret == QMessageBox::Yes){
+    }else if(ret == 1){
         save();
         QJsonDocument doc;
         QJsonObject configObj;
@@ -1392,6 +1978,15 @@ void MainWindow::dialog_LoadPath(bool clear){
     const QString folderPath = QFileDialog::getExistingDirectory(this, tr("Select folder"), defaultPath)+"/";
 
     if(folderPath.size()<2)return;
+    openFolderPath(folderPath,clear);
+}
+
+bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askSave)
+{
+    // Merge mode owns the folder (the plan is tied to A). Opening another one
+    // has to end the review first - otherwise the plan and the list disagree.
+    if(mergeMode&&!leaveMergeModeInteractive())
+        return false;
     try{
         const tePath rootpath(folderPath);
         QVector<tePath> paths;
@@ -1404,8 +1999,8 @@ void MainWindow::dialog_LoadPath(bool clear){
         };
 
         if(clear){
-            if(!checkSave())
-                return;                     // the user cancelled the save prompt
+            if(askSave&&!checkSave())
+                return false;                     // the user cancelled the save prompt
             picturefileModel->clear();
             // A different dataset is being opened: this is the right moment to
             // give the recycled tag/word widgets back to the system.
@@ -1417,7 +2012,7 @@ void MainWindow::dialog_LoadPath(bool clear){
         }else{
             const QList<QPair<tePath,bool>> duplicate_list = is_duplicate_path(rootpath);
             if(duplicate_list.size()==1&&duplicate_list.front().second==true)
-                return;
+                return true;
             else if(!duplicate_list.empty()){
                 for (const auto& entry : std::filesystem::directory_iterator(rootpath.stdpath)) {
                     if (entry.is_directory()) {
@@ -1448,7 +2043,7 @@ void MainWindow::dialog_LoadPath(bool clear){
             QString text = tr("Some images in the selected folder share the same name.\n"
                               "%1 were renamed, %2 were skipped.\n\nSee the log window for details.")
                                .arg(report.renamed).arg(report.skipped);
-            QMessageBox::warning(this, tr("Duplicate image names"), text);
+            liteWarning(this, tr("Duplicate image names"), text);
         }
 
         QList<tePictureFile*> appendPicturelist;
@@ -1458,10 +2053,12 @@ void MainWindow::dialog_LoadPath(bool clear){
         picturefileModel->append(appendPicturelist);
     }catch(const std::exception& e){
         telog(e.what());
-        telog("[MainWindow::dialog_LoadPath]: exception occurred, maybe a path contains characters that the C++ runtime cannot handle");
+        telog("[MainWindow::openFolderPath]: exception occurred, maybe a path contains characters that the C++ runtime cannot handle");
+        return false;
     }
     defaultPath=folderPath;
     save_config();
+    return true;
 }
 
 bool is_image_file(const std::filesystem::path &file) {

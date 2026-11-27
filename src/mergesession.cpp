@@ -1,0 +1,547 @@
+#include "mergesession.h"
+
+#include "func.h"
+#include "teeditorhelpers.h"     // extern bool MergeSwitch
+#include "mergefileops.h"
+#include "tepicturefile.h"
+
+#include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QSaveFile>
+
+#include <algorithm>
+
+namespace {
+
+QString separatorAfter(bool previousWasSentence,bool currentIsSentence)
+{
+    // The same rule serializePieces() uses: tags are comma separated, a sentence
+    // starts on its own line, and two sentences are one space apart.
+    if (!previousWasSentence && !currentIsSentence)
+        return QStringLiteral(", ");
+    if (!previousWasSentence && currentIsSentence)
+        return QStringLiteral("\n");
+    if (previousWasSentence && !currentIsSentence)
+        return QStringLiteral("\n");
+    return QStringLiteral(" ");
+}
+
+QString sentenceText(QString text)
+{
+    text = text.trimmed();
+    if (!text.isEmpty() && !text.endsWith(QLatin1Char('.')))
+        text += QLatin1Char('.');
+    return text;
+}
+
+} // namespace
+
+void MergeSession::setPlan(const MergePlan& plan)
+{
+    clear();
+    m_plan = plan;
+    m_states.clear();
+    for (const MergePair& pair : m_plan.pairs) {
+        PictureState state;
+        state.aPath = mergeAbsolutePath(m_plan.aRoot, pair.aRel);
+        state.bPath = mergeAbsolutePath(m_plan.bRoot, pair.bRel);
+        state.decision = pair.decision;
+        m_states.insert(keyFor(state.aPath), state);
+    }
+}
+
+void MergeSession::clear()
+{
+    m_plan = MergePlan();
+    m_states.clear();
+    m_applied.clear();
+}
+
+QString MergeSession::keyFor(const QString& path)
+{
+    return QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
+}
+
+MergeSession::PictureState* MergeSession::stateFor(const QString& aPath)
+{
+    const auto hit = m_states.find(keyFor(aPath));
+    return hit == m_states.end() ? nullptr : &hit.value();
+}
+
+const MergeSession::PictureState* MergeSession::stateFor(const QString& aPath) const
+{
+    const auto hit = m_states.constFind(keyFor(aPath));
+    return hit == m_states.constEnd() ? nullptr : &hit.value();
+}
+
+bool MergeSession::isMergePicture(const QString& aPath) const
+{
+    const PictureState* state = stateFor(aPath);
+    if (!state)
+        return false;
+    // Only RemoveB merges tags in the normal flow. RemoveA copies B's image + its
+    // own txt unchanged, so appending B's tags to A's list would be wasted and
+    // misleading. A caption-only plan has no B image to copy, so both decisions
+    // mean "merge the captions" there.
+    if (state->decision == MergeDecision::RemoveB)
+        return true;
+    return m_plan.captionOnly && state->decision == MergeDecision::RemoveA;
+}
+
+MergeDecision MergeSession::decisionFor(const QString& aPath) const
+{
+    const PictureState* state = stateFor(aPath);
+    return state ? state->decision : MergeDecision::Pending;
+}
+
+bool MergeSession::isPrepared(const QString& aPath) const
+{
+    const PictureState* state = stateFor(aPath);
+    return state && state->prepared;
+}
+
+int MergeSession::preparedCount() const
+{
+    int count = 0;
+    for (const PictureState& state : m_states)
+        if (state.prepared)
+            ++count;
+    return count;
+}
+
+bool MergeSession::anyDirty() const
+{
+    for (const PictureState& state : m_states)
+        if (state.prepared && !state.written)
+            return true;
+    // RemoveA / RemoveBoth only change files on "Save all"; they must keep the
+    // save prompt alive even though no tag list is dirty.
+    for (const MergePair& pair : m_plan.pairs) {
+        if (pair.decision == MergeDecision::RemoveA
+            || pair.decision == MergeDecision::RemoveB
+            || pair.decision == MergeDecision::RemoveBoth) {
+            if (!m_applied.contains(pair.aRel))
+                return true;
+        }
+    }
+    return false;
+}
+
+bool MergeSession::prepare(tePictureFile* file)
+{
+    if (!file || !hasPlan())
+        return false;
+    PictureState* state = stateFor(file->filepath.qstring);
+    if (!state)
+        return false;
+    if (state->decision != MergeDecision::RemoveB
+        && !(m_plan.captionOnly && state->decision == MergeDecision::RemoveA))
+        return false;
+    if (state->prepared)
+        return true;
+
+    teTagList& list = file->taglist;
+    state->aTexts.clear();
+    state->aKeys.clear();
+    for (const std::shared_ptr<teTag>& tag : list.getTags()) {
+        if (!tag || tag->retired)
+            continue;
+        const QString text = static_cast<QString>(*tag);
+        state->aTexts.append(text);
+        state->aKeys.insert(mergeTagKey(text));
+        // A merge review starts from A as it is on disk: whatever a previous
+        // normalisation pass recorded is not a B-triggered change.
+        tag->mergeOrigin = QStringLiteral("A");
+        tag->mergeState = TagMergeState::None;
+        tag->mergeActive = true;
+        tag->mergeRecord.clear();
+    }
+
+    state->bTexts.clear();
+    state->bKeys.clear();
+    const QString bImage = mergeAbsolutePath(m_plan.bRoot, state->bPath);
+    const QList<ParsedPiece> pieces = readMergeCaption(bImage);
+    for (const ParsedPiece& piece : pieces) {
+        state->bTexts.append(piece.text);
+        state->bKeys.insert(mergeTagKey(piece.text));
+    }
+
+    // The view must not be showing this list while rows are appended by hand:
+    // initialize_push_back() announces nothing, which is exactly right before
+    // loadCaption() and wrong for a list a model already displays. The window
+    // closes the caption first; this loop is the "before" case.
+    QSet<QString> seen = state->aKeys;
+    teTagList::ChangeSuppressor suppressor(&list);
+    for (const ParsedPiece& piece : pieces) {
+        const QString key = mergeTagKey(piece.text);
+        if (key.isEmpty() || seen.contains(key))
+            continue;
+        auto tag = std::make_shared<teTag>(piece.text, piece.sentence);
+        tag->mergeOrigin = QStringLiteral("B");
+        tag->mergeState = TagMergeState::Added;
+        tag->mergeActive = true;
+        if (list.initialize_push_back(tag) < 0)
+            continue;
+        seen.insert(key);
+    }
+    list.syncUndoBaseline();
+    // Appending B already changed what has to be written; the save prompt and
+    // the mode bar's "unsaved" state both come from here.
+    list.isSaved = false;
+    state->prepared = true;
+    return true;
+}
+
+bool MergeSession::ensurePrepared(tePictureFile* file)
+{
+    return prepare(file);
+}
+
+bool MergeSession::isInternalBMerge(const teTag& tag)
+{
+    if (tag.mergeOrigin != QLatin1String("B"))
+        return false;
+    if (tag.mergeRecord.absorbedTexts.isEmpty())
+        return false;
+    for (const QString& from : tag.mergeRecord.absorbedFrom)
+        if (from != QLatin1String("B"))
+            return false;
+    return true;
+}
+
+void MergeSession::classify(teTag& tag, const PictureState& state)
+{
+    if (!tag.mergeRecord.absorbedTexts.isEmpty()) {
+        // A merge inside B produced a tag A never had: that is `+`, not `M`.
+        if (isInternalBMerge(tag)) {
+            tag.mergeState = TagMergeState::Added;
+            tag.mergeActive = true;
+        } else {
+            tag.mergeState = TagMergeState::Modified;
+            tag.mergeActive = true;
+        }
+        return;
+    }
+    const QString key = mergeTagKey(static_cast<QString>(tag));
+    const bool inA = state.aKeys.contains(key);
+    const bool inB = state.bKeys.contains(key);
+    if (!inA && inB) {
+        tag.mergeState = TagMergeState::Added;
+        tag.mergeActive = true;
+    } else if (inA && !inB) {
+        // A has it, B does not: it stays unless the user activates `−`.
+        tag.mergeState = TagMergeState::Removed;
+        tag.mergeActive = false;
+    } else {
+        tag.mergeState = TagMergeState::None;
+        tag.mergeActive = true;
+    }
+}
+
+void MergeSession::computeStates(tePictureFile* file)
+{
+    if (!file)
+        return;
+    PictureState* state = stateFor(file->filepath.qstring);
+    if (!state || !state->prepared || state->statesComputed)
+        return;
+
+    for (const std::shared_ptr<teTag>& tag : file->taglist.getTags())
+        if (tag && !tag->retired)
+            classify(*tag, *state);
+    state->statesComputed = true;
+    // The states travel in the undo snapshots. An open step (the editor scan
+    // that may have merged rows) keeps its own "before" state; otherwise the
+    // classification must not be replayed as an undo step of its own.
+    file->taglist.refreshUndoBaseline();
+}
+
+std::shared_ptr<teTag> MergeSession::sharedTag(teTagList* list, teTag* core)
+{
+    if (!list || !core)
+        return {};
+    for (const std::shared_ptr<teTag>& tag : list->getTags())
+        if (tag.get() == core)
+            return tag;
+    return {};
+}
+
+MergeSession::ChipResult MergeSession::activateChip(tePictureFile* file, teTag* core,
+                                                    const QString& chipId)
+{
+    if (!file || !core)
+        return ChipResult::Ignored;
+    PictureState* state = stateFor(file->filepath.qstring);
+    if (!state || !state->prepared)
+        return ChipResult::Ignored;
+
+    if (chipId == QLatin1String("merge:added") || chipId == QLatin1String("merge:removed")) {
+        core->mergeActive = !core->mergeActive;
+        // The click is a state change, not an edit: it must not become an undo
+        // step, but the next step has to start from it (or an unrelated undo
+        // would put the chip back).
+        file->taglist.refreshUndoBaseline();
+        return ChipResult::Changed;
+    }
+    if (chipId == QLatin1String("merge:modified")) {
+        return dissolve(file, core) ? ChipResult::Dissolved : ChipResult::Ignored;
+    }
+    return ChipResult::Ignored;
+}
+
+bool MergeSession::dissolve(tePictureFile* file, teTag* core)
+{
+    teTagList* list = &file->taglist;
+    const std::shared_ptr<teTag> survivor = sharedTag(list, core);
+    if (!survivor)
+        return false;
+    const TagMergeRecord record = survivor->mergeRecord;
+    if (record.isEmpty()) {
+        survivor->mergeState = TagMergeState::None;
+        return false;
+    }
+
+    // MERGE-09: survivor back to its own text, absorbed tags restored at their
+    // recorded rows, every side marked so the scan that follows cannot merge
+    // them again. `MergeSwitch` is off for the whole restore, because a merge
+    // triggered halfway through would restore a state nobody had.
+    //
+    // No ChangeSuppressor here: a dissolution is a user gesture and has to be
+    // one undo step (the edit and the inserts happen in the same event, so the
+    // history joins them). MERGE-13 accepts that undo then loses the provenance
+    // - snapshots do not carry merge records, so the row degrades to Unchanged.
+    const bool previousSwitch = MergeSwitch;
+    MergeSwitch = false;
+    survivor->mergeSuppressed = true;
+    survivor->mergeRecord.clear();
+    survivor->mergeState = TagMergeState::None;
+    survivor->mergeActive = true;
+    // 0 = do not erase an identical tag: the pre-merge state may well have
+    // two tags with the same text, and dissolving must bring that back.
+    // edit() treats a user gesture as "the user took it back" and clears
+    // mergeSuppressed, so the mark is written again right after.
+    list->edit(survivor, record.survivorText, 0, true);
+    survivor->mergeSuppressed = true;
+
+    struct RestoreItem {
+        int position;
+        QString text;
+        QString from;
+    };
+    QVector<RestoreItem> restore;
+    restore.reserve(record.absorbedTexts.size());
+    for (int i = 0; i < record.absorbedTexts.size(); ++i) {
+        const int position = record.absorbedPositions.value(i, int(list->size()));
+        restore.append({position, record.absorbedTexts[i], record.absorbedFrom.value(i)});
+    }
+    std::stable_sort(restore.begin(), restore.end(),
+                     [](const RestoreItem& left, const RestoreItem& right) {
+                         return left.position < right.position;
+                     });
+    for (const RestoreItem& item : restore) {
+        auto tag = std::make_shared<teTag>(item.text,
+                                           item.text.trimmed().endsWith(QLatin1Char('.')));
+        tag->mergeSuppressed = true;
+        tag->mergeOrigin = item.from;
+        tag->mergeState = TagMergeState::None;
+        tag->mergeActive = true;
+        const int position = std::clamp(item.position, 0, int(list->size()));
+        list->insert(position, tag, 0, true);
+        tag->mergeSuppressed = true;
+    }
+    MergeSwitch = previousSwitch;
+
+    // The restored rows take their diff state from the same A/B sets: a `−`
+    // survivor that came back from a merge depends on a chip click to go away.
+    PictureState* state = stateFor(file->filepath.qstring);
+    if (state) {
+        for (const std::shared_ptr<teTag>& tag : list->getTags()) {
+            if (!tag || tag->retired || tag->mergeState != TagMergeState::None)
+                continue;
+            classify(*tag, *state);
+        }
+    }
+    return true;
+}
+
+QString MergeSession::filteredText(teTagList* list)
+{
+    if (!list)
+        return {};
+    QString out;
+    bool havePrevious = false;
+    bool previousSentence = false;
+    for (const std::shared_ptr<teTag>& tag : list->getTags()) {
+        if (!tag || tag->retired)
+            continue;
+        if (!mergeKeepsTag(tag->mergeState, tag->mergeActive))
+            continue;
+        const bool sentence = (tag->type == teTag::sentence);
+        QString text = static_cast<QString>(*tag);
+        if (sentence)
+            text = sentenceText(text);
+        if (havePrevious)
+            out += separatorAfter(previousSentence, sentence);
+        out += text;
+        havePrevious = true;
+        previousSentence = sentence;
+    }
+    return out;
+}
+
+QVector<QPair<QString, QString>> MergeSession::previewTexts(const QList<tePictureFile*>& files) const
+{
+    QHash<QString, tePictureFile*> byKey;
+    for (tePictureFile* file : files)
+        if (file)
+            byKey.insert(keyFor(file->filepath.qstring), file);
+
+    QVector<QPair<QString, QString>> out;
+    for (const MergePair& pair : m_plan.pairs) {
+        const bool merged = pair.decision == MergeDecision::RemoveB
+                            || (m_plan.captionOnly && pair.decision == MergeDecision::RemoveA);
+        if (!merged)
+            continue;
+        const QString aPath = mergeAbsolutePath(m_plan.aRoot, pair.aRel);
+        const PictureState* state = stateFor(aPath);
+        tePictureFile* file = byKey.value(keyFor(aPath));
+        if (!state || !state->prepared || !file)
+            continue;
+        out.append({pair.aRel, filteredText(&file->taglist)});
+    }
+    return out;
+}
+
+bool MergeSession::applyAll(const QList<tePictureFile*>& files, QStringList* log,
+                            QString* error)
+{
+    QHash<QString, tePictureFile*> byKey;
+    for (tePictureFile* file : files)
+        if (file)
+            byKey.insert(keyFor(file->filepath.qstring), file);
+
+    QJsonArray actions;
+    bool allOk = true;
+    for (const MergePair& pair : m_plan.pairs) {
+        if (pair.decision == MergeDecision::Pending
+            || pair.decision == MergeDecision::Jump)
+            continue;
+        const QString aPath = mergeAbsolutePath(m_plan.aRoot, pair.aRel);
+        const QString bPath = mergeAbsolutePath(m_plan.bRoot, pair.bRel);
+        PictureState* state = stateFor(aPath);
+        tePictureFile* file = byKey.value(keyFor(aPath));
+        QJsonObject one;
+        one.insert(QStringLiteral("a"), pair.aRel);
+        one.insert(QStringLiteral("b"), pair.bRel);
+        one.insert(QStringLiteral("decision"), mergeDecisionName(pair.decision));
+
+        // Only RemoveB needs the tag list (and therefore a prepared picture) in
+        // the normal flow; with a caption-only B, RemoveA merges the captions too.
+        // A regular RemoveA copies B's own image/txt untouched, RemoveBoth just
+        // recycles A.
+        const bool needsTags = pair.decision == MergeDecision::RemoveB
+                               || (m_plan.captionOnly
+                                   && pair.decision == MergeDecision::RemoveA);
+        if (needsTags && (!state || !state->prepared)) {
+            one.insert(QStringLiteral("ok"), false);
+            one.insert(QStringLiteral("errors"),
+                       QJsonArray::fromStringList(QStringList{QStringLiteral("pair was not prepared")}));
+            actions.append(one);
+            allOk = false;
+            if (log)
+                log->append(QStringLiteral("%1: not prepared").arg(pair.aRel));
+            continue;
+        }
+        if (needsTags && !file) {
+            // The A picture is not in the model (renamed/deleted since the plan
+            // was written). Refuse the pair instead of guessing a path.
+            one.insert(QStringLiteral("ok"), false);
+            one.insert(QStringLiteral("errors"),
+                       QJsonArray::fromStringList(QStringList{QStringLiteral("A picture is not loaded")}));
+            actions.append(one);
+            allOk = false;
+            if (log)
+                log->append(QStringLiteral("%1: A picture is not loaded").arg(pair.aRel));
+            continue;
+        }
+
+        const QString text = needsTags && file ? filteredText(&file->taglist) : QString();
+        const MergeActionReport report =
+            executeMergeAction(pair.decision, aPath, bPath, text, m_plan.captionOnly);
+        // Only a written caption counts as saved: a failed move/write has to
+        // keep the prompt alive so the user can retry instead of losing the
+        // merged tags silently.
+        if (needsTags && state)
+            state->written = report.ok;
+        if (needsTags && file)
+            file->taglist.isSaved = report.ok;
+        if (report.ok)
+            m_applied.insert(pair.aRel);
+
+        one.insert(QStringLiteral("ok"), report.ok);
+        one.insert(QStringLiteral("aImage"), report.aImage);
+        one.insert(QStringLiteral("caption"), report.caption);
+        one.insert(QStringLiteral("trashed"), QJsonArray::fromStringList(report.trashed));
+        one.insert(QStringLiteral("moved"), QJsonArray::fromStringList(report.moved));
+        one.insert(QStringLiteral("errors"), QJsonArray::fromStringList(report.errors));
+        actions.append(one);
+
+        // A caption-only plan never moves images: RemoveA/RemoveB only write A's
+        // txt, so only RemoveBoth leaves A's cache entry behind.
+        const bool removesA = pair.decision == MergeDecision::RemoveBoth
+                              || (pair.decision == MergeDecision::RemoveA
+                                  && !m_plan.captionOnly);
+        const QString removedA = removesA ? aPath : QString();
+        // RemoveA copies B into A; B's own cache record must survive. With no B
+        // image at all there is no record to move.
+        const QString sourceB = (pair.decision == MergeDecision::RemoveA
+                                 && !m_plan.captionOnly)
+                                    ? bPath : QString();
+        QString newPath;
+        if (pair.decision == MergeDecision::RemoveA && !m_plan.captionOnly
+            && keyFor(report.aImage) != keyFor(aPath))
+            newPath = report.aImage;
+        updateMergeCaches(m_plan.aRoot, m_plan.bRoot, removedA, sourceB, newPath,
+                          pair.decision == MergeDecision::RemoveA);
+
+        if (!report.ok) {
+            allOk = false;
+            if (log)
+                for (const QString& line : report.errors)
+                    log->append(QStringLiteral("%1: %2").arg(pair.aRel, line));
+        } else if (log) {
+            log->append(QStringLiteral("%1: %2 -> %3")
+                            .arg(pair.aRel, mergeDecisionName(pair.decision),
+                                 report.aImage.isEmpty() ? QStringLiteral("(removed)")
+                                                         : report.aImage));
+        }
+    }
+
+    // The manifest is the audit trail: one file per A folder, overwritten by the
+    // next run, listing every action and its verification.
+    QJsonObject manifest;
+    manifest.insert(QStringLiteral("time"),
+                    QDateTime::currentDateTime().toString(Qt::ISODate));
+    manifest.insert(QStringLiteral("aRoot"), m_plan.aRoot);
+    manifest.insert(QStringLiteral("bRoot"), m_plan.bRoot);
+    manifest.insert(QStringLiteral("actions"), actions);
+    const QString manifestPath = QDir(m_plan.aRoot).filePath(QStringLiteral("merge_manifest.json"));
+    QSaveFile manifestFile(manifestPath);
+    if (!manifestFile.open(QIODevice::WriteOnly)) {
+        if (error)
+            *error = manifestFile.errorString();
+        allOk = false;
+    } else {
+        manifestFile.write(QJsonDocument(manifest).toJson(QJsonDocument::Indented));
+        if (!manifestFile.commit()) {
+            if (error)
+                *error = manifestFile.errorString();
+            allOk = false;
+        }
+    }
+    return allOk;
+}

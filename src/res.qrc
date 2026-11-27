@@ -48,6 +48,19 @@
         <file alias="trash.svg">../res/icons/trash.svg</file>
         <file alias="undo-2.svg">../res/icons/undo-2.svg</file>
         <file alias="x.svg">../res/icons/x.svg</file>
+        <!-- Merge review (S11/S12 + LiteWindow prompts). -->
+        <file alias="folder-open.svg">../res/icons/folder-open.svg</file>
+        <file alias="scan-search.svg">../res/icons/scan-search.svg</file>
+        <file alias="square-letter-m.svg">../res/icons/square-letter-m.svg</file>
+        <file alias="square-check.svg">../res/icons/square-check.svg</file>
+        <file alias="square-minus.svg">../res/icons/square-minus.svg</file>
+        <file alias="square-dashed-plus.svg">../res/icons/square-dashed-plus.svg</file>
+        <file alias="refresh-cw.svg">../res/icons/refresh-cw.svg</file>
+        <file alias="log-out.svg">../res/icons/log-out.svg</file>
+        <file alias="badge-exclamation-point.svg">../res/icons/badge-exclamation-point.svg</file>
+        <file alias="circle-x.svg">../res/icons/circle-x.svg</file>
+        <file alias="square.svg">../res/icons/square.svg</file>
+        <file alias="check-white.svg">../res/icons/check-white.svg</file>
 
     </qresource>
     <!-- 样式表:用 teStyle::sheet("list") 取,见 src/testyle.h。

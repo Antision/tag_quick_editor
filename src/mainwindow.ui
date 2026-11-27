@@ -422,6 +422,7 @@ font-size:13px;
     <addaction name="action_filt"/>
     <addaction name="action_log_window"/>
     <addaction name="action_image_dedup"/>
+    <addaction name="action_merge_tags"/>
    </widget>
    <addaction name="menu"/>
    <addaction name="menu_2"/>
@@ -548,6 +549,11 @@ font-size:13px;
   <action name="action_image_dedup">
    <property name="text">
     <string>Image Deduplication</string>
+   </property>
+  </action>
+  <action name="action_merge_tags">
+   <property name="text">
+    <string>Merge Tags from Folder...</string>
    </property>
   </action>
  </widget>

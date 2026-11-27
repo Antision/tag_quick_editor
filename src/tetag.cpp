@@ -88,13 +88,20 @@ void teTagWidgetBase::setStyle(teTagStyle in){
     const QString sheet=base+markStyleSheet();
     // Qt re-parses a sheet on every setStyleSheet() call (about 3 ms for these
     // small widgets); skip when nothing changed, mark colours included.
-    if(sheet==currentSheet)
-        return;
-    currentSheet=sheet;
-    setStyleSheet(sheet);
+    if(sheet!=currentSheet){
+        currentSheet=sheet;
+        setStyleSheet(sheet);
+    }
 
     // Word labels carry their own colour sheet (see teWordWidgetBase::initialize),
     // so a parent QSS colour cannot reach them: a white tag would stay white text.
+    //
+    // This must run even when the *parent* sheet did not change. A ref tag builds
+    // fresh word widgets from the pool on every load(); if the tag has no colour
+    // decoration, markStyleSheet() is empty and `sheet` is identical to the
+    // previous tag's, so an early return here left the new words with whatever
+    // colour the pooled label had before (black after a white tag -> invisible
+    // text on the dark list). Colouring the words is cheap and idempotent.
     const bool blackText=core&&TagMarkRegistry::instance().resolve(*core).whiteDominant;
     for(teWordWidgetBase* word : findChildren<teWordWidgetBase*>())
         word->setTextColor(blackText?QColor(0,0,0):QColor(255,255,255));

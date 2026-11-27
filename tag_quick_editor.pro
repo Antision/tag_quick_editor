@@ -35,13 +35,19 @@ SOURCES += \
     src/colorpicker.cpp \
     src/connectivityoverlay.cpp \
     src/ctag.cpp \
+    src/litemessage.cpp \
     src/linkgeometry.cpp \
+    src/mergefileops.cpp \
+    src/mergepairwindow.cpp \
+    src/mergeplan.cpp \
+    src/mergesession.cpp \
     src/func.cpp \
     src/main.cpp \
     src/mainwindow.cpp \
     src/numberpad.cpp \
     src/picturefilecaptionsource.cpp \
     src/prefix_priority.cpp \
+    src/provenancepopup.cpp \
     src/secondarybutton.cpp \
     src/secondarycaption.cpp \
     src/secondarymenu.cpp \
@@ -73,13 +79,19 @@ HEADERS += \
     src/clothesemoji.h \
     src/connectivityoverlay.h \
     src/ctag.h \
+    src/litemessage.h \
     src/linkgeometry.h \
+    src/mergefileops.h \
+    src/mergepairwindow.h \
+    src/mergeplan.h \
+    src/mergesession.h \
     src/func.h \
     src/mainwindow.h \
     src/pch.h \
     src/numberpad.h \
     src/picturefilecaptionsource.h \
     src/prefix_priority.h \
+    src/provenancepopup.h \
     src/secondarybutton.h \
     src/secondarycaption.h \
     src/secondarymenu.h \

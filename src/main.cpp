@@ -1,6 +1,7 @@
 #include "func.h"
 #include "mainwindow.h"
 #include"pch.h"
+#include "nowheelcombobox.h"   // common/ui: a wheel must not flip closed combos
 #include "suggestionsource.h"
 #include "dedupenv.h"   // common/dedup:去重窗口的提示音
 #include "audio.h"
@@ -23,6 +24,9 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
     QApplication a(argc, argv);
+    // A wheel over a closed combo must scroll the list under the pointer instead
+    // of changing the combo's value (see nowheelcombobox.h).
+    installNoWheelComboBoxFilter();
     // Long-lived workers (the autocomplete refresh loop) watch this flag: once the
     // event loop is over they have to return, because the widgets they read are
     // about to be destroyed. Set from aboutToQuit so that every exit path gets it,
