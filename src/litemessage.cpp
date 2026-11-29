@@ -96,7 +96,10 @@ int liteMessage(QWidget* owner, const QString& title, const QString& text,
         "#liteMessageBody QPushButton:default{border-color:#00d96d;}"));
     window.resize(520, window.sizeHint().height());
     window.show();
-    window.activateWindow();
+    // Above the window it blocks, and above it again after the owner's activation
+    // has settled (see liteRaiseOnTop): the prompt was open and invisible, and the
+    // X of the main window looked dead while its event loop waited here.
+    liteRaiseOnTop(&window);
     loop.exec();
     window.hide();
     return result;

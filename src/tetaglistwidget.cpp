@@ -1,4 +1,5 @@
 #include "tetaglistwidget.h"
+#include <cstdio>
 #include "testyle.h"
 #include "tetag.h"
 #include "tesignalwidget.h"
@@ -10,6 +11,7 @@
 #include <algorithm>
 
 #include "tetaglistwidget.h"
+#include <cstdio>
 #include "testyle.h"
 #include "teeditor.h"
 #include "tetag.h"
@@ -341,8 +343,13 @@ void teTagListWidgetBase::tagEdit(){
 QVector<std::shared_ptr<teTag>> teTagListWidgetBase::selectedCoresInVisualOrder() const
 {
     QVector<QPair<int,teTagWidgetBase*>> indexed;
+    // A merge-inactive row is disabled and about to be dropped; it must not be
+    // chained into a Tab merge even if it was selected before merge mode began.
+    auto inactiveMerge=[](const std::shared_ptr<teTag>& tag){
+        return tag&&!tagSurvivesMerge(tag->mergeState,tag->mergeActive);
+    };
     auto push=[&](teTagWidgetBase* widget){
-        if(widget&&widget->core)
+        if(widget&&widget->core&&widget->isEnabled()&&!inactiveMerge(widget->core))
             indexed.append({findWidgetIndexInLayout(layout,widget),widget});
     };
     push(select_current);
@@ -361,8 +368,18 @@ QVector<std::shared_ptr<teTag>> teTagListWidgetBase::selectedCoresInVisualOrder(
 void teTagListWidgetBase::focusOutEvent(QFocusEvent *e){
     // The context menu is a focus-out, not a "clicked elsewhere": clearing the
     // selection here made a multi-tag right click act on nothing.
-    if(!m_contextMenuOpen)
-        setUnselect();
+    //
+    // So is a click that lands on a child of this list. The list is a scroll
+    // area: its viewport (and the tag widgets in it) take the focus for a
+    // moment, and clearing here wiped the multi selection between two
+    // ctrl+clicks - which is what made "ctrl+click then Tab" impossible in the
+    // editors' ref lists. Only a focus that really left the list clears it.
+    if(!m_contextMenuOpen){
+        QWidget* next=QApplication::focusWidget();
+        const bool stillInside=next&&(next==this||isAncestorOf(next));
+        if(!stillInside)
+            setUnselect();
+    }
     return QWidget::focusOutEvent(e);
 }
 
@@ -370,11 +387,16 @@ QString teTagListWidgetBase::getSelectText()
 {
     QList<std::shared_ptr<teTag>> cores;
 
-    if (select_current && select_current->core)
+    // Copy skips merge-inactive rows: copying a tag that will not be written
+    // would put a ghost back on the clipboard.
+    auto usable=[](const std::shared_ptr<teTag>& tag){
+        return tag&&tagSurvivesMerge(tag->mergeState,tag->mergeActive);
+    };
+    if (select_current && select_current->core && usable(select_current->core))
         cores.push_back(select_current->core);
 
     for (teTagWidgetBase* tw : select) {
-        if (tw && tw->core)
+        if (tw && tw->core && usable(tw->core))
             cores.push_back(tw->core);
     }
     return serializePieces(cores.size(), [&](int i) -> std::shared_ptr<teTag> {
@@ -410,14 +432,25 @@ void teTagListWidgetBase::disconnectTag(teTagWidgetBase *tagwidget){
 void teTagListWidgetBase::onTagRightButtonClicked(teTagWidgetBase *tag, QPoint point, int modifiers){
     Q_UNUSED(point);
     Q_UNUSED(modifiers);
+    if(tag&&!tag->isEnabled())
+        return;                         // inert row: no menu to edit/merge it
     if(manualMergeSupported()&&!mergeAction){
         menu->addSeparator();
         mergeAction = menu->addAction(svgicon::menuIcon(":/icons/layers-2.svg"),"merge (Tab / Shift+M)");
     }
-    if(tag)
-        // Keep the multi selection: the menu acts on all selected tags, and a
-        // right click is how that set is reached (edit still edits one).
-        setSelectCurrent(tag,false);
+    if(tag){
+        /*
+         * Right click is the only gesture that must not destroy a multi
+         * selection: the menu acts on all selected tags. Inside the selection
+         * the group is kept (the clicked row becomes current); outside it, the
+         * clicked tag becomes the whole selection - adding it to a group the
+         * user did not point at is not what a right click means.
+         */
+        if(isSelected(tag))
+            setSelectCurrent(tag,false);
+        else
+            setSelectCurrent(tag,true);
+    }
     menu->show();
     // `exec` takes the focus away from the list; without this the list's
     // focusOutEvent cleared the selection the menu was about to work on.
@@ -447,6 +480,12 @@ void teTagListWidgetBase::onTagRightButtonClicked(teTagWidgetBase *tag, QPoint p
 }
 
 void teTagListWidgetBase::onTagLeftButtonClicked(teTagWidgetBase *tag, QPoint point, int modifiers){
+    Q_UNUSED(point);
+    // A disabled row is inert by definition (merge review: the tag will not be
+    // written). Qt already drops mouse events on disabled widgets; this covers
+    // the calls that come through code and keyboard paths.
+    if(!tag||!tag->isEnabled())
+        return;
     if(modifiers&Qt::ShiftModifier&&select_current!=nullptr){
         if(modifiers&Qt::ControlModifier)
             setSelectRange(tag,false);
@@ -458,7 +497,16 @@ void teTagListWidgetBase::onTagLeftButtonClicked(teTagWidgetBase *tag, QPoint po
         else
             setUnselect(tag);
     }else{
-        if(!isSelected(tag))
+        /*
+         * A plain left click ALWAYS collapses the selection to this tag.
+         *
+         * It used to do nothing when the clicked tag was already part of a
+         * multi selection, so with Ctrl+A nothing could be narrowed down again
+         * and the clicked row never became the current one (the user could not
+         * choose the survivor of a manual merge by clicking). Clicking inside a
+         * group means "this one".
+         */
+        if(select_current!=tag||!select.empty())
             setSelectCurrent(tag,true);
     }
     // Clicking a tag is what opens the magnified popup (it used to appear after

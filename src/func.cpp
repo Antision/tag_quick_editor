@@ -8,6 +8,7 @@
 /// The merge pairing window's last two folders, persisted in config.json.
 QString mergeARoot;
 QString mergeBRoot;
+bool datasetAutoPaste = true;
 
 void setStyleSheetOnce(QWidget* widget,const QString& sheet){
     if (!widget)
@@ -177,6 +178,8 @@ int load_config(){
         // leaves both empty, which the window treats as "nothing remembered".
         mergeARoot = configObj.value("mergeARoot").toString();
         mergeBRoot = configObj.value("mergeBRoot").toString();
+        if (configObj.contains("datasetAutoPaste"))
+            datasetAutoPaste = configObj.value("datasetAutoPaste").toBool();
 
         if(configObj.contains("nsfwMode"))
             nsfwMode = configObj.value("nsfwMode").toInt();
@@ -184,6 +187,10 @@ int load_config(){
         QJsonValue ifautoMergeV= configObj.value("autoMergeTags");
         if(ifautoMergeV.isBool())
             autoMerge = ifautoMergeV.toBool();
+
+        // Missing key = a new user: normalisation is on by default.
+        if(configObj.contains("normalizeTags"))
+            normalizeTags = configObj.value("normalizeTags").toBool(true);
 
         QJsonValue autoSaveSecV = configObj.value("autoSaveSecs");
         if(autoSaveSecV.isDouble())
@@ -272,6 +279,7 @@ int save_config() {
     QJsonObject configObj;
 
     configObj.insert("autoMergeTags", autoMerge);
+    configObj.insert("normalizeTags", normalizeTags);
     configObj.insert("autoSaveSecs", autoSaveSec);
 
     configObj.insert("defaultPath", defaultPath);
@@ -279,6 +287,7 @@ int save_config() {
         configObj.insert("mergeARoot", mergeARoot);
     if (!mergeBRoot.isEmpty())
         configObj.insert("mergeBRoot", mergeBRoot);
+    configObj.insert("datasetAutoPaste", datasetAutoPaste);
 
     QJsonArray customTags;
     if (custom_controls)

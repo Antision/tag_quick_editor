@@ -57,6 +57,31 @@ inline bool isMultiPeople(teTagList* list)
 }
 
 /**
+ * @brief The noun a "how many" or a "multiple <noun>" tag is about.
+ *
+ * "2girls" / "10+others" / "multiple girls" / "1girl" -> "girl" / "other" /
+ * "girl" / "girl"; anything else gives an empty string. Singular, because the
+ * question the caller asks is "does *this thing* still have more than one?" -
+ * the count and the "multiple <noun>" line the box wrote from it are two
+ * spellings of one fact, and they disagree about plurality exactly when the
+ * count has just been edited down to one.
+ */
+inline QString countedNoun(const QString& text)
+{
+    static const QRegularExpression counted(QStringLiteral(R"(^\d+\+?(.+)$)"));
+    static const QRegularExpression multiple(QStringLiteral(R"(^multiple\s?(.+)$)"));
+    QRegularExpressionMatch match=counted.match(text);
+    if(!match.hasMatch())
+        match=multiple.match(text);
+    if(!match.hasMatch())
+        return QString();
+    QString noun=match.captured(1);
+    if(noun.endsWith(QLatin1Char('s')))
+        noun.chop(1);
+    return noun;
+}
+
+/**
  * @brief What every editor control has in common: tags it claimed, and nothing
  *        else.
  *
@@ -194,10 +219,19 @@ public:
     /**
      * @brief Where this control is on screen, in global coordinates.
      *
-     * The connection lines (S7) start at the control, and a control is not
-     * necessarily the widget it is drawn in, so it answers for itself.
+     * The secondary menus anchor themselves with this, and a menu is a top-level
+     * window: screen coordinates are exactly what it needs.
      */
     virtual QRect visualRect() const;
+    /**
+     * @brief Where this control is, in `space`'s coordinates.
+     *
+     * The connection lines (S7) are painted inside one window, so they have to be
+     * measured in that window. Screen coordinates made them depend on the window's
+     * position, and the window position is what was not the same for every widget
+     * (see ConnectivityOverlay::collectSegments).
+     */
+    QRect visualRectIn(QWidget* space) const;
     /**
      * @brief Extension point: repaint the marks this control puts on its tags.
      *
@@ -421,9 +455,11 @@ public:
      *
      * "Unticking the box removes what ticking it wrote." The erased tags announce
      * their destruction and unlink() drops each one from linked_tags as it goes,
-     * which is why this loops on the container instead of copying it first.
+     * which is why this loops on a copy instead of the live set.
      */
     void eraseOwnedTags();
+    /// The same for one owned tag (the per-noun case; see unlinkCounted()).
+    void eraseOwnedTag(std::shared_ptr<teTag> tag);
     virtual void select();
     virtual void unselect();
     virtual bool filter(std::shared_ptr<teTag> tag) const override;

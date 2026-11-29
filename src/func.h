@@ -13,6 +13,9 @@ extern QRect mainwindowGeometry;
 extern QString mergeARoot;
 extern QString mergeBRoot;
 
+/// DS-05: the rename dialog's "auto paste" check box (config.json).
+extern bool datasetAutoPaste;
+
 // 字体注册随 S5 搬进 common/ui/fonts.*,两程序共用。
 #include "fonts.h"
 #include "tagmarks.h"   // TagMarkOverride:用户自定义的图标/染色

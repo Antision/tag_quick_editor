@@ -103,9 +103,36 @@ public:
     QList<tePictureFile*> selectedFiles() const;
 
     void contextMenuEvent(QContextMenuEvent* event) override;
+    void mouseMoveEvent(QMouseEvent* event) override;
+    void leaveEvent(QEvent* event) override;
+    void wheelEvent(QWheelEvent* event) override;
+
+    /// DS-05's "auto paste" check box; the host persists it.
+    void setDatasetAutoPaste(bool on) { m_datasetAutoPaste = on; }
+    bool datasetAutoPaste() const { return m_datasetAutoPaste; }
 
 signals:
-    /// Emitted after files were successfully moved to the recycle bin.
+    /// Emitted after files were successfully removed (recycle bin or, after the
+    /// red warning, permanent deletion). The model deletes the objects.
     void filesRemoved(QList<tePictureFile*> files);
+    /// Emitted after groups were moved to another folder; they leave the list.
+    void filesMoved(QList<tePictureFile*> files);
+    /// The image + same-name .txt were renamed on disk.
+    void fileRenamed(tePictureFile* file, const QString& oldPath, const QString& newPath);
+    void datasetAutoPasteChanged(bool on);
+    /// The pointer entered another item; `globalItemCenter` is where the item is
+    /// on screen, so the host can place its relative-path preview.
+    void hoveredFileChanged(tePictureFile* file, const QPoint& globalItemCenter);
+    void hoverLeft();
+
+private:
+    void renameTarget(tePictureFile* file);
+    void moveTargets(const QList<tePictureFile*>& files);
+    void removeTargets(const QList<tePictureFile*>& files);
+    void openInExplorer(tePictureFile* file);
+
+    bool m_datasetAutoPaste = true;
+    /// Item the relative-path bubble is currently about (throttles moves).
+    tePictureFile* m_hoveredFile = nullptr;
 };
 #endif

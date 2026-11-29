@@ -175,6 +175,7 @@ bool MergeSession::prepare(tePictureFile* file)
     // loadCaption() and wrong for a list a model already displays. The window
     // closes the caption first; this loop is the "before" case.
     QSet<QString> seen = state->aKeys;
+    bool appended = false;
     teTagList::ChangeSuppressor suppressor(&list);
     for (const ParsedPiece& piece : pieces) {
         const QString key = mergeTagKey(piece.text);
@@ -187,11 +188,14 @@ bool MergeSession::prepare(tePictureFile* file)
         if (list.initialize_push_back(tag) < 0)
             continue;
         seen.insert(key);
+        appended = true;
     }
     list.syncUndoBaseline();
-    // Appending B already changed what has to be written; the save prompt and
-    // the mode bar's "unsaved" state both come from here.
-    list.isSaved = false;
+    // Only an actual append changes what has to be written. B adding nothing is
+    // the common case for an already-merged pair, and marking the list dirty
+    // there made the close prompt ask to save a file that would not change.
+    if (appended)
+        list.isSaved = false;
     state->prepared = true;
     return true;
 }
@@ -338,9 +342,12 @@ bool MergeSession::dissolve(tePictureFile* file, teTag* core)
         const int position = record.absorbedPositions.value(i, int(list->size()));
         restore.append({position, record.absorbedTexts[i], record.absorbedFrom.value(i)});
     }
+    // Insert from the bottom up: each insert shifts everything below it, so an
+    // ascending pass would put the second restored tag one slot too early
+    // (absorbed positions were recorded in the pre-merge list).
     std::stable_sort(restore.begin(), restore.end(),
                      [](const RestoreItem& left, const RestoreItem& right) {
-                         return left.position < right.position;
+                         return left.position > right.position;
                      });
     for (const RestoreItem& item : restore) {
         auto tag = std::make_shared<teTag>(item.text,
@@ -434,6 +441,17 @@ bool MergeSession::applyAll(const QList<tePictureFile*>& files, QStringList* log
         const QString bPath = mergeAbsolutePath(m_plan.bRoot, pair.bRel);
         PictureState* state = stateFor(aPath);
         tePictureFile* file = byKey.value(keyFor(aPath));
+        if (m_applied.contains(pair.aRel)) {
+            // A previous "Apply all" already wrote this pair and then failed on a
+            // later one; the mode stays open and the retry must not move B again.
+            QJsonObject already;
+            already.insert(QStringLiteral("a"), pair.aRel);
+            already.insert(QStringLiteral("b"), pair.bRel);
+            already.insert(QStringLiteral("ok"), true);
+            already.insert(QStringLiteral("skipped"), QStringLiteral("already applied"));
+            actions.append(already);
+            continue;
+        }
         QJsonObject one;
         one.insert(QStringLiteral("a"), pair.aRel);
         one.insert(QStringLiteral("b"), pair.bRel);
@@ -505,8 +523,13 @@ bool MergeSession::applyAll(const QList<tePictureFile*>& files, QStringList* log
         if (pair.decision == MergeDecision::RemoveA && !m_plan.captionOnly
             && keyFor(report.aImage) != keyFor(aPath))
             newPath = report.aImage;
-        updateMergeCaches(m_plan.aRoot, m_plan.bRoot, removedA, sourceB, newPath,
-                          pair.decision == MergeDecision::RemoveA);
+        if (report.ok) {
+            // Cache entries point at files. A failed action may have left them
+            // where they were (or rolled a copy back), and dropping the record
+            // anyway loses the rating/tags of a file that still exists.
+            updateMergeCaches(m_plan.aRoot, m_plan.bRoot, removedA, sourceB, newPath,
+                              pair.decision == MergeDecision::RemoveA);
+        }
 
         if (!report.ok) {
             allOk = false;

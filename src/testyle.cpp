@@ -1,4 +1,5 @@
 #include "testyle.h"
+#include "scrollbarstyle.h"
 
 #include <QFile>
 #include <QHash>
@@ -28,15 +29,15 @@ const QString& sheet(const QString& name)
 
 QString list(int wordFontSizePt)
 {
-    // The scrollbar block used to live inside list.qss; it is a separate file now
-    // so the main window can take just that part (see scrollbar()).
-    return QString(sheet(QStringLiteral("scrollbar")) + sheet(QStringLiteral("list")))
-        .arg(wordFontSizePt);
+    // The scrollbar block is shared with the dataset manager (common/ui): both
+    // programs must show the same TagListView scrollbar. list.qss only adds the
+    // list border and word font on top of it.
+    return QString(scrollbar() + sheet(QStringLiteral("list"))).arg(wordFontSizePt);
 }
 
 QString scrollbar()
 {
-    return sheet(QStringLiteral("scrollbar"));
+    return commonui::scrollbarSheet();
 }
 
 QString controls()

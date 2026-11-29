@@ -89,6 +89,12 @@ QRect EditorControl::visualRect() const{
     return QRect();
 }
 
+QRect EditorControl::visualRectIn(QWidget* space) const{
+    if(const auto* widget=dynamic_cast<const QWidget*>(this))
+        return QRect(space?widget->mapTo(space,QPoint(0,0)):widget->pos(),widget->size());
+    return QRect();
+}
+
 void EditorControl::unlink(std::shared_ptr<teTag>in_tag){
     dropClaim(in_tag,linked_tags);
 }
@@ -546,18 +552,23 @@ bool teTagCheckBox::filter(std::shared_ptr<teTag>tag) const{
     }return false;
 }
 
-void teTagCheckBox::eraseOwnedTags(){
-    if(!taglistwidget||!taglistwidget->showing_list)
+void teTagCheckBox::eraseOwnedTag(std::shared_ptr<teTag> tag)
+{
+    if(!tag||!taglistwidget||!taglistwidget->showing_list)
         return;
+    if(taglistwidget->showing_list->find(tag)>=0)
+        taglistwidget->tagErase(tag);       // the destroy callback unlinks it
+    else
+        dropClaim(tag,linked_tags);         // never shown: no erase will announce it
+}
+
+void teTagCheckBox::eraseOwnedTags()
+{
     // A copy: erasing a tag destroys it, and its destroy callback removes it from
     // linked_tags - looping over the live set would mutate what it walks.
     const std::set<std::shared_ptr<teTag>> owned = linked_tags;
     for(const std::shared_ptr<teTag>& tag : owned)
-        if(taglistwidget->showing_list->find(tag)>=0)
-            taglistwidget->tagErase(tag);
-    // Anything left was never shown in the list, so no erase will announce it.
-    if(!linked_tags.empty())
-        clearLinks();
+        eraseOwnedTag(tag);
 }
 
 void teTagCheckBox::onStateChanged(bool state){
@@ -592,11 +603,31 @@ void teTagCheckBoxPlus::linkCounted(std::shared_ptr<teTag>in_tag){
 }
 
 void teTagCheckBoxPlus::unlinkCounted(std::shared_ptr<teTag>tag){
+    // Which noun this count was about, read while the tag still says it.
+    const QString noun=tag?countedNoun(static_cast<QString>(*tag)):QString();
     dropClaim(tag,counted_tags);
-    // The box says "multiple <nouns>" *because* it counts tags ("2girls"). When the
-    // last count goes away there is nothing left to be multiple about, so the tag it
-    // wrote goes with them - clearing the count field (the number pad's 0) has to
-    // take "multiple girls" with it, not leave it claiming an empty picture.
+    // The box says "multiple <nouns>" *because* it counts tags ("2girls"). When a
+    // noun has no count left there is nothing left to be multiple about, so the tag
+    // the box wrote for *that* noun goes with it: taking girls from 2 to 1 on a
+    // "1girl"+"3boys" picture has to drop "multiple girls" and keep "multiple boys".
+    // (The old rule waited until the last count of any noun was gone, so that same
+    // edit left "multiple girls" claiming several girls.)
+    if(!noun.isEmpty()){
+        bool nounStillCounted=false;
+        for(const std::shared_ptr<teTag>& other:counted_tags)
+            if(other&&countedNoun(static_cast<QString>(*other))==noun){
+                nounStillCounted=true;
+                break;
+            }
+        if(!nounStillCounted){
+            const std::set<std::shared_ptr<teTag>> owned=linked_tags;
+            for(const std::shared_ptr<teTag>& tag:owned)
+                if(tag&&countedNoun(static_cast<QString>(*tag))==noun)
+                    eraseOwnedTag(tag);
+        }
+    }
+    // No count at all any more: the box stands for nothing, so nothing it wrote
+    // may stay (a "multiple girls" whose count was written by hand, for instance).
     if(counted_tags.empty()&&!linked_tags.empty())
         eraseOwnedTags();
 }
@@ -769,7 +800,10 @@ void teTagListControl::tagEdit(teTagWidgetBase *tag, teWordWidgetBase *word){
 // a core does not necessarily own a widget (which is what the old
 // `in->core->widget` assumed - and it dereferenced it unchecked).
 void teTagListControl::setSelectCurrent(teTagWidgetBase *in, bool ifclear){
-    teRefTagListWidget::setSelectCurrent(in);
+    // Forward `ifclear`: dropping it made every right-click (which calls this
+    // with false to keep the multi selection for the menu) clear the selection,
+    // so the merge action only ever saw one tag.
+    teRefTagListWidget::setSelectCurrent(in,ifclear);
     if(!taglistwidget)
         return;
     taglistwidget->setSelectCurrentCore(in?in->core:nullptr,ifclear);

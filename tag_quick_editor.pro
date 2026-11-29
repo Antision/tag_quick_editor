@@ -36,6 +36,7 @@ SOURCES += \
     src/connectivityoverlay.cpp \
     src/ctag.cpp \
     src/litemessage.cpp \
+    src/picturepathpreview.cpp \
     src/linkgeometry.cpp \
     src/mergefileops.cpp \
     src/mergepairwindow.cpp \
@@ -92,6 +93,7 @@ HEADERS += \
     src/picturefilecaptionsource.h \
     src/prefix_priority.h \
     src/provenancepopup.h \
+    src/picturepathpreview.h \
     src/secondarybutton.h \
     src/secondarycaption.h \
     src/secondarymenu.h \

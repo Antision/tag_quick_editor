@@ -9,6 +9,10 @@
 #include <QFileInfo>
 #include <QHeaderView>
 #include <QPushButton>
+#include <QShortcut>
+
+#include "menustyle.h"
+#include "svgicon.h"
 
 #include <algorithm>
 
@@ -47,9 +51,16 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
         "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 4px;}"
         "QTableWidget{background-color:rgb(24,24,24);color:white;"
         "gridline-color:#3a3a3a;border:1px solid #4c399e;"
-        "alternate-background-color:rgb(31,31,31);selection-background-color:#4c399e;"
+        "alternate-background-color:rgb(31,31,31);selection-background-color:#1d5c36;"
         "selection-color:white;}"
         "QTableWidget::item{padding:2px 4px;}"
+        // A selected row has to be unmistakable: green fill + green frame, and it
+        // stays green while the table does not have focus (the inactive palette
+        // used to paint it the light system colour).
+        "QTableWidget::item:selected{background:#1d5c36;border:1px solid #2fe07f;"
+        "color:white;}"
+        "QTableWidget::item:selected:!active{background:#173d3e;"
+        "border:1px solid #2a6b45;color:white;}"
         "QHeaderView::section{background-color:rgb(40,40,40);color:white;"
         "border:none;border-right:1px solid #3a3a3a;padding:4px;}"
         "QLineEdit{background-color:rgb(35,35,35);color:white;"
@@ -68,6 +79,19 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
     // Row numbers are noise here, and the vertical header has no sheet of its own:
     // it stayed a white strip with white digits on the dark dialog.
     ui->table->verticalHeader()->setVisible(false);
+    // Several decorations are edited (and deleted) together. The .ui still says
+    // SingleSelection; the dialog owns the real behaviour.
+    ui->table->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    ui->table->setSelectionBehavior(QAbstractItemView::SelectRows);
+    ui->table->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(ui->table,&QWidget::customContextMenuRequested,
+            this,&SettingsDialog::showTableMenu);
+    // WidgetShortcut, not WidgetWithChildrenShortcut: while a cell editor is
+    // open the focus is in its QLineEdit, and Delete has to delete text there,
+    // not the whole row.
+    auto* deleteShortcut=new QShortcut(QKeySequence::Delete,ui->table);
+    deleteShortcut->setContext(Qt::WidgetShortcut);
+    connect(deleteShortcut,&QShortcut::activated,this,&SettingsDialog::removeSelection);
 
     m_items=tagDecorations;
     int seedRow=0;
@@ -103,7 +127,7 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
     connect(ui->table,&QTableWidget::currentCellChanged,this,
             [this](int row,int,int,int){ fillEditor(row); });
     connect(ui->addButton,&QPushButton::clicked,this,&SettingsDialog::addItem);
-    connect(ui->removeButton,&QPushButton::clicked,this,&SettingsDialog::removeItem);
+    connect(ui->removeButton,&QPushButton::clicked,this,&SettingsDialog::removeSelection);
     connect(ui->colorButton,&QPushButton::clicked,this,&SettingsDialog::pickColor);
     connect(ui->iconButton,&QPushButton::clicked,this,&SettingsDialog::pickIcon);
     connect(ui->tagEdit,&QLineEdit::textChanged,this,[this]{ writeEditorToItem(); });
@@ -219,20 +243,65 @@ void SettingsDialog::addItem()
     ui->tagEdit->selectAll();
 }
 
-void SettingsDialog::removeItem()
+void SettingsDialog::removeSelection()
 {
-    if(m_row<0||m_row>=int(m_items.size()))
+    QList<int> rows;
+    if(QItemSelectionModel* selection=ui->table->selectionModel())
+        for(const QModelIndex& index:selection->selectedRows())
+            rows.append(index.row());
+    if(rows.isEmpty()&&m_row>=0&&m_row<int(m_items.size()))
+        rows.append(m_row);                 // nothing selected: the editor's row
+    if(rows.isEmpty())
         return;
-    m_items.removeAt(m_row);
+    // Bottom-up: removing a row shifts every row below it.
+    std::sort(rows.begin(),rows.end(),std::greater<int>());
+    rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
+    for(int row:rows)
+        if(row>=0&&row<int(m_items.size()))
+            m_items.removeAt(row);
+
     reloadTable();
     if(m_items.isEmpty()){
         fillEditor(-1);
         return;
     }
-    const int row=std::min(m_row,int(m_items.size())-1);
+    const int row=std::clamp(rows.last(),0,int(m_items.size())-1);
     ui->table->setCurrentCell(row,0);
     ui->table->selectRow(row);
     fillEditor(row);
+}
+
+void SettingsDialog::showTableMenu(const QPoint& pos)
+{
+    const QModelIndex clicked=ui->table->indexAt(pos);
+    if(!clicked.isValid())
+        return;
+    QItemSelectionModel* selection=ui->table->selectionModel();
+    // Right click inside the selection keeps it (that is how a bulk delete is
+    // reached); outside it, the row under the cursor becomes the selection.
+    if(!selection->isRowSelected(clicked.row(),QModelIndex())){
+        selection->select(clicked,QItemSelectionModel::ClearAndSelect
+                                      |QItemSelectionModel::Rows);
+    }
+    selection->setCurrentIndex(clicked,QItemSelectionModel::NoUpdate);
+    fillEditor(clicked.row());
+
+    const int selected=selection->selectedRows().size();
+    QMenu menu(this);
+    menu.setStyleSheet(commonui::menuSheet());
+    QAction* edit=menu.addAction(svgicon::menuIcon(QStringLiteral(":/common/pen-line.svg")),
+                                 QStringLiteral("Edit"));
+    menu.addSeparator();
+    QAction* remove=menu.addAction(svgicon::menuIcon(QStringLiteral(":/common/trash.svg")),
+                                   selected>1?QStringLiteral("Delete %1 decorations").arg(selected)
+                                             :QStringLiteral("Delete"));
+    QAction* chosen=menu.exec(ui->table->viewport()->mapToGlobal(pos));
+    if(chosen==edit){
+        ui->tagEdit->setFocus();
+        ui->tagEdit->selectAll();
+    }else if(chosen==remove){
+        removeSelection();
+    }
 }
 
 void SettingsDialog::pickColor()

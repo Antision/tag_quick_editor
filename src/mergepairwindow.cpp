@@ -2,6 +2,7 @@
 
 #include "dedupenv.h"
 #include "deduputils.h"
+#include "paircandidates.h"      // shared candidate rule (same as the dedup window)
 #include "autopastelineedit.h"
 #include "func.h"                 // mergeARoot / mergeBRoot + save_config()
 #include "litemessage.h"
@@ -36,7 +37,10 @@
 #include <QVBoxLayout>
 
 #include <algorithm>
+#include <atomic>
 #include <functional>
+#include <thread>
+#include <vector>
 
 namespace {
 
@@ -73,12 +77,13 @@ QByteArray shaKey(const FileEntry& entry)
     return QByteArray(reinterpret_cast<const char*>(entry.SHA256), 32);
 }
 
-struct Candidate {
-    int a = -1;
-    int b = -1;
-    int pHashDistance = 0;
-    int dHashDistance = 0;
-};
+/// Hash radii that make a pair a *candidate* (see dedup::candidatePairs): loose,
+/// because a crop/re-encode moves the hashes and the geometric check is what
+/// decides. The acceptance radii are the deduplication window's (§ORB 判据).
+constexpr int kCandidatePHashRadius = 12;
+constexpr int kCandidateDHashRadius = 4;
+constexpr int kAcceptPHash = 6;
+constexpr int kAcceptDHash = 1;
 
 QString matchDescription(const MergePair& pair)
 {
@@ -655,70 +660,79 @@ void MergePairWindow::buildPairs()
         }
     }
 
-    // 2) Similar pairs. A full cross product of the *remaining* images is cheap
-    //    (two 64-bit popcounts); only the few best candidates per A go through
-    //    the expensive ORB check.
-    QVector<Candidate> candidates;
-    for (int a = 0; a < aCount; ++a) {
-        if (usedA[a])
-            continue;
-        QVector<Candidate> best;
-        for (int b = 0; b < bCount; ++b) {
-            if (usedB[b])
-                continue;
-            const int pd = dedup::hammingDistance(m_aFiles[a].pHash, m_bFiles[b].pHash);
-            const int dd = dedup::hammingDistance(m_aFiles[a].dHash, m_bFiles[b].dHash);
-            if (pd > 12 && dd > 4)
-                continue;
-            best.append(Candidate{a, b, pd, dd});
-        }
-        std::sort(best.begin(), best.end(), [](const Candidate& left, const Candidate& right) {
-            const int leftScore = left.pHashDistance + left.dHashDistance;
-            const int rightScore = right.pHashDistance + right.dHashDistance;
-            if (leftScore != rightScore)
-                return leftScore < rightScore;
-            return left.b < right.b;
-        });
-        for (int i = 0; i < std::min(3, int(best.size())); ++i)
-            candidates.append(best[i]);
-    }
-    std::sort(candidates.begin(), candidates.end(),
-              [](const Candidate& left, const Candidate& right) {
-                  const int leftScore = left.pHashDistance + left.dHashDistance;
-                  const int rightScore = right.pHashDistance + right.dHashDistance;
-                  if (leftScore != rightScore)
-                      return leftScore < rightScore;
-                  if (left.a != right.a)
-                      return left.a < right.a;
-                  return left.b < right.b;
-              });
+    // 2) Similar pairs. The candidate set comes from the shared module, which is
+    //    the same rule the deduplication window walks: pHash/dHash *and* shared
+    //    ORB descriptors. The hashes used to be the whole gate ("pHash > 12 and
+    //    dHash > 4 -> not a candidate"), so a cropped, re-encoded or slightly
+    //    rotated copy of the same picture never reached the geometric check: the
+    //    deduplication window found that pair, the merge window did not. Hashes
+    //    only *add* candidates now; the geometric check is what decides.
+    const QVector<dedup::CandidatePair> candidates =
+        dedup::candidatePairs(m_aFiles, m_bFiles,
+                              kCandidatePHashRadius, kCandidateDHashRadius);
 
-    dedup::OrbVerifyOptions orbOptions;
-    for (const Candidate& candidate : candidates) {
+    // The geometric check is the expensive half (kNN + RANSAC per pair) and it is
+    // the one that decides, so it runs on every candidate - in parallel, like the
+    // deduplication window, because the UI is waiting for this.
+    QVector<dedup::OrbVerifyResult> verified(candidates.size());
+    {
+        dedup::OrbVerifyOptions orbOptions;
+        const unsigned hardware = std::thread::hardware_concurrency();
+        const int wanted = std::clamp(int(hardware ? hardware : 4u) - 1, 1, 8);
+        const int threads = std::min<int>(wanted, int(candidates.size()));
+        std::atomic<int> next{0};
+        auto runOne = [&] {
+            for (;;) {
+                const int i = next.fetch_add(1, std::memory_order_relaxed);
+                if (i >= int(candidates.size()))
+                    return;
+                const dedup::CandidatePair& candidate = candidates[i];
+                const FileEntry& a = m_aFiles[candidate.a];
+                const FileEntry& b = m_bFiles[candidate.b];
+                if (a.orbDescriptors.rows < 20 || b.orbDescriptors.rows < 20)
+                    continue;               // too few keypoints: the hash rule decides
+                verified[i] = dedup::verifyOrbPair(a.orbDescriptors, a.orbPoints,
+                                                   b.orbDescriptors, b.orbPoints, orbOptions);
+            }
+        };
+        if (threads <= 1) {
+            runOne();
+        } else {
+            std::vector<std::thread> pool;
+            pool.reserve(size_t(threads));
+            for (int t = 0; t < threads; ++t)
+                pool.emplace_back(runOne);
+            for (std::thread& thread : pool)
+                thread.join();
+        }
+    }
+
+    for (int i = 0; i < candidates.size(); ++i) {
+        const dedup::CandidatePair& candidate = candidates[i];
         if (usedA[candidate.a] || usedB[candidate.b])
             continue;
         const FileEntry& a = m_aFiles[candidate.a];
         const FileEntry& b = m_bFiles[candidate.b];
         const bool enoughKeypoints = a.orbDescriptors.rows >= 20 && b.orbDescriptors.rows >= 20;
-        double orbSimilarity = 0.0;
+        // The acceptance rule of the deduplication window: a close hash pair is a
+        // pair even when the geometric check is not convinced, and a geometric
+        // match is a pair whatever the hashes say. With too few keypoints there is
+        // nothing to check against, so only the strict hash pair is trustworthy
+        // (otherwise two plain covers would "match").
+        const bool hashClose = candidate.pHashDistance <= kAcceptPHash
+                               || candidate.dHashDistance <= kAcceptDHash;
         bool matched = false;
-        if (enoughKeypoints) {
-            const dedup::OrbVerifyResult result =
-                dedup::verifyOrbPair(a.orbDescriptors, a.orbPoints,
-                                     b.orbDescriptors, b.orbPoints, orbOptions);
-            matched = result.matched;
-            orbSimilarity = result.inlierRatio;
-        } else {
-            // No descriptors (very small/flat images): only the strict hash pair
-            // is trustworthy, otherwise two plain covers would "match".
+        if (enoughKeypoints)
+            matched = verified[i].matched || hashClose;
+        else
             matched = candidate.pHashDistance <= 6 && candidate.dHashDistance <= 2;
-        }
         if (!matched)
             continue;
         usedA[candidate.a] = true;
         usedB[candidate.b] = true;
         addPair(candidate.a, candidate.b, QStringLiteral("similar"),
-                candidate.pHashDistance, candidate.dHashDistance, orbSimilarity);
+                candidate.pHashDistance, candidate.dHashDistance,
+                verified[i].inlierRatio);
     }
 
     std::sort(m_plan.pairs.begin(), m_plan.pairs.end(),

@@ -77,7 +77,7 @@ inline QStringList upperBodyClothesTypes{
     qsl("turtleneck"),
     qsl("sweater"),qsl("cardigan"),qsl("sweater vest"),qsl("turtleneck sweater"),
     qsl("ribbed sweater"),qsl("virgin killer sweater"),qsl("aran sweater"),
-    qsl("jacket"),qsl("blazer"),qsl("cropped jacket"),qsl("suit jacket"),
+    qsl("jacket"),qsl("blazer"),qsl("suit jacket"),
     qsl("leather jacket"),qsl("letterman jacket"),qsl("bomber jacket"),
     qsl("denim jacket"),qsl("sukajan"),
     qsl("coat"),qsl("tailcoat"),qsl("long coat"),qsl("winter coat"),qsl("trench coat"),
@@ -286,10 +286,31 @@ inline std::shared_ptr<teTag> clothesTagFromText(const QString& text)
     return tag;
 }
 
+/**
+ * @brief True when `specific` names the same garment as `general`, only made more
+ *        precise: "suit jacket" IS a jacket, "padded suit jacket" is a suit jacket.
+ *
+ * The type list spells the hierarchy by putting words in front of the base name,
+ * so the relation is simply "one spelling ends with the other, on a word
+ * boundary" - the base is a suffix, the subtype the longer spelling.
+ *
+ * Siblings are *not* related: "bomber jacket" and "suit jacket" are two different
+ * garments, even though both end with the word "jacket". That is why this compares
+ * spellings instead of head nouns - comparing head nouns ("jacket" == "jacket")
+ * would merge a bomber into a suit jacket.
+ */
+inline bool clothesTypeIsA(const QString& specific,const QString& general){
+    if(specific.isEmpty()||general.isEmpty()||specific==general)
+        return false;
+    return specific.endsWith(QLatin1Char(' ')+general);
+}
+
 /// True when the two type words mean the same garment, i.e. may not both exist in
 /// one tag list. A generic word matches every specific word of its family.
 inline bool sameClothesType(const QString& a,const QString& b){
     if(a==b)
+        return true;
+    if(clothesTypeIsA(a,b)||clothesTypeIsA(b,a))
         return true;
     for(auto it=genericClothesTypes.constBegin();it!=genericClothesTypes.constEnd();++it){
         if(it.key()==a&&it.value().contains(b))
@@ -329,6 +350,10 @@ inline std::multimap<QString, QString> prefix_front{
     {qsl(""),qsl("short")},
     {qsl(""),qsl("long")},
     {qsl(""),qsl("frilled")},
+    // "cropped jacket" is a jacket with a modifier: `cropped` never was a garment
+    // type of its own (a cropped jacket still IS a jacket, and a tag list may hold
+    // only one of each garment).
+    {qsl(""),qsl("cropped")},
     // garment details that stand in front of the type (§2.15)
     {qsl(""),qsl("naked")},
     {qsl(""),qsl("open")},
@@ -614,6 +639,11 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
     const ClothesParts in = clothesParse(incoming);
     if(merged.colors.isEmpty())
         merged.colors = in.colors;
+    // The more specific spelling wins ("cropped jacket" over "jacket"), or the
+    // modifier only existed as part of the type and would be dropped by the
+    // merge ("white jacket" + "cropped jacket" must give "white cropped jacket").
+    if(!in.type.isEmpty()&&in.type.endsWith(QLatin1Char(' ')+merged.type))
+        merged.type=in.type;
     merged.front += in.front;
     merged.adjectives += in.adjectives;
     merged.back += in.back;
@@ -712,19 +742,148 @@ inline bool clothesHasStateModifier(const teTag& tag){
 }
 
 /**
- * @brief 裸基 tag:除了衣物类型词没有任何其它成分("dress")。
+ * @brief 一条衣物 tag 对"这是同一件衣服吗"这个问题能提供什么。
  *
- * "red dress" 不是(有颜色),"elaborate frilled dress" 也不是(有修饰词)。
- * 多人图只允许与裸基 tag 自动合并——两条都带描述的衣物可能属于不同的人。
+ *   bare       只说了衣物类型("jacket")——没说是哪一件,谁带描述就跟谁走
+ *   descriptive 只有颜色和词表里给这种衣物列过的修饰词(prefix_front/prefix_back,
+ *              例如 "cropped"、"frilled"、"long")
+ *   hasModifier 带了这样的修饰词
+ *   hasColour   带了颜色("white jacket",也包括写在类型后面的 "jacket white")
+ *
+ * "white abc jacket" 的 descriptive 是 false:`abc` 不在词表里,它可能是在命名
+ * **另一件**衣服,不是对这件衣服的描述。Pure。
+ */
+struct ClothesDescription {
+    bool bare = false;
+    bool descriptive = false;
+    bool hasModifier = false;
+    bool hasColour = false;
+};
+
+inline ClothesDescription clothesDescribe(const teTag& tag)
+{
+    ClothesDescription description;
+    if(tag.words.isEmpty())
+        return description;
+    const ClothesParts parts=clothesParse(tag);
+    if(parts.type.isEmpty())
+        return description;
+    description.hasModifier=!parts.front.isEmpty()||!parts.back.isEmpty();
+    description.hasColour=!parts.colors.isEmpty();
+    bool unknownWord=false;
+    for(const QString& word:parts.adjectives){
+        if(is_color(word))              // 落在 adjectives 桶里的颜色写法("jacket white")
+            description.hasColour=true;
+        else
+            unknownWord=true;
+    }
+    description.descriptive=!unknownWord;
+    description.bare=!unknownWord&&!description.hasModifier&&!description.hasColour;
+    return description;
+}
+
+/// 这条 tag 除了衣物类型之外没有别的东西("jacket")。Pure。
+inline bool clothesTagIsBare(const teTag& tag)
+{
+    return clothesDescribe(tag).bare;
+}
+
+/// 这条 tag 只有类型 + 颜色/词表修饰词,没有说不清的词。Pure。
+inline bool clothesTagIsDescriptive(const teTag& tag)
+{
+    return clothesDescribe(tag).descriptive;
+}
+
+/**
+ * @brief `contained` 的每个词都在 `container` 里(按重数算)。
+ *
+ * 一条 tag 被另一条完全包含时,合并的结果就是长的那条本身——短的那条本来就
+ * 只是重复说了它的一部分,去掉这行不会多出任何词,也不会丢任何词。所以这种
+ * 合并不需要问颜色/修饰词有几个:("white dress" 被 "white frilled dress"
+ * 包含,"jacket" 被 "white jacket" 包含)。
  * Pure。
  */
-inline bool isBareClothesTag(const teTag& tag)
+inline bool clothesTagContains(const teTag& container,const teTag& contained)
 {
-    if(tag.words.isEmpty())
+    if(container.words.isEmpty()||contained.words.isEmpty())
         return false;
-    const ClothesParts parts=clothesParse(tag);
-    return parts.colors.isEmpty()&&parts.front.isEmpty()
-          &&parts.adjectives.isEmpty()&&parts.back.isEmpty();
+    QStringList remaining;
+    remaining.reserve(container.words.size());
+    for(const teWord* word:container.words)
+        if(word)
+            remaining.append(word->text);
+    for(const teWord* word:contained.words){
+        if(!word||!remaining.removeOne(word->text))
+            return false;
+    }
+    return true;
+}
+
+/**
+ * @brief 多人图里,`incoming` 能不能和这一组同类衣物自动合并。
+ *
+ * 判据按**整组**算,不是两两算——"同一件衣服被说了两遍"才是合并的理由:
+ *
+ *   1. 裸基 tag("jacket")永远参与合并:它没说是哪一件,谁带前缀就跟谁走;
+ *   2. 组里出现说不清的词("white abc jacket" 的 `abc`)就不合并:它可能在
+ *      命名另一件衣服,谁都不该替用户决定;
+ *   3. 组里恰好一个修饰词 tag + 一个颜色 tag 才合并。两个颜色
+ *      ("white jacket" / "black jacket")或两个修饰词("cropped" / "frilled")
+ *      大概率是两个人的两件衣服,让用户自己用 Tab / 右键合并。
+ *
+ * "完全包含"不走这三条,见 clothesPairMergeAllowed()。
+ *
+ * @param family 同族的其它 tag(不含 incoming,由调用方收集)
+ * Pure,所以这套规则能在回归里断言。
+ */
+inline bool clothesGroupMergeAllowed(const QVector<const teTag*>& family,
+                                     const teTag& incoming)
+{
+    const ClothesDescription in=clothesDescribe(incoming);
+    if(!in.descriptive)
+        return false;                   // 自己就说不清(或者空 tag)
+    if(in.bare)
+        return true;                    // 裸基:永远跟带前缀的合并
+    int modifiers = in.hasModifier?1:0;
+    int colours = in.hasColour?1:0;
+    for(const teTag* tag:family){
+        if(!tag)
+            continue;
+        // 状态词("no jacket"、"unworn panties")本来就不参加衣物合并;它们也不
+        // 该替别的 tag 当否决票,所以既不计数也不否决。
+        if(clothesHasStateModifier(*tag))
+            continue;
+        const ClothesDescription other=clothesDescribe(*tag);
+        if(!other.descriptive)
+            return false;               // 组里有一条说不清 -> 不替用户猜
+        if(other.bare)
+            continue;                   // 裸基不占"一色一修饰"的名额
+        if(other.hasModifier)
+            ++modifiers;
+        if(other.hasColour)
+            ++colours;
+    }
+    return modifiers<=1&&colours<=1;
+}
+
+/**
+ * @brief 多人图里,这两个 tag 之间能不能自动合并。
+ *
+ * **完全包含永远合并**:一条 tag 的每个词都在另一条里时,合并结果就是长的那条
+ * 本身——短的那条只是重复说了它的一部分("white dress" 被 "white frilled
+ * dress" 包含),去掉这一行既不多词也不丢词,所以不用问颜色/修饰词有几个,
+ * 也不用管那个多出来的词是不是词表里的。
+ *
+ * 不构成包含时,问整组(见 clothesGroupMergeAllowed)。
+ * Pure。
+ */
+inline bool clothesPairMergeAllowed(const QVector<const teTag*>& family,
+                                    const teTag& target,
+                                    const teTag& incoming)
+{
+    if(clothesTagContains(target,incoming)||clothesTagContains(incoming,target))
+        return true;
+    return clothesGroupMergeAllowed(family,incoming);
 }
 
 /**
@@ -881,22 +1040,52 @@ struct ClothesList : public teTagListControl {
         // direction.
         if(clothesHasStateModifier(*incoming))
             return false;
-        // 多人图(girl+boy+other > 1)只在一边是裸基 tag 时自动合并:
-        // "red dress" + "dress" 还是同一条裙子,而 "elaborate frilled dress"
-        // 和 "white dress" 可能属于两个人,不再自动合并。手动合并走列表
-        // 右键的 merge(Tab / Shift+M)。
+        // 多人图(girl+boy+other > 1)的自动合并是**整组**判据,不是两两:
+        //   组里恰好一个修饰词 tag + 一个颜色 tag -> 合并("white jacket" +
+        //   "cropped jacket");两个颜色或两个修饰词 -> 不合并(可能是两个人的
+        //   两件衣服);裸基 tag("jacket")永远跟带前缀的合并。
+        // 例外是"完全包含":被另一条包含的 tag 合并进去就等于删掉一行重复,
+        // 永远该做("white dress" -> "white frilled dress")。
+        // 单人图没有这些限制——一张图上的同类衣物就是同一件。
+        // 手动合并走列表右键的 merge(Tab / Shift+M),不受这条限制。
         const bool multiPeople = isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
+        const QVector<const teTag*> family = multiPeople?clothesFamily(*incoming)
+                                                       :QVector<const teTag*>();
         for(const std::shared_ptr<teTag>& target : clothes_order){
             if(!target||target==incoming||target->retired)
                 continue;
             if(!linked_tags.count(target))
                 continue;
-            if(multiPeople&&!isBareClothesTag(*target)&&!isBareClothesTag(*incoming))
+            if(multiPeople&&!clothesPairMergeAllowed(family,*target,*incoming))
                 continue;
             if(mergeInto(target,incoming))
                 return true;
         }
         return false;
+    }
+
+    /**
+     * @brief `incoming` 的同族衣物 tag(不含它自己),按 link 顺序。
+     *
+     * 同族 = sameClothesType:一个列表里本来就不允许同时存在同族的两条
+     * (那正是衣服的类型/子类关系)。给 clothesGroupMergeAllowed() 用来数
+     * "组里有几个颜色 tag、几个修饰词 tag"。
+     */
+    QVector<const teTag*> clothesFamily(const teTag& incoming) const{
+        QVector<const teTag*> family;
+        const QString type=clothesTypeSuffix(incoming);
+        if(type.isEmpty())
+            return family;
+        for(const std::shared_ptr<teTag>& tag : clothes_order){
+            if(!tag||tag.get()==&incoming||tag->retired)
+                continue;
+            if(!linked_tags.count(tag))
+                continue;
+            if(!sameClothesType(clothesTypeSuffix(*tag),type))
+                continue;
+            family.append(tag.get());
+        }
+        return family;
     }
 
     /**

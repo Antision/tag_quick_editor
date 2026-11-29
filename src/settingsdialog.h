@@ -61,7 +61,15 @@ private:
     void writeEditorToItem();
     void updateRow(int row);
     void addItem();
-    void removeItem();
+    /**
+     * @brief Removes every selected row (the - button, Delete, the menu).
+     *
+     * The table is multi-select: "delete these three decorations" is one gesture,
+     * not three. Right-click keeps the selection when it lands inside it, so the
+     * menu can act on all of them.
+     */
+    void removeSelection();
+    void showTableMenu(const QPoint& pos);
     void pickColor();
     void pickIcon();
 

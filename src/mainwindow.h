@@ -17,6 +17,9 @@ QT_END_NAMESPACE
 
 
 extern bool autoMerge;
+/// "Normalize tags" option (config.json, default on): every loaded caption is
+/// normalised (underscores -> spaces, \( \) unescaped).
+extern bool normalizeTags;
 extern bool MergeSwitch;
 extern int nsfwMode;
 extern int autoSaveSec;
@@ -31,6 +34,8 @@ extern std::vector<ctag> ctags;
 extern QWidget* global_window;
 
 class QMessageBox;
+class PicturePathPreview;
+namespace datasetkit { class DatasetBrowserWindow; }
 
 /**
  * @brief 把 About Qt 那个 QMessageBox 刷成和程序一致的深色。
@@ -240,6 +245,8 @@ public slots:
      * keeps editing tags here.
      */
     void showDedupWindow();
+    /// Tools → Dataset manager…: the shared dataset browser (DS-11).
+    void showDatasetManager();
 private slots:
     void on_sortByLexButton_clicked();
     void on_sortByOccurrenceButton_clicked();
@@ -265,8 +272,13 @@ private:
     void bringMergeCompareForward(ImageDeduplicateWindow* window);
     void buildMergeBar();
     void refreshMergeBar();
+    /// Re-applies the merge look (strike-through / inert) to the editor ref
+    /// lists after a chip toggled `mergeActive` under them.
+    void refreshEditorMergeAppearance();
     /// Leaves the mode without asking and reloads A (file actions changed it).
-    void finishMergeMode();
+    /// Leaves merge review. `reload` re-opens A (the file actions moved
+    /// pictures); closing the work area does not need that and passes false.
+    void finishMergeMode(bool reload=true);
     /**
      * @brief Hides the pictures a merge session has nothing to review on.
      *
@@ -288,6 +300,15 @@ private:
     tePictureFile* findPictureByPath(const QString& path) const;
     /// The single opened root folder, or empty when several are open.
     QString openedRootFolder() const;
+    /// Path of `filePath` relative to the common parent of the opened folders.
+    QString datasetRelativePath(const QString& filePath) const;
+    /// DS-10: scans a freshly opened folder and reports issues to log + hint.
+    void checkDatasetIssues(const QString& root);
+
+    /// The relative-path bubble next to the tag list (DS-10, hover).
+    PicturePathPreview* picturePathPreview = nullptr;
+    /// The shared dataset browser, opened by Tools → Dataset manager….
+    QPointer<datasetkit::DatasetBrowserWindow> datasetBrowser;
 };
 
 #endif // MAINWINDOW_H

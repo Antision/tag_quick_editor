@@ -411,6 +411,7 @@ font-size:13px;
     <addaction name="actionTag_Edit_Popup"/>
     <addaction name="actionNsfw_Mode"/>
     <addaction name="actionAuto_Merge_Tags"/>
+    <addaction name="actionNormalize_Tags"/>
     <addaction name="actionAuto_Save_State"/>
     <addaction name="actionAbout_Qt"/>
     <addaction name="actionLicense"/>
@@ -422,6 +423,7 @@ font-size:13px;
     <addaction name="action_filt"/>
     <addaction name="action_log_window"/>
     <addaction name="action_image_dedup"/>
+    <addaction name="action_dataset_manager"/>
     <addaction name="action_merge_tags"/>
    </widget>
    <addaction name="menu"/>
@@ -520,6 +522,20 @@ font-size:13px;
     <string>Remove a TagList Layout Item</string>
    </property>
   </action>
+  <action name="actionNormalize_Tags">
+   <property name="checkable">
+    <bool>true</bool>
+   </property>
+   <property name="checked">
+    <bool>true</bool>
+   </property>
+   <property name="text">
+    <string>Normalize tags (spaces instead of underscores)</string>
+   </property>
+   <property name="toolTip">
+    <string>When a tag list is loaded: `_` becomes a space and \( \) lose the backslash</string>
+   </property>
+  </action>
   <action name="actionAuto_Save_State">
    <property name="checkable">
     <bool>true</bool>
@@ -548,7 +564,15 @@ font-size:13px;
   </action>
   <action name="action_image_dedup">
    <property name="text">
-    <string>Image Deduplication</string>
+    <string>Image Deduplication…</string>
+   </property>
+   <property name="toolTip">
+    <string>Find near-duplicate images in the folders currently open (the window has no path picker of its own)</string>
+   </property>
+  </action>
+  <action name="action_dataset_manager">
+   <property name="text">
+    <string>Dataset Manager…</string>
    </property>
   </action>
   <action name="action_merge_tags">

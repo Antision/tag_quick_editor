@@ -18,6 +18,15 @@ public:
     bool ownsWordWidgets() const override { return false; }
 
     virtual void load()override;
+    /**
+     * @brief Merge review: an inactive row is inert, struck through, 90% opaque.
+     *
+     * `mergeActive == false` means the row will be dropped on save; letting the
+     * ref list capture it (click/drag/context menu) would let the user edit a tag
+     * that is on its way out. The main list still shows it (with a strike-through
+     * too) so the decision stays visible.
+     */
+    void applyMergeAppearance();
     void clearWordWidgets()override;
     void self_giveback();
     void eraseCore(teTagList*list){
@@ -59,6 +68,14 @@ public:
     virtual void insertRequested(bool below){ Q_UNUSED(below); }
     virtual int setSelectRange(teTagWidgetBase*in,bool ifclear=true)override;
     void setSelectAll();
+    /**
+     * @brief Re-applies the merge look to every row that is already on screen.
+     *
+     * Turning a merge chip into "do not write this" changes `mergeActive` on a
+     * core the ref widget already shows; without this the row kept looking
+     * active (and stayed clickable) until the picture was reloaded.
+     */
+    void refreshMergeAppearance();
     void clear(teTagList *in=nullptr)override;
     int findindex(std::shared_ptr<teTag>in_tag);
     int findindex(teTagWidgetBase*in_tag);

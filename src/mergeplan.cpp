@@ -233,13 +233,9 @@ QSet<QString> mergeCaptionKeys(const QString& imagePath)
 
 bool mergeKeepsTag(TagMergeState state, bool active)
 {
-    switch (state) {
-    case TagMergeState::Added:   return active;      // inactive added row is dropped
-    case TagMergeState::Removed: return !active;     // active removed row is deleted
-    case TagMergeState::Modified:
-    case TagMergeState::None:
-    default:                     return true;
-    }
+    // Same rule the list delegate uses to decide which rows are struck through
+    // (common/tagview/tag.h): one definition, or the picture and the file drift.
+    return tagSurvivesMerge(state, active);
 }
 
 QString mergeDecisionDescription(MergeDecision decision)

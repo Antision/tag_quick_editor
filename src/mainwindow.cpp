@@ -23,6 +23,12 @@
 #include "task_runner.h"
 #include "svgicon.h"
 #include "testyle.h"
+#include "tereftaglistwidget.h"
+#include "picturepathpreview.h"
+#include "animations.h"
+#include "datasetbrowserwindow.h"      // DS-11: Tools -> Dataset manager
+#include "datasetindex.h"
+#include "datasetissues.h"
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -37,6 +43,7 @@
 
 QWidget* global_window;
 bool autoMerge=true;
+bool normalizeTags=true;
 bool MergeSwitch=true;
 int nsfwMode=0;
 int autoSaveSec=20;
@@ -148,6 +155,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->action_log_window,&QAction::triggered,this,&MainWindow::showLogWindow,Qt::DirectConnection);
     connect(ui->action_image_dedup,&QAction::triggered,this,&MainWindow::showDedupWindow,Qt::DirectConnection);
     connect(ui->action_merge_tags,&QAction::triggered,this,&MainWindow::showMergePairWindow,Qt::DirectConnection);
+    connect(ui->action_dataset_manager,&QAction::triggered,this,&MainWindow::showDatasetManager,Qt::DirectConnection);
 
     teDetachTask("tags-load", load_tags);
 
@@ -159,6 +167,11 @@ MainWindow::MainWindow(QWidget *parent)
     SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CAPTION);
 
     connect(ui->actionAuto_Merge_Tags,&QAction::toggled,this,[](bool state){autoMerge=state;});
+    connect(ui->actionNormalize_Tags,&QAction::toggled,this,[](bool state){
+        normalizeTags=state;
+        setTagTextNormalization(state);     // applies to every list loaded from now on
+        save_config();
+    });
 
     // Auto save runs on a GUI timer instead of a std::thread. The old worker
     // read the tag lists while the GUI thread was editing them, which is what
@@ -243,8 +256,26 @@ MainWindow::MainWindow(QWidget *parent)
     multitaglist->hide();
     connect(ui->action_open, &QAction::triggered,this, [&]{this->dialog_LoadPath(true);});
     connect(ui->action_add, &QAction::triggered,this, [&]{this->dialog_LoadPath(false);});
-    connect(ui->action_close, &QAction::triggered,this, [&]{
-        ui->editorlist->unloadList();this->picturefileModel->clear();
+    connect(ui->action_close, &QAction::triggered,this, [this]{
+        // Closing the work area throws away every unsaved caption in it. Ask
+        // first (the same prompt Open/Add and the window's close button use).
+        if(!checkSave())
+            return;
+        if(mergeMode)
+            finishMergeMode(false);
+        // Empty the editors and the multi tag list *before* the model drops the
+        // tePictureFile objects they point at; the reset of the model does not
+        // deliver a selection change, so nothing else would do it.
+        ui->taglist->clear();
+        if(multitaglist->isVisible()){
+            ui->taglist->show();
+            multitaglist->hide();
+        }
+        multitaglistmodel->clear();
+        shownMultiTagFiles.clear();
+        ui->editorlist->unloadList();
+        picturefileModel->clear();
+        folder_paths.clear();
     });
     editorlistlayoutwidget = new EditorListLayoutWidget(&editorlistlayout);
     connect(ui->action_editor_setting,&QAction::triggered,this,[this]{
@@ -353,6 +384,10 @@ MainWindow::MainWindow(QWidget *parent)
             screen = QGuiApplication::primaryScreen();
         const QRect work = screen ? screen->availableGeometry() : windowRect;
         imageWidget->setGeometry(teImagePreviewGeometry(windowRect, work));
+        // Every double click brings the preview forward: it is sized and placed
+        // next to the window, but it used to stay behind it (and behind anything
+        // else) once it was already visible, because show() is a no-op then.
+        liteRaiseOnTop(imageWidget);
     }, Qt::DirectConnection);
 
     connect(imageWidget, &teImageWidget::prevImage,
@@ -382,6 +417,43 @@ MainWindow::MainWindow(QWidget *parent)
     // disappear and the objects are deleted exactly once.
     connect(picturefileListView,&tePictureListView::filesRemoved,
             picturefileModel,&tePictureFileModel::removeFiles,Qt::DirectConnection);
+    // Moved groups leave the list exactly like removed ones; the objects and
+    // their row go away, the files on disk were already moved by the dialog.
+    connect(picturefileListView,&tePictureListView::filesMoved,
+            picturefileModel,&tePictureFileModel::removeFiles,Qt::DirectConnection);
+    // A rename changes where the caption is written. The tag view only keeps
+    // the path for "which image is shown"; keep it in step when it is this file.
+    connect(picturefileListView,&tePictureListView::fileRenamed,this,
+            [this](tePictureFile*,const QString& oldPath,const QString& newPath){
+                if(ui->taglist->captionImagePath().compare(oldPath,Qt::CaseInsensitive)==0)
+                    ui->taglist->m_imagePath=newPath;
+            },Qt::DirectConnection);
+    picturefileListView->setDatasetAutoPaste(datasetAutoPaste);
+    connect(picturefileListView,&tePictureListView::datasetAutoPasteChanged,this,
+            [](bool on){ datasetAutoPaste=on; save_config(); });
+
+    // Hovering the picture list shows where the file lives, relative to the
+    // common parent of every opened folder, in a 70% bubble at the right of the
+    // tag list. It is input-transparent and leaves with the pointer.
+    connect(picturefileListView,&tePictureListView::hoveredFileChanged,this,
+            [this](tePictureFile* file,const QPoint& itemCenter){
+                if(!file){
+                    if(picturePathPreview) picturePathPreview->hideNow();
+                    return;
+                }
+                if(!picturePathPreview)
+                    picturePathPreview=new PicturePathPreview(this);
+                // The bubble belongs to the picture list, so it appears at *its*
+                // right edge - not at the tag list's (that would repeat the tag
+                // editor popup's position, which the user called out).
+                const QPoint listRight =
+                    picturefileListView->mapToGlobal(QPoint(picturefileListView->width(),0));
+                picturePathPreview->showPath(datasetRelativePath(file->filepath.qstring),
+                                             QPoint(listRight.x(),itemCenter.y()));
+            },Qt::DirectConnection);
+    connect(picturefileListView,&tePictureListView::hoverLeft,this,[this]{
+        if(picturePathPreview) picturePathPreview->hideNow();
+    },Qt::DirectConnection);
 
     filterWindow = new filterWidget(picturefileListView);
     connect(ui->action_filt,&QAction::triggered,this,[this]{
@@ -505,6 +577,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::cancelSignal,connectivityOverlay,&ConnectivityOverlay::schedule);
 
     ui->actionAuto_Merge_Tags->setChecked(autoMerge);
+    ui->actionNormalize_Tags->setChecked(normalizeTags);
+    setTagTextNormalization(normalizeTags);
 
     // 伪标题栏(menubar)的圆角裁剪:见 updateMenuBarMask()
     ui->menuBar->installEventFilter(this);
@@ -792,9 +866,144 @@ void MainWindow::showDedupWindow()
         // clipped by it. Top level (no parent) is what gi does too.
         dedupWindow->setWindowFlag(Qt::Window, true);
     }
+
+    /*
+     * The window has no path picker of its own (and is not getting one), so the
+     * action was opening an empty window. Hand it the folders the editor already
+     * has open: that is exactly the set the user means by "deduplicate".
+     *
+     * Only on the first load: clicking the menu again must bring the existing
+     * comparison to the front, not throw away the pairs the user already marked.
+     */
+    if (dedupWindow->sessionSerial() == 0) {
+        QStringList folders;
+        for (const tePath& path : folder_paths) {
+            const QString clean =
+                QDir::cleanPath(QDir::fromNativeSeparators(path.qstring));
+            if (!clean.isEmpty() && !folders.contains(clean))
+                folders.append(clean);
+        }
+        if (folders.isEmpty() && !defaultPath.isEmpty())
+            folders.append(QDir::cleanPath(QDir::fromNativeSeparators(defaultPath)));
+        if (folders.isEmpty()) {
+            createFloatingLabel(this,
+                                tr("Open a folder first: deduplication scans the opened folders."));
+            return;
+        }
+        dedupWindow->load(folders);
+    }
     dedupWindow->show();
     dedupWindow->raise();
     dedupWindow->activateWindow();
+}
+
+void MainWindow::showDatasetManager()
+{
+    // One browser per run: it owns the scan index and the companion viewer, and
+    // re-creating it would drop the selection and the open folder.
+    if (!datasetBrowser) {
+        datasetBrowser = new datasetkit::DatasetBrowserWindow(nullptr);
+        datasetBrowser->setAttribute(Qt::WA_DeleteOnClose);
+        datasetBrowser->setWindowFlag(Qt::Window, true);
+        datasetBrowser->setAutoPastePreference(datasetAutoPaste);
+        connect(datasetBrowser, &datasetkit::DatasetBrowserWindow::autoPastePreferenceChanged,
+                this, [](bool on) {
+                    datasetAutoPaste = on;
+                    save_config();
+                });
+        // The picture list's rename dialog uses the same preference.
+        connect(datasetBrowser, &datasetkit::DatasetBrowserWindow::autoPastePreferenceChanged,
+                picturefileListView, &tePictureListView::setDatasetAutoPaste);
+    }
+    datasetBrowser->show();
+    datasetBrowser->raise();
+    datasetBrowser->activateWindow();
+
+    QString folder = openedRootFolder();
+    if (folder.isEmpty())
+        folder = defaultPath;
+    if (!folder.isEmpty())
+        datasetBrowser->openDirectory(folder);
+}
+
+QString MainWindow::datasetRelativePath(const QString& filePath) const
+{
+    if (folder_paths.empty())
+        return QDir::toNativeSeparators(filePath);
+
+    QStringList folders;
+    for (const tePath& path : folder_paths)
+        folders.append(QDir::cleanPath(QDir::fromNativeSeparators(path.qstring)));
+    if (folders.isEmpty())
+        return QDir::toNativeSeparators(filePath);
+
+    // Longest common directory prefix of every opened folder: with two sibling
+    // folders the bubble shows "a/x.jpg" / "b/x.jpg" instead of just "x.jpg".
+    QStringList parts = folders.first().split(QLatin1Char('/'), Qt::SkipEmptyParts);
+    for (int i = 1; i < folders.size(); ++i) {
+        const QStringList other =
+            folders.at(i).split(QLatin1Char('/'), Qt::SkipEmptyParts);
+        int common = 0;
+        while (common < parts.size() && common < other.size()
+               && parts.at(common).compare(other.at(common), Qt::CaseInsensitive) == 0) {
+            ++common;
+        }
+        parts = parts.mid(0, common);
+    }
+    QString base = parts.join(QLatin1Char('/'));
+    if (base.size() == 2 && base.endsWith(QLatin1Char(':')))
+        base += QLatin1Char('/');
+    if (base.isEmpty())
+        return QDir::toNativeSeparators(filePath);
+
+    const QString cleanFile = QDir::cleanPath(QDir::fromNativeSeparators(filePath));
+    QString relative = QDir(base).relativeFilePath(cleanFile);
+    if (relative.startsWith(QLatin1String("../"))) {
+        // The file is outside the common parent (a root folder was removed from
+        // the set); fall back to the opened folder that owns it.
+        for (const QString& folder : folders) {
+            if (cleanFile.startsWith(folder + QLatin1Char('/'), Qt::CaseInsensitive)) {
+                relative = QDir(folder).relativeFilePath(cleanFile);
+                break;
+            }
+        }
+    }
+    return relative;
+}
+
+void MainWindow::checkDatasetIssues(const QString& root)
+{
+    datasetkit::DatasetIndex index;
+    QString error;
+    if (!index.scan(root, &error)) {
+        telog(QStringLiteral("[dataset] scan failed: %1").arg(error));
+        return;
+    }
+    const QVector<datasetkit::Issue> issues = datasetkit::DatasetScanner::issues(index);
+    telog(QStringLiteral("[dataset] %1: %2 image(s), %3 missing caption, %4 empty caption, %5 issue(s)")
+              .arg(QDir::toNativeSeparators(index.root()))
+              .arg(index.imageCount())
+              .arg(index.missingCaptionCount())
+              .arg(index.emptyCaptionCount())
+              .arg(issues.size()));
+    const int maxLogged = 100;
+    int logged = 0;
+    for (const datasetkit::Issue& issue : issues) {
+        if (logged >= maxLogged) {
+            telog(QStringLiteral("[dataset] ... %1 more issue(s), see the dataset manager")
+                      .arg(issues.size() - maxLogged));
+            break;
+        }
+        telog(QStringLiteral("[dataset][%1][%2] %3")
+                  .arg(datasetkit::DatasetScanner::kindName(issue.kind),
+                       datasetkit::DatasetScanner::severityName(issue.severity),
+                       issue.detail));
+        ++logged;
+    }
+    if (!issues.isEmpty()) {
+        createFloatingLabel(this,
+                            tr("Dataset check: %1 issue(s) — see the log").arg(issues.size()));
+    }
 }
 
 QString MainWindow::openedRootFolder() const
@@ -1192,7 +1401,7 @@ int MainWindow::firstVisiblePictureRow() const
     return -1;
 }
 
-void MainWindow::finishMergeMode()
+void MainWindow::finishMergeMode(bool reload)
 {
     if (!mergeMode)
         return;
@@ -1209,7 +1418,7 @@ void MainWindow::finishMergeMode()
     applyMergePictureFilter(false);
     // The file actions moved/recycled pictures: reloading A is the only way the
     // model, the thumbnails and the plan stay in agreement.
-    if (!root.isEmpty())
+    if (reload && !root.isEmpty())
         openFolderPath(root, true, false);
 }
 
@@ -1225,6 +1434,7 @@ void MainWindow::onMergeChipClicked(teTag* core, const QString& chipId)
     if (result == MergeSession::ChipResult::Changed) {
         if (auto* model = ui->taglist->tagModel())
             model->refreshAll();
+        refreshEditorMergeAppearance();
     } else if (result == MergeSession::ChipResult::Dissolved) {
         // MERGE-09: run a full scan with automatic merges disabled, then make
         // sure nothing came back together. The suppressed marks alone would
@@ -1302,7 +1512,26 @@ void MainWindow::onMergeActivateRequested(bool activate)
     }
     if (auto* model = ui->taglist->tagModel())
         model->refreshAll();
+    refreshEditorMergeAppearance();
     refreshMergeBar();
+}
+
+void MainWindow::refreshEditorMergeAppearance()
+{
+    if (!ui || !ui->editorlist)
+        return;
+    for (teEditor* editor : ui->editorlist->editorlist) {
+        if (!editor)
+            continue;
+        // Walk the widgets, not `controls`: EditorControl is not polymorphic and
+        // teRefTagListWidget has no Q_OBJECT, so neither dynamic_cast from the
+        // control nor findChildren<T>() can find these lists.
+        const QList<QWidget*> widgets = editor->findChildren<QWidget*>();
+        for (QWidget* widget : widgets) {
+            if (auto* list = dynamic_cast<teRefTagListWidget*>(widget))
+                list->refreshMergeAppearance();
+        }
+    }
 }
 
 void MainWindow::attachLogWindow()
@@ -1529,7 +1758,10 @@ int MainWindow::loadState()
     QJsonArray picturesArr = configObj.value("pictures").toArray();
 
     if (configObj.value("running").toBool() && !picturesArr.isEmpty()) {
-        if (!liteConfirm(nullptr, tr("Recover session"),
+        // Owned by this window: `main()` shows the window *before* loadState(), so
+        // a parentless box came up behind it and looked like the program had
+        // stopped responding (its nested event loop swallowed every click).
+        if (!liteConfirm(this, tr("Recover session"),
                          tr("An unexpected exit was detected during your last session. "
                             "Load the auto-saved states of your unsaved files?"),
                          tr("Load"), tr("Ignore"), LiteMessageIcon::Question)) {
@@ -2058,6 +2290,9 @@ bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askS
     }
     defaultPath=folderPath;
     save_config();
+    // DS-10: every opened/added folder is checked once; the result goes to the
+    // log and a short hint, and nothing is fixed automatically.
+    checkDatasetIssues(folderPath);
     return true;
 }
 

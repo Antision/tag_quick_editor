@@ -102,7 +102,13 @@ void teTagWidgetBase::setStyle(teTagStyle in){
     // previous tag's, so an early return here left the new words with whatever
     // colour the pooled label had before (black after a white tag -> invisible
     // text on the dark list). Colouring the words is cheap and idempotent.
-    const bool blackText=core&&TagMarkRegistry::instance().resolve(*core).whiteDominant;
+    // Selected rows are painted dark green (see markStyleSheet): their words
+    // must be white even when the tag's decoration is white-dominant, or the
+    // black text on the selection green is unreadable.
+    const bool selectionStyle=in==select||in==select_current
+                              ||in==multi_select||in==multi_select_current;
+    const bool blackText=!selectionStyle&&core
+                         &&TagMarkRegistry::instance().resolve(*core).whiteDominant;
     for(teWordWidgetBase* word : findChildren<teWordWidgetBase*>())
         word->setTextColor(blackText?QColor(0,0,0):QColor(255,255,255));
 }
@@ -112,6 +118,33 @@ QString teTagWidgetBase::markStyleSheet() const
     if(!core)
         return {};
     const TagVisual visual=TagMarkRegistry::instance().resolve(*core);
+
+    /*
+     * Selection wins over the decoration.
+     *
+     * The decoration sheet below repaints the background with the tag's colour,
+     * and it was appended *after* the select/select_current sheet - so a
+     * decorated selected tag kept its own background and the selection was
+     * invisible (the user reported exactly that: "完全看不出来是选中的").
+     * While selected the row uses the same dark green as the main list, with a
+     * bright border; the colour comes back when the selection is dropped.
+     */
+    const bool selectedStyle=currentStyle==int(select)||currentStyle==int(multi_select);
+    const bool currentSelection=currentStyle==int(select_current)
+                                ||currentStyle==int(multi_select_current);
+    if(selectedStyle||currentSelection){
+        const QString background=currentSelection?QStringLiteral("#1a5759")
+                                                 :QStringLiteral("#173d3e");
+        const QString border=currentSelection?QStringLiteral("#00d96d")
+                                             :QStringLiteral("#3e5e4b");
+        const QString hover=currentSelection?QStringLiteral("#00d96d")
+                                            :QStringLiteral("#2fe07f");
+        return QStringLiteral("teTagWidgetBase:!hover{border:1px solid %1;background-color:%2;color:white;}"
+                              "teTagWidgetBase:hover{border:1px solid %3;background-color:%2;color:white;}"
+                              "teTagWidgetBase QLabel{color:white;}")
+            .arg(border,background,hover);
+    }
+
     if(!visual.hasColor)
         return {};
 

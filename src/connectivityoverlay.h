@@ -97,8 +97,12 @@ private:
      * the set is the hovered row plus the selected rows).
      */
     void collectPageLinks(int pageIndex,TagListModel* model,
-                          const QPoint& origin,QVector<LinkSegment>& out,
-                          const QSet<const teTag*>& onlyTags) const;
+                          QWidget* space,const QPoint& origin,
+                          QVector<LinkSegment>& out,
+                          const QSet<const teTag*>& onlyTags,
+                          QWidget* onlyControl) const;
+    /// The editor control under `globalPos` inside one page column, or nullptr.
+    QWidget* controlAt(int pageIndex,const QPoint& globalPos) const;
     int pageCount() const;
 
     MainWindow* m_window=nullptr;
@@ -107,6 +111,9 @@ private:
     QTimer* m_timer=nullptr;
     Hover m_hover=Hover::None;
     int m_hoverPage=-1;
+    /// The control under the pointer while it is over a column. Only this one
+    /// draws its links (hovering the column used to fan out every claim in it).
+    QWidget* m_hoverControl=nullptr;
     /// The row under the pointer while it is over the tag list. A weak pointer:
     /// the list can be reloaded between two paints.
     std::weak_ptr<teTag> m_hoverTag;

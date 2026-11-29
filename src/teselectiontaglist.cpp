@@ -40,6 +40,15 @@ void teSelectionTagModel::linkTagList(teTagList *in_list){
 
 void teSelectionTagModel::unlinkTagList(teTagList *in_list){
     if(in_list){
+        // A list that is being destroyed must be dropped from the multi tags
+        // FIRST: they keep raw teTagList* in `linked_tags`, and setCoreText()
+        // would call find() on freed memory the next time a row is renamed.
+        // (eraseFiles() already did this by hand; the destroy callback did not.)
+        const QList<teSelectionTag*> snapshot = tags;
+        for(teSelectionTag* mt : snapshot){
+            if(tags.contains(mt))
+                mt->unlink_tags_in_list(in_list);
+        }
         const int index = linked_taglists.indexOf(in_list);
         if(index>=0)
             linked_taglists.removeAt(index);
@@ -70,6 +79,11 @@ bool teSelectionTagModel::setData(const QModelIndex &index, const QVariant &valu
         return false;
 
     tag->setText(value.toString());
+    // setText() only emits the core's own signal; the view paints from data(),
+    // so without this the row kept showing the old text until a repaint from
+    // somewhere else (the editor closes and the row looks unchanged).
+    if (row < tags.size())
+        emit dataChanged(index, index, {Qt::DisplayRole, Qt::EditRole});
     return true;
 }
 

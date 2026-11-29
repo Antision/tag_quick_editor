@@ -60,6 +60,81 @@
             if (!tag) return false;
             return regex.match(static_cast<QString>(*tag)).hasMatch();
         }
+        /// The number a counted spelling states ("6+girls" -> 6, else 0).
+        static int numberIn(const QString& text) {
+            static const QRegularExpression reg(QStringLiteral(R"(^(\d+))"));
+            const QRegularExpressionMatch match=reg.match(text);
+            return match.hasMatch()?match.captured(1).toInt():0;
+        }
+        /**
+         * @brief One count per noun, and the larger number is the one that stays.
+         *
+         * Two counted spellings of the same noun in one list come from merging two
+         * captions ("2girls" + "3girls"). This control *is* the number, so the
+         * larger number is the survivor: keeping whichever tag happened to be read
+         * first loses people, and the box then shows a count the picture does not
+         * have. The loser is retired and erased like every other automatic merge
+         * (markMerged), so one undo puts both spellings back.
+         *
+         * @return true when `tag` itself lost and must not be linked.
+         */
+        bool mergeSameNoun(const std::shared_ptr<teTag>& tag) {
+            if (!tag || !taglistwidget || !taglistwidget->showing_list)
+                return false;
+            std::shared_ptr<teTag> rival;
+            int rivalNumber=-1;
+            for (const std::shared_ptr<teTag>& other : linked_tags) {
+                if (!other || other.get()==tag.get())
+                    continue;
+                const int number=numberIn(static_cast<QString>(*other));
+                if (number>rivalNumber) {
+                    rivalNumber=number;
+                    rival=other;
+                }
+            }
+            if (!rival)
+                return false;
+            const int mine=numberIn(static_cast<QString>(*tag));
+            if (mine>rivalNumber) {
+                // This one states more people: it survives, the old count goes.
+                if (!mergeAllowed(*tag,*rival))
+                    return false;
+                markMerged(*tag,*rival);
+                rival->retired=true;
+                taglistwidget->tagErase(rival);
+                return false;
+            }
+            // Equal numbers keep the one already in the list: the new spelling adds
+            // nothing, and a re-read must not reshuffle the row for it.
+            if (!mergeAllowed(*rival,*tag))
+                return false;
+            markMerged(*rival,*tag);
+            tag->retired=true;
+            return true;
+        }
+        TagHandling read(std::shared_ptr<teTag> tag) override {
+            if (!tag)
+                return TagHandling::NotMine;
+            if (tag->retired) {
+                if (taglistwidget)
+                    taglistwidget->retire(tag);
+                return TagHandling::Consumed;
+            }
+            if (!filter(tag))
+                return TagHandling::NotMine;
+            // MergeSwitch only, not autoMerge: two counted spellings of one noun
+            // are one fact that this box cannot show twice, so reconciling them is
+            // a correction of a self-contradictory list, not the "these two tags
+            // mean the same thing" merge the Auto Merge setting governs. Leaving
+            // them alone with auto-merge off is what made the control show a count
+            // picked by pointer order.
+            if (MergeSwitch && mergeSameNoun(tag)) {
+                if (taglistwidget)
+                    taglistwidget->retire(tag);
+                return TagHandling::Consumed;
+            }
+            return EditorControl::read(tag);
+        }
         virtual void refreshState()override{
             if(linked_tags.empty()) {
                 lineedit->clear();

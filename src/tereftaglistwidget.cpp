@@ -1,4 +1,6 @@
 #include "tereftaglistwidget.h"
+
+#include <QGraphicsOpacityEffect>
 #include "tagmarks.h"
 #include "teeditorcontrol.h"
 #include "mainwindow.h"
@@ -23,6 +25,8 @@ void teRefTagWidget::readCore(std::shared_ptr<teTag>in_core){
     core->teConnect(teCallbackType::edit,this,&teRefTagWidget::load);
     core->teConnect(teCallbackType::edit_with_layout,this,&teRefTagWidget::load);
     load();
+    // A recycled widget may carry the previous tag's look (strike/opacity).
+    applyMergeAppearance();
 }
 
 void teRefTagWidget::load(){
@@ -47,6 +51,42 @@ void teRefTagWidget::load(){
     if(core)
         refreshTagDecoration(core);
     setStyle(teTagStyle(currentStyle<0?normal:currentStyle));
+    applyMergeAppearance();
+}
+
+void teRefTagWidget::applyMergeAppearance()
+{
+    // Inert = this row will not be written. That is *not* "mergeActive is
+    // false": `-` starts inactive and survives until the user turns it on.
+    const bool inactive = core && !tagSurvivesMerge(core->mergeState,
+                                                    core->mergeActive);
+    // Disabled = the ref list cannot capture it: no press, no drag, no context
+    // menu, no keyboard. The row is still painted (that is how the user sees
+    // what will be dropped).
+    setEnabled(!inactive);
+    // The words are this tag's children (teRefTagWidget::load() builds them);
+    // the widget itself only paints the frame, so the strike has to go on the
+    // word labels.
+    for (teRefWordWidget* word : wordWidgets) {
+        if (!word)
+            continue;
+        QFont font = word->font();
+        if (font.strikeOut() != inactive) {
+            font.setStrikeOut(inactive);
+            word->setFont(font);
+            word->update();
+        }
+    }
+    if (inactive) {
+        auto* effect = qobject_cast<QGraphicsOpacityEffect*>(graphicsEffect());
+        if (!effect) {
+            effect = new QGraphicsOpacityEffect(this);
+            setGraphicsEffect(effect);
+        }
+        effect->setOpacity(0.9);
+    } else if (graphicsEffect()) {
+        setGraphicsEffect(nullptr);      // deletes the old effect
+    }
 }
 
 void teRefTagWidget::clearWordWidgets(){
@@ -146,31 +186,77 @@ void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
 
 int teRefTagListWidget::setSelectRange(teTagWidgetBase *in, bool ifclear){
     if(select_current==nullptr||in==nullptr||select_current==in) return -1;
+    if(!in->isEnabled()||!select_current->isEnabled()) return -1;
     if(ifclear||!select.empty()){
         for(teTagWidgetBase*tp:select){
             tp->setStyle(normal_style_enum);
         }
         select.clear();
     }
-    int in_index,select_current_index;
+    // Both indexes used to be read uninitialised when the anchor or the clicked
+    // row was not a direct layout child (a recycled widget), which walked the
+    // layout backwards from a garbage index.
+    int in_index=-1,select_current_index=-1;
     for(int i =0;i<tags.size();++i){
         QWidget*w = layout->itemAt(i)->widget();
         if(w==in)in_index=i;
         else if(w==select_current)select_current_index=i;
     }
-    int direction =(in_index<select_current_index?1:-1);
+    if(in_index<0||select_current_index<0)
+        return -1;
+    const int direction =(in_index<select_current_index?1:-1);
     for(int i = in_index;i!=select_current_index;i+=direction){
-        setSelect((teTagWidgetBase*)layout->itemAt(i)->widget());
+        auto* widget=dynamic_cast<teTagWidgetBase*>(layout->itemAt(i)?layout->itemAt(i)->widget():nullptr);
+        // A merge-inactive row cannot be part of a range a Tab merge would use.
+        if(widget&&widget->isEnabled())
+            setSelect(widget);
     }
     return 0;
+}
+
+void teRefTagListWidget::refreshMergeAppearance()
+{
+    if(!layout)
+        return;
+    for(int i=0;i<layout->count();++i){
+        auto* widget=dynamic_cast<teRefTagWidget*>(layout->itemAt(i)?layout->itemAt(i)->widget():nullptr);
+        if(widget)
+            widget->applyMergeAppearance();
+    }
+    // A row that just became inactive may be in the current selection; it must
+    // not stay there (Tab would otherwise merge a tag that is leaving).
+    for(auto it=select.begin();it!=select.end();){
+        teTagWidgetBase* widget=*it;
+        if(!widget||!widget->isEnabled()){
+            if(widget)
+                widget->setStyle(normal_style_enum);
+            it=select.erase(it);
+        }else{
+            ++it;
+        }
+    }
+    if(select_current&&!select_current->isEnabled()){
+        select_current->setStyle(normal_style_enum);
+        select_current=nullptr;
+    }
 }
 
 void teRefTagListWidget::setSelectAll(){
     int tagcount=tags.size();
     if(tagcount==0)return;
-    setSelectCurrent((teTagWidgetBase*)layout->itemAt(0)->widget());
-    for(int i =1;i<tagcount;++i){
-        setSelect((teTagWidgetBase*)layout->itemAt(i)->widget());
+    // Merge-inactive rows are disabled (they are on their way out): Ctrl+A must
+    // not put them in the set a Tab merge would then act on.
+    bool haveCurrent=false;
+    for(int i=0;i<tagcount;++i){
+        auto* widget=dynamic_cast<teTagWidgetBase*>(layout->itemAt(i)?layout->itemAt(i)->widget():nullptr);
+        if(!widget||!widget->isEnabled())
+            continue;
+        if(!haveCurrent){
+            setSelectCurrent(widget);
+            haveCurrent=true;
+        }else{
+            setSelect(widget);
+        }
     }
     return;
 }

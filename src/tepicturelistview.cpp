@@ -1,52 +1,23 @@
 #include "tepicturelistview.h"
 #include "func.h"
+#include "datasetops.h"
+#include "datasetprompt.h"
+#include "movedialog.h"
+#include "recyclebin.h"
+#include "menustyle.h"
+#include "revealfile.h"
+#include "renamedialog.h"
+#include "svgicon.h"
 #include <QContextMenuEvent>
+#include <QFileInfo>
+#include <QJsonObject>
+#include <QMouseEvent>
+#include <QWheelEvent>
 #include <QMenu>
 #include <QProcess>
 #include <QDir>
-#include <QMessageBox>
-#include <shellapi.h>
-
-namespace {
-
-/// Moves `paths` to the recycle bin. Returns false when nothing was removed.
-bool moveToRecycleBin(const QStringList& paths, QString* errorOut)
-{
-    if (paths.isEmpty()) {
-        if (errorOut)
-            *errorOut = QStringLiteral("nothing to delete");
-        return false;
-    }
-
-    // SHFileOperation wants a double-null-terminated list of absolute,
-    // backslash-separated paths.
-    std::wstring from;
-    for (const QString& path : paths) {
-        const QString native = QDir::toNativeSeparators(QFileInfo(path).absoluteFilePath());
-        from.append(native.toStdWString());
-        from.push_back(L'\0');
-    }
-    from.push_back(L'\0');
-
-    SHFILEOPSTRUCTW op{};
-    op.wFunc = FO_DELETE;
-    op.pFrom = from.c_str();
-    op.fFlags = FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_NOERRORUI | FOF_SILENT;
-    const int result = SHFileOperationW(&op);
-
-    if (result != 0 || op.fAnyOperationsAborted) {
-        if (errorOut) {
-            if (result != 0)
-                *errorOut = QStringLiteral("SHFileOperation failed with code %1").arg(result);
-            else
-                *errorOut = QStringLiteral("the operation was aborted");
-        }
-        return false;
-    }
-    return true;
-}
-
-}
+#include <QDesktopServices>
+#include <QUrl>
 
 void tePictureFileModel::clear() {
     // Stop every in-flight thumbnail decode before the files disappear.
@@ -255,6 +226,7 @@ tePictureListView::tePictureListView(QWidget *parent):QListView(parent){
     setSelectionMode(QAbstractItemView::ExtendedSelection);
     setSelectionBehavior(QAbstractItemView::SelectItems);
     setContextMenuPolicy(Qt::DefaultContextMenu);
+    setMouseTracking(true);
 }
 
 tePictureListView::~tePictureListView(){
@@ -311,47 +283,224 @@ QList<tePictureFile*> tePictureListView::selectedFiles() const
     return files;
 }
 
+void tePictureListView::mouseMoveEvent(QMouseEvent* event)
+{
+    QListView::mouseMoveEvent(event);
+    const QModelIndex index = indexAt(event->pos());
+    tePictureFile* file = index.isValid()
+                              ? index.data(Qt::DisplayRole).value<tePictureFile*>()
+                              : nullptr;
+    if (file == m_hoveredFile)
+        return;                          // same item: the bubble already shows it
+    m_hoveredFile = file;
+    if (!file) {
+        emit hoverLeft();
+        return;
+    }
+    const QRect itemRect = visualRect(index);
+    emit hoveredFileChanged(file, viewport()->mapToGlobal(itemRect.center()));
+}
+
+void tePictureListView::leaveEvent(QEvent* event)
+{
+    m_hoveredFile = nullptr;
+    emit hoverLeft();
+    QListView::leaveEvent(event);
+}
+
+void tePictureListView::wheelEvent(QWheelEvent* event)
+{
+    // The pointer stays on the list while the rows move underneath it; the path
+    // preview would point at the wrong file until the next mouse move.
+    m_hoveredFile = nullptr;
+    emit hoverLeft();
+    QListView::wheelEvent(event);
+}
+
+void tePictureListView::openInExplorer(tePictureFile* file)
+{
+    if (!file)
+        return;
+    // Shared with the dataset manager: SHOpenFolderAndSelectItems. The old
+    // `explorer.exe /select,` form could not even locate M://test_trainset//a.
+    commonui::revealInExplorer(file->filepath.qstring);
+}
+
+void tePictureListView::renameTarget(tePictureFile* file)
+{
+    if (!file)
+        return;
+    const QString oldPath = file->filepath.qstring;
+    datasetkit::RenameDialog dialog(window());
+    connect(&dialog, &datasetkit::RenameDialog::autoPasteChanged, this, [this](bool on) {
+        m_datasetAutoPaste = on;
+        emit datasetAutoPasteChanged(on);
+    });
+    const QStringList group = datasetkit::DatasetGroupOps::groupFilesForImage(oldPath);
+    dialog.setup(oldPath,
+                 group.size() > 1
+                     ? tr("The image and its same-name .txt are renamed together.")
+                     : tr("The image is renamed."),
+                 m_datasetAutoPaste,
+                 [this, file, oldPath](const QString& base, const QString& suffix,
+                                       QString* error) -> bool {
+                     datasetkit::GroupPlan plan = datasetkit::DatasetGroupOps::planRename(
+                         QFileInfo(oldPath).absolutePath(), {oldPath}, base, suffix,
+                         datasetkit::ConflictPolicy::Abort, error);
+                     if (plan.groups.isEmpty()) {
+                         if (error && error->isEmpty())
+                             *error = tr("Nothing to rename.");
+                         return false;
+                     }
+                     QJsonObject manifest;
+                     QString applyError;
+                     if (!datasetkit::DatasetGroupOps::apply(plan, &manifest, &applyError)) {
+                         if (error)
+                             *error = applyError;
+                         return false;
+                     }
+                     const QString newPath = plan.groups.first().targetImage;
+                     // The caption moved with the image; the loaded tag list is
+                     // still valid, only the paths change.
+                     file->filepath.set(newPath);
+                     picturefileModel.updatePicturefile(file);
+                     emit fileRenamed(file, oldPath, newPath);
+                     return true;
+                 });
+    dialog.run();
+}
+
+void tePictureListView::moveTargets(const QList<tePictureFile*>& files)
+{
+    if (files.isEmpty())
+        return;
+
+    // Moving removes the row from the list; unsaved tag edits would die with it.
+    // Ask once (the prompt can save every dirty list, like Ctrl+S does).
+    bool dirty = false;
+    tePictureFile* dirtyFile = nullptr;
+    for (tePictureFile* file : files) {
+        if (!file->taglist.isSaved) {
+            dirty = true;
+            dirtyFile = file;
+            break;
+        }
+    }
+    if (dirty) {
+        const datasetkit::SaveChoice choice = datasetkit::askSaveDiscard(
+            window(), QFileInfo(dirtyFile->filepath.qstring).fileName(),
+            tr("The image leaves this list after the move."));
+        if (choice == datasetkit::SaveChoice::Cancel)
+            return;
+        if (choice == datasetkit::SaveChoice::Save)
+            for (tePictureFile* file : files)
+                file->save();
+    }
+
+    QStringList paths;
+    for (tePictureFile* file : files)
+        paths.append(file->filepath.qstring);
+
+    datasetkit::MoveDialog dialog(window());
+    dialog.setup(QFileInfo(paths.first()).absolutePath(), paths);
+    if (!dialog.run() || !dialog.moved())
+        return;
+    emit filesMoved(files);
+}
+
+void tePictureListView::removeTargets(const QList<tePictureFile*>& files)
+{
+    if (files.isEmpty())
+        return;
+
+    QStringList paths;
+    for (tePictureFile* file : files) {
+        // The image plus its same-name .txt; npz or any other file stays.
+        paths.append(datasetkit::DatasetGroupOps::groupFilesForImage(file->filepath.qstring));
+    }
+    paths.removeDuplicates();
+
+    bool dirty = false;
+    for (tePictureFile* file : files) {
+        if (!file->taglist.isSaved) {
+            dirty = true;
+            break;
+        }
+    }
+    const bool recycleAvailable =
+        datasetkit::RecycleBin::isAvailableFor(paths.first());
+    const datasetkit::RemovePromptResult prompt = datasetkit::askRemove(
+        window(), paths, recycleAvailable,
+        dirty ? tr("Unsaved tag changes of the removed image(s) will be discarded.")
+              : QString());
+    if (!prompt.accepted)
+        return;
+
+    datasetkit::TrashResult result =
+        recycleAvailable ? datasetkit::RecycleBin::trash(paths)
+                         : datasetkit::RecycleBin::deletePermanently(paths);
+    if (!result.ok) {
+        datasetkit::showError(window(), tr("Remove"),
+                              result.error.isEmpty()
+                                  ? tr("The files could not be removed.")
+                                  : result.error);
+        return;
+    }
+    emit filesRemoved(files);
+}
+
 void tePictureListView::contextMenuEvent(QContextMenuEvent* event)
 {
+    emit hoverLeft();
     const QModelIndex clicked = indexAt(event->pos());
-    if (clicked.isValid() && !selectionModel()->isSelected(clicked))
-        selectionModel()->select(clicked, QItemSelectionModel::ClearAndSelect);
-
-    const QList<tePictureFile*> files = selectedFiles();
-    if (files.isEmpty()) {
+    if (!clicked.isValid()) {
         QListView::contextMenuEvent(event);
         return;
     }
+    tePictureFile* underCursor =
+        clicked.data(Qt::DisplayRole).value<tePictureFile*>();
+    if (!underCursor)
+        return;
+
+    // The row under the cursor is the subject of the menu. Qt also makes it the
+    // current row on right-press; there is no way to stop that from here, and
+    // the user explicitly said not to keep fighting it (one extra load is fine).
+    // Bulk actions still use the selection when the cursor row is part of it.
+    QList<tePictureFile*> targets;
+    if (selectionModel()->isSelected(clicked) && selectedFiles().size() > 1)
+        targets = selectedFiles();
+    else
+        targets = {underCursor};
 
     QMenu menu(this);
-    QAction* openAction = menu.addAction(tr("Open in File Explorer"));
-    QAction* recycleAction = menu.addAction(tr("Move to Recycle Bin"));
-    if (files.size() > 1)
-        recycleAction->setText(tr("Move %1 items to Recycle Bin").arg(files.size()));
+    menu.setStyleSheet(commonui::menuSheet());
+    // Every action carries an icon: "Remove" and "Move" read almost the same
+    // without one.
+    QAction* renameAction =
+        menu.addAction(svgicon::menuIcon(QStringLiteral(":/common/pen-line.svg")),
+                       tr("Rename…"));
+    renameAction->setEnabled(targets.size() == 1);
+    QAction* moveAction =
+        menu.addAction(svgicon::menuIcon(QStringLiteral(":/common/folder-input.svg")),
+                       tr("Move…"));
+    QAction* removeAction = menu.addAction(
+        svgicon::menuIcon(QStringLiteral(":/common/trash.svg")),
+        targets.size() > 1 ? tr("Remove %1 groups").arg(targets.size()) : tr("Remove"));
+    menu.addSeparator();
+    QAction* locateAction = menu.addAction(
+        svgicon::menuIcon(QStringLiteral(":/common/folder-search.svg")),
+        tr("Open in File Explorer"));
 
     QAction* chosen = menu.exec(event->globalPos());
-    if (chosen == openAction) {
-        const QString native = QDir::toNativeSeparators(files.first()->filepath.qstring);
-        if (!QProcess::startDetached(QStringLiteral("explorer.exe"),
-                                     QStringList{QStringLiteral("/select,") + native})) {
-            QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(native).absolutePath()));
-        }
-    } else if (chosen == recycleAction) {
-        QStringList paths;
-        for (tePictureFile* file : files) {
-            paths.append(file->filepath.qstring);
-            // Take the caption file along with its image when it exists.
-            const QString tagPath = file->tagFilePath();
-            if (QFileInfo::exists(tagPath))
-                paths.append(tagPath);
-        }
-
-        QString error;
-        if (!moveToRecycleBin(paths, &error)) {
-            QMessageBox::warning(this, tr("Move to Recycle Bin"),
-                                 tr("Could not move the selected files to the recycle bin:\n%1").arg(error));
-            return;
-        }
-        emit filesRemoved(files);
+    if (!chosen)
+        return;
+    if (chosen == renameAction) {
+        renameTarget(underCursor);
+    } else if (chosen == moveAction) {
+        moveTargets(targets);
+    } else if (chosen == removeAction) {
+        removeTargets(targets);
+    } else if (chosen == locateAction) {
+        openInExplorer(underCursor);
     }
 }

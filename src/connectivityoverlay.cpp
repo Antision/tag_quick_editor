@@ -171,6 +171,7 @@ void ConnectivityOverlay::updateHoverAt(const QPoint& globalPos)
 
     Hover next=Hover::None;
     int nextPage=-1;
+    QWidget* nextControl=nullptr;
     std::weak_ptr<teTag> nextTag;
 
     for(int i=0;i<pageCount();++i){
@@ -180,6 +181,7 @@ void ConnectivityOverlay::updateHoverAt(const QPoint& globalPos)
         if(QRect(page->mapToGlobal(QPoint(0,0)),page->size()).contains(globalPos)){
             next=Hover::Column;
             nextPage=i;
+            nextControl=controlAt(i,globalPos);
             break;
         }
     }
@@ -207,12 +209,14 @@ void ConnectivityOverlay::updateHoverAt(const QPoint& globalPos)
     }
 
     const bool changed=next!=m_hover||nextPage!=m_hoverPage
+                        ||nextControl!=m_hoverControl
                         ||(next==Hover::TagRow&&!sameWeakTag(nextTag,m_hoverTag));
     if(!changed&&!moved)
         return;
     const QRect previous=segmentsBounds();
     m_hover=next;
     m_hoverPage=nextPage;
+    m_hoverControl=nextControl;
     m_hoverTag=nextTag;
     refreshSegments();
     if(moved)
@@ -280,6 +284,7 @@ bool ConnectivityOverlay::eventFilter(QObject* watched,QEvent* event)
             const QRect previous=segmentsBounds();
             m_hover=Hover::None;
             m_hoverPage=-1;
+            m_hoverControl=nullptr;
             m_hoverTag.reset();
             refreshSegments();
             repaintArea(previous);
@@ -300,9 +305,43 @@ bool ConnectivityOverlay::eventFilter(QObject* watched,QEvent* event)
     return QWidget::eventFilter(watched,event);
 }
 
+QWidget* ConnectivityOverlay::controlAt(int pageIndex,const QPoint& globalPos) const
+{
+    if(pageIndex<0||pageIndex>=pageCount()||!m_editors||!m_editors->editorLayout)
+        return nullptr;
+    QScrollArea* page=m_editors->editorLayout->pages[pageIndex];
+    if(!page||!page->viewport())
+        return nullptr;
+    QWidget* container=page->widget();
+    QLayout* layout=container?container->layout():nullptr;
+    if(!layout)
+        return nullptr;
+
+    // The innermost widget under the pointer (a word label, a colour button, a
+    // row), then walk up until it reaches a control of this column. Starting
+    // from the widget under the cursor is what makes "the control I point at"
+    // exact - the old code stopped at the column and drew every claim in it.
+    QWidget* under=QApplication::widgetAt(globalPos);
+    for(QWidget* w=under;w&&w!=page;w=w->parentWidget()){
+        for(int i=0;i<layout->count();++i){
+            auto* editor=dynamic_cast<teEditor*>(layout->itemAt(i)->widget());
+            if(!editor)
+                continue;
+            for(EditorControl* control:editor->controls){
+                auto* widget=dynamic_cast<QWidget*>(control);
+                if(widget==w)
+                    return widget;
+            }
+        }
+    }
+    return nullptr;
+}
+
 void ConnectivityOverlay::collectPageLinks(int pageIndex,TagListModel* model,
-                                           const QPoint& origin,QVector<LinkSegment>& out,
-                                           const QSet<const teTag*>& onlyTags) const
+                                           QWidget* space,const QPoint& origin,
+                                           QVector<LinkSegment>& out,
+                                           const QSet<const teTag*>& onlyTags,
+                                           QWidget* onlyControl) const
 {
     if(pageIndex<0||pageIndex>=pageCount())
         return;
@@ -324,7 +363,10 @@ void ConnectivityOverlay::collectPageLinks(int pageIndex,TagListModel* model,
             // linked, but it is not on screen: no line may start there.
             if(!widget||!widget->isVisible())
                 continue;
-            const QRect controlRect=control->visualRect();
+            // Column hover: only the control under the pointer draws its tags.
+            if(onlyControl&&widget!=onlyControl)
+                continue;
+            const QRect controlRect=control->visualRectIn(space);
             if(controlRect.isEmpty())
                 continue;
             for(const std::shared_ptr<teTag>& tag:control->linked_tags){
@@ -353,18 +395,21 @@ void ConnectivityOverlay::collectPageLinks(int pageIndex,TagListModel* model,
                 if(teTagWidgetBase* chip=control->tagWidgetFor(tag)){
                     auto* chipWidget=dynamic_cast<QWidget*>(chip);
                     if(chipWidget&&chipWidget->isVisible())
-                        from=QRect(chipWidget->mapToGlobal(QPoint(0,0)),chipWidget->size());
+                        from=QRect(chipWidget->mapTo(space,QPoint(0,0)),chipWidget->size());
                 }
                 LinkSegment segment;
                 // No clipping: a row scrolled out of the list still has a real
                 // position, and the line is meant to leave the window to reach
                 // it (only the part inside the sheet is drawn).
                 if(!linkEndpoints(from,
-                                  QRect(m_tagView->viewport()->mapToGlobal(rowRect.topLeft()),
+                                  QRect(m_tagView->viewport()->mapTo(space,rowRect.topLeft()),
                                         rowRect.size()),
                                   &segment.from,&segment.to,kLinkInset))
                     continue;
                 segment.visible=true;
+                // Into the sheet's own coordinates: one subtraction of our place
+                // in the window, applied to points that were measured in that
+                // same window.
                 segment.from-=origin;
                 segment.to-=origin;
                 out.append(segment);
@@ -379,10 +424,22 @@ void ConnectivityOverlay::collectSegments(QVector<LinkSegment>& out) const
         ||!m_tagView->viewport()||!m_tagView->showing_list)
         return;
     TagListModel* model=m_tagView->tagModel();
-    const QPoint origin=mapToGlobal(QPoint(0,0));
+    // Everything is measured in the window's coordinates, and the sheet subtracts
+    // its own place in that window. Screen coordinates are deliberately avoided:
+    // the endpoints used to be "global point minus the sheet's global origin", and
+    // that cancels only while every widget answers with the same window position
+    // at the same instant. A window that has been moved or minimized does not
+    // have to be in that state (Qt answers mapToGlobal() from the platform
+    // window's cached position), and then every line is drawn one window-move
+    // away from the widget it belongs to - the "all the lines are shifted right"
+    // report. pos() arithmetic inside one window cannot disagree with itself.
+    QWidget* space=m_window?static_cast<QWidget*>(m_window):window();
+    const QPoint origin=pos();          // this sheet's place in that window
 
     if(m_hover==Hover::Column){
-        collectPageLinks(m_hoverPage,model,origin,out,{});
+        // Only the control under the pointer; the page background draws nothing.
+        if(m_hoverControl)
+            collectPageLinks(m_hoverPage,model,space,origin,out,{},m_hoverControl);
     }else{
         // Over the tag list: the hovered tag plus every *selected* one - the
         // set of controls that capture exactly these tags ("the same-name
@@ -392,7 +449,7 @@ void ConnectivityOverlay::collectSegments(QVector<LinkSegment>& out) const
         if(targets.isEmpty())
             return;
         for(int i=0;i<pageCount();++i)
-            collectPageLinks(i,model,origin,out,targets);
+            collectPageLinks(i,model,space,origin,out,targets,nullptr);
     }
 
     // Two controls can end on the same chip (a colour button row and the ref list
