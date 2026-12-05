@@ -18,6 +18,28 @@ QString normalizedRoot(QString path)
     return path;
 }
 
+/// A plan is a hand-editable data file: every path in it must stay inside the
+/// A/B roots. Absolute paths and `..` are refused instead of escaping the root.
+bool isSafeRelativePath(const QString& rel)
+{
+    if (rel.isEmpty())
+        return false;
+    if (QFileInfo(rel).isAbsolute())
+        return false;
+    QString text = QDir::fromNativeSeparators(rel);
+    // ':' is illegal in a Windows file name; a drive prefix must never slip
+    // through as "relative".
+    if (text.startsWith(QLatin1Char('/')) || text.contains(QLatin1Char(':')))
+        return false;
+    const QString cleaned = QDir::cleanPath(text);
+    if (cleaned == QLatin1String(".")
+        || cleaned == QLatin1String("..")
+        || cleaned.startsWith(QLatin1String("../"))) {
+        return false;
+    }
+    return true;
+}
+
 } // namespace
 
 int MergePlan::pendingCount() const
@@ -145,13 +167,38 @@ bool readMergePlan(const QString& filePath, MergePlan* out, QString* error)
         pair.dHashDistance = one.value(QStringLiteral("dHashDistance")).toInt(-1);
         pair.orbSimilarity = one.value(QStringLiteral("orbSimilarity")).toDouble(0.0);
         pair.decision = mergeDecisionFromName(one.value(QStringLiteral("decision")).toString());
-        if (!pair.aRel.isEmpty() && !pair.bRel.isEmpty())
-            plan.pairs.append(pair);
+        if (pair.aRel.isEmpty() || pair.bRel.isEmpty())
+            continue;
+        if (!isSafeRelativePath(pair.aRel) || !isSafeRelativePath(pair.bRel)) {
+            if (error)
+                *error = QStringLiteral("merge plan contains a path outside A/B: %1")
+                             .arg(QDir::toNativeSeparators(pair.aRel.isEmpty()
+                                                               ? pair.bRel
+                                                               : pair.aRel));
+            return false;
+        }
+        plan.pairs.append(pair);
     }
-    for (const QJsonValue& value : root.value(QStringLiteral("bOnly")).toArray())
-        plan.bOnly.append(value.toString());
-    for (const QJsonValue& value : root.value(QStringLiteral("imported")).toArray())
-        plan.imported.append(value.toString());
+    for (const QJsonValue& value : root.value(QStringLiteral("bOnly")).toArray()) {
+        const QString rel = value.toString();
+        if (!rel.isEmpty() && !isSafeRelativePath(rel)) {
+            if (error)
+                *error = QStringLiteral("merge plan contains a path outside A/B: %1")
+                             .arg(QDir::toNativeSeparators(rel));
+            return false;
+        }
+        plan.bOnly.append(rel);
+    }
+    for (const QJsonValue& value : root.value(QStringLiteral("imported")).toArray()) {
+        const QString rel = value.toString();
+        if (!rel.isEmpty() && !isSafeRelativePath(rel)) {
+            if (error)
+                *error = QStringLiteral("merge plan contains a path outside A/B: %1")
+                             .arg(QDir::toNativeSeparators(rel));
+            return false;
+        }
+        plan.imported.append(rel);
+    }
     if (!plan.isValid()) {
         if (error)
             *error = QStringLiteral("merge plan has no A/B root");
@@ -163,11 +210,8 @@ bool readMergePlan(const QString& filePath, MergePlan* out, QString* error)
 
 QString mergeAbsolutePath(const QString& root, const QString& rel)
 {
-    if (rel.isEmpty())
+    if (!isSafeRelativePath(rel))
         return {};
-    const QFileInfo info(rel);
-    if (info.isAbsolute())
-        return QDir::cleanPath(QDir::fromNativeSeparators(rel));
     QString cleaned = QDir::fromNativeSeparators(rel);
     while (cleaned.startsWith(QLatin1String("./")))
         cleaned.remove(0, 2);

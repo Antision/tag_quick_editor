@@ -216,7 +216,8 @@ public slots:
     void dialog_LoadPath(bool clear=true);
     /// Loads `folderPath` (the body of the Open/Add dialog, also used by the
     /// merge entry which has to open A without a file dialog).
-    bool openFolderPath(const QString& folderPath,bool clear=true,bool askSave=true);
+    bool openFolderPath(const QString& folderPath,bool clear=true,bool askSave=true,
+                        bool resolveDuplicates=true);
     /// Tools -> Merge Tags: opens the A/B pairing window (one instance per run).
     void showMergePairWindow();
     /**

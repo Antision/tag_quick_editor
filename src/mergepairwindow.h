@@ -12,9 +12,9 @@
  * The table here stays for reviewing / overriding decisions afterwards, and the
  * two thumbnails below it are just previews.
  *
- * A = the folder that stays, B = the folder that is merged into it. Saving is
- * refused while a pair is undecided (MERGE-02). The plan goes to
- * `<A>/mergeplan.json`; the main window then owns the merge mode.
+ * A = the folder that stays, B = the folder that is merged into it. An
+ * undecided pair is written as Jump (MERGE-02), i.e. it changes nothing. The
+ * plan goes to `<A>/mergeplan.json`; the main window then owns the merge mode.
  */
 
 #include "litewindow.h"
@@ -50,6 +50,8 @@ public:
     /// Pre-fills A (the folder currently open in the editor, if any).
     void setARoot(const QString& path);
     void setBRoot(const QString& path);
+    /// Empty when A/B may be scanned; otherwise the reason shown to the user.
+    static QString rootValidationError(const QString& aRoot, const QString& bRoot);
     const MergePlan& plan() const { return m_plan; }
     bool captionOnly() const { return m_plan.captionOnly; }
     /// Test hook: runs the same scan the button runs, without a click.
@@ -82,6 +84,8 @@ private:
     void browseA();
     void browseB();
     void startScan();
+    /// A/B text changed: the table belongs to the old roots, so invalidate it.
+    void onRootEdited();
     void onScanProgress(int done, int total);
     void onScanFinished(QVector<FileEntry> files, int epoch);
     void onScanLog(const QString& line);
@@ -149,6 +153,9 @@ private:
     QSet<QString> m_importedBOnly;
     MergePlan m_plan;
     bool m_scanned = false;
+    /// B contained image files, so an empty scan result is a read failure and
+    /// must not silently fall back to "caption-only".
+    bool m_bHadImageFiles = false;
     /// Captions in B with no A image of the same relative base name (caption-only).
     int m_unpairedCaptions = 0;
 

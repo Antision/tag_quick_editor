@@ -153,6 +153,64 @@ inline QString tailWord(bool twintails)
     return twintails?qsl("tails"):qsl("tail");
 }
 
+/// 种类词,顺序 = PonytailShort..PonytailSide(onClicked 按这个顺序把它们写进 tag)。
+inline const QStringList& ponytailKindWords()
+{
+    static const QStringList words{qsl("short"),qsl("low"),qsl("braided"),qsl("side")};
+    return words;
+}
+
+/// 一条尾巴 tag 解析出来的东西:是 pony 还是 twin,前面带哪几个种类词。
+struct TailTag {
+    bool ponytail=false;
+    bool twintails=false;
+    bool kinds[4]={false,false,false,false};
+};
+
+/**
+ * @brief 读出 `tag` 说的是哪条尾巴、带哪些种类词。
+ *
+ * 最后一个是 "ponytail" / "twintails"(旧写法 "twintail" 也认),前面的每个词
+ * 都必须是种类词;否则它就不是这个组的 tag。
+ *
+ * 以前这件事是拿整条 tag 去查一组预拼好的字符串(getDefaultFiltStrings),
+ * 而那组字符串是在构造函数里生成的——那时 label 还是 "tail",所以里面只有
+ * "twintail" 没有 "twintails"。真正的 tag 一个都进不来:按钮全灭、
+ * "twintails" + "low twintails" 也永远合不了。逐词解析既简单又对。
+ * Pure。
+ */
+inline TailTag readTailTag(const teTag& tag)
+{
+    TailTag out;
+    if(tag.words.isEmpty())
+        return out;
+    const QString& last=tag.words.back()->text;
+    if(last==qsl("ponytail"))
+        out.ponytail=true;
+    else if(last==qsl("twintails")||last==qsl("twintail"))
+        out.twintails=true;
+    else
+        return out;
+    for(int i=0;i+1<tag.words.size();++i){
+        const int kind=ponytailKindWords().indexOf(tag.words[i]->text);
+        if(kind<0)
+            return TailTag();           // 有别的东西:不是这个组能表示的尾巴
+        out.kinds[kind]=true;
+    }
+    return out;
+}
+
+/**
+ * @brief 只按了一个种类按钮(还没有尾巴)时,补哪种尾巴。
+ *
+ * "low twintails" 比 "low ponytail" 常见得多,所以 low 默认配 twin;
+ * 其余种类保持 ponytail。Pure。
+ */
+inline int defaultTailForKind(int clicked)
+{
+    return clicked==PonytailLow?PonytailTwin:PonytailPony;
+}
+
 /// What the ponytail control has to look like after a click.
 struct PonytailAfterClick {
     QVector<bool> checkedIn;
@@ -184,7 +242,8 @@ inline PonytailAfterClick ponytailAfterClick(int clicked,const QVector<bool>& ch
             out.checkedIn[i]=false;
     }else if(clicked<PonytailPony&&out.checkedIn[clicked]&&
              !(out.checkedIn[PonytailPony]||out.checkedIn[PonytailTwin])){
-        out.checkedIn[PonytailPony]=true;
+        // 种类按钮补一条尾巴;哪种由 defaultTailForKind() 定(low -> twintails)。
+        out.checkedIn[defaultTailForKind(clicked)]=true;
     }
     out.twintails=out.checkedIn[PonytailTwin];
     return out;
@@ -809,7 +868,6 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         bool kindOfPonytail[4];
         std::shared_ptr<teTag>ponytailTag=nullptr;
         bool kindOfTwintails[4];
-        const QStringList prefixes = {QString("short"),QString("low"),QString("braided"),QString("side")};
         std::shared_ptr<teTag>twintailsTag=nullptr;
     virtual void reform(int id)override {
         // The rules live in ponytailAfterClick() (pure, testable): twin excludes
@@ -852,7 +910,7 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         QString twintailsFinalString;
         for(int i=0;i<4;++i){
             if(kindOfTwintails[i])
-                twintailsFinalString.append(prefixes[i]+' ');
+                twintailsFinalString.append(ponytailKindWords().at(i)+' ');
         }
         if(!(twintailsFinalString.isEmpty()&&!buttons[twin]->isChecked())){
             twintailsFinalString+=qsl("twintails");
@@ -871,7 +929,7 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         QString ponytailFinalString;
         for(int i=0;i<4;++i){
             if(kindOfPonytail[i])
-                ponytailFinalString.append(prefixes[i]+' ');
+                ponytailFinalString.append(ponytailKindWords().at(i)+' ');
         }
         if(!(ponytailFinalString.isEmpty()&&!buttons[pony]->isChecked())){
             ponytailFinalString+="ponytail";
@@ -906,29 +964,12 @@ struct ponytail_buttongroup : public teTagButtonGroup {
             memset(kindOfTwintails,0,4);
         }
     }
-    void getPrefix(std::shared_ptr<teTag>in_tag,bool boolarray[4]){
-        if(in_tag->words.count()<2)return;
-        QStringList in_tag_words;
-        for(teWord* wordptr: in_tag->words){
-            in_tag_words.push_back(*wordptr);
-        }
-        std::sort(in_tag_words.begin(),in_tag_words.end());
-        for(int i = 0;i<4;++i){
-            auto it = std::lower_bound(in_tag_words.begin(),in_tag_words.end(),prefixes[i]);
-            if(it==in_tag_words.end()) continue;
-            else if((*it)[0]==prefixes[i][0]&&(*it)[1]==prefixes[i][1]){
-                if(!boolarray[i]){
-                    boolarray[i]=true;
-                }
-            }
-        }
-    }
     void setTagTextFromBoolArray(std::shared_ptr<teTag>in_tag,bool boolarray[4]){
         teWord*backword = in_tag->words.takeAt(in_tag->words.size()-1);
         in_tag->clear();
-        for(int i =0;i<3;++i){
+        for(int i =0;i<4;++i){
             if(boolarray[i]){
-                teWord* newword =new teWord(prefixes[i]);
+                teWord* newword =new teWord(ponytailKindWords().at(i));
                 in_tag->words.push_back(newword);
             }
         }
@@ -948,45 +989,53 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         }
         in_tag->edited_with_layout();
     }
-    bool merge(std::shared_ptr<teTag>tag){
-        if(*tag->words.back()==QString("twintails")){
-            if(twintailsTag&&twintailsTag!=tag){
-                if(!mergeAllowed(*twintailsTag,*tag))
-                    return false;
-                markMerged(*twintailsTag,*tag);
-                getPrefix(tag,kindOfTwintails);
-                tag->retired=true;
-                taglistwidget->tagErase(tag);
-                setTagTextFromBoolArray(twintailsTag,kindOfTwintails);
-            }else if(!twintailsTag){
-                twintailsTag=tag;
-                getPrefix(tag,kindOfTwintails);
-            }
-            else if(twintailsTag==tag){
-                clearTailMemeory(twin);
-                getPrefix(tag,kindOfTwintails);
-            }
-        }else if(*tag->words.back()==QString("ponytail")){
-            if(ponytailTag&&ponytailTag!=tag){
-                if(!mergeAllowed(*ponytailTag,*tag))
-                    return false;
-                markMerged(*ponytailTag,*tag);
-                getPrefix(tag,kindOfPonytail);
-                tag->retired=true;
-                taglistwidget->tagErase(tag);
-                setTagTextFromBoolArray(ponytailTag,kindOfPonytail);
-            }else if(!ponytailTag){
-                ponytailTag=tag;
-                getPrefix(tag,kindOfPonytail);
-            }
-            else if(ponytailTag==tag){
-                clearTailMemeory(pony);
-                getPrefix(tag,kindOfPonytail);
-            }
-        }
+    /**
+     * @brief 认领 `tag`:记下它是 pony 还是 twin、带哪些种类词,并点亮按钮。
+     *
+     * 认领和合并是两件事。以前两件都在 merge() 里,而 merge() 只在
+     * autoMerge && MergeSwitch 时才被调用——Auto Merge 关掉时连一条
+     * "twintails" 都认领不了:列表里有 tag,按钮却全灭。
+     */
+    void claim(std::shared_ptr<teTag> tag){
+        const TailTag tail=readTailTag(*tag);
+        const bool twin=tail.twintails;
+        std::shared_ptr<teTag>& slot=twin?twintailsTag:ponytailTag;
+        if(slot&&slot!=tag)
+            return;                     // 已经有一条同类:合并归 absorb()
+        slot=tag;
+        clearTailMemeory(twin?twin:pony);
+        bool (&kinds)[4]=twin?kindOfTwintails:kindOfPonytail;
+        for(int i=0;i<4;++i)
+            kinds[i]=tail.kinds[i];
         refreshState();
+    }
 
-        return tag->retired;
+    /**
+     * @brief 把第二条同类尾巴并进已经认领的那条(调用方负责 retire `tag`)。
+     *
+     * 结果是两条种类词的并集 + 尾巴本身:"twintails" + "low twintails" 得到
+     * "low twintails","braided twintails" + "low twintails" 得到
+     * "low braided twintails"。短的那条本来就被长的那条包含,合并只是删掉
+     * 重复的一行。返回 true 时 `tag` 已经被标记 retired。
+     */
+    bool absorb(std::shared_ptr<teTag> tag){
+        const TailTag tail=readTailTag(*tag);
+        const bool twin=tail.twintails;
+        std::shared_ptr<teTag>& slot=twin?twintailsTag:ponytailTag;
+        if(!slot||slot==tag)
+            return false;
+        if(!mergeAllowed(*slot,*tag))
+            return false;
+        bool (&kinds)[4]=twin?kindOfTwintails:kindOfPonytail;
+        markMerged(*slot,*tag);
+        for(int i=0;i<4;++i)
+            if(tail.kinds[i])
+                kinds[i]=true;
+        tag->retired=true;
+        taglistwidget->tagErase(tag);
+        setTagTextFromBoolArray(slot,kinds);
+        refreshState();
+        return true;
     }
     void resetPolicy()override{
         clearTailMemeory(pony);
@@ -994,19 +1043,16 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         ponytailTag=nullptr;
         twintailsTag=nullptr;
     }
-    /// A "tail" tag: the word "tail"/"twintails" plus the kinds this group knows.
+    /// A tail tag: a tail word with only kind words in front of it.
     ///
-    /// Pure - the merge of a second tail tag is absorb()'s job now, called from
-    /// read(); deciding whether a tag belongs here no longer removes anything.
+    /// Pure (see readTailTag) - it used to look the whole tag up in a set of
+    /// strings composed in the constructor, which held "twintail" and never
+    /// "twintails", so no real tag was ever claimed.
     bool filter(std::shared_ptr<teTag> tag) const override{
         if(!tag)
             return false;
-        QString tagstring=*tag;
-        int index = tagstring.lastIndexOf("tail");
-        if(index<0)return false;
-        else if(index==tagstring.size()-5)
-            tagstring.chop(1);
-        return defaultFiltStrings.find(tagstring)!=defaultFiltStrings.end();
+        const TailTag tail=readTailTag(*tag);
+        return tail.ponytail||tail.twintails;
     }
 
     TagHandling read(std::shared_ptr<teTag> tag) override {
@@ -1021,11 +1067,15 @@ struct ponytail_buttongroup : public teTagButtonGroup {
             return TagHandling::NotMine;
         // A second "ponytail"/"twintails" tag is merged into the one already
         // there instead of being linked twice.
-        if(autoMerge&&MergeSwitch&&merge(tag)){
+        if(autoMerge&&MergeSwitch&&absorb(tag)){
             if(taglistwidget)
                 taglistwidget->retire(tag);
             return TagHandling::Consumed;
         }
+        // 一条尾巴也必须认领:按钮要点亮。以前认领躲在 merge() 里,而 merge()
+        // 只在 Auto Merge 打开时才跑,于是关掉自动合并时列表里有 twintails、
+        // 按钮却全灭。
+        claim(tag);
         if(taglistwidget)
             taglistwidget->ensureWidgetFor(tag);
         link(tag);
@@ -1036,7 +1086,10 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         }
         return TagHandling::Linked;
     }
+    /// 这一组不预拼字符串:filter() 逐词解析(readTailTag),拼出来的集合
+    /// 本来也只是把"tail"/"twintails" 的两种词尾混在一起。
     void getDefaultFiltStrings()override{}
+    /// 按钮状态完全由认领的 tag 决定(而不是 base 的"哪个词在 linked_tags 里")。
     void refreshState()override{
         buttons[twin]->setChecked((bool)twintailsTag);
         buttons[pony]->setChecked((bool)ponytailTag);

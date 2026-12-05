@@ -163,7 +163,10 @@ bool MergeSession::prepare(tePictureFile* file)
 
     state->bTexts.clear();
     state->bKeys.clear();
-    const QString bImage = mergeAbsolutePath(m_plan.bRoot, state->bPath);
+    // state->bPath was resolved by setPlan(); passing it through
+    // mergeAbsolutePath() again would treat an absolute path as if it were
+    // relative (and the hardened helper refuses those).
+    const QString bImage = state->bPath;
     const QList<ParsedPiece> pieces = readMergeCaption(bImage);
     for (const ParsedPiece& piece : pieces) {
         state->bTexts.append(piece.text);
@@ -543,6 +546,11 @@ bool MergeSession::applyAll(const QList<tePictureFile*>& files, QStringList* log
                                                          : report.aImage));
         }
     }
+
+    // Nothing was planned -> nothing to audit. Writing an empty manifest would
+    // overwrite the previous run's record with "no actions".
+    if (actions.isEmpty())
+        return allOk;
 
     // The manifest is the audit trail: one file per A folder, overwritten by the
     // next run, listing every action and its verification.

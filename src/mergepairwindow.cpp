@@ -64,6 +64,19 @@ bool sameRoot(const QString& left, const QString& right)
     return cleanRoot(left).compare(cleanRoot(right), Qt::CaseInsensitive) == 0;
 }
 
+/// True when `child` is `parent` or sits below it (Windows path rules).
+bool isSubPath(const QString& child, const QString& parent)
+{
+    const QString c = cleanRoot(child);
+    const QString p = cleanRoot(parent);
+    if (c.isEmpty() || p.isEmpty())
+        return false;
+    if (c.compare(p, Qt::CaseInsensitive) == 0)
+        return true;
+    const QString prefix = p.endsWith(QLatin1Char('/')) ? p : p + QLatin1Char('/');
+    return c.startsWith(prefix, Qt::CaseInsensitive);
+}
+
 bool shaIsNonZero(const FileEntry& entry)
 {
     for (char byte : entry.SHA256)
@@ -380,6 +393,10 @@ void MergePairWindow::buildUi()
     // (header/combo included) and leave them at the native white defaults.
     applyLiteWindowStyle(this);
     content->setStyleSheet(content->styleSheet() + panelStyleSheet());
+    // Typing another folder must not leave the old scan (and its plan) armed:
+    // Merge would write the old plan into the old A while the boxes show B2.
+    connect(m_aEdit, &QLineEdit::textChanged, this, [this](const QString&) { onRootEdited(); });
+    connect(m_bEdit, &QLineEdit::textChanged, this, [this](const QString&) { onRootEdited(); });
     // Both folders are remembered between runs; A is replaced by the folder the
     // editor has open when there is one (see MainWindow::showMergePairWindow).
     if (!mergeARoot.isEmpty())
@@ -402,6 +419,43 @@ void MergePairWindow::setBRoot(const QString& path)
 {
     if (!path.isEmpty())
         m_bEdit->setText(cleanRoot(path));
+}
+
+void MergePairWindow::onRootEdited()
+{
+    // Nothing scanned yet -> nothing can go stale.
+    if (!m_scanned && m_plan.pairs.isEmpty() && m_plan.bOnly.isEmpty())
+        return;
+    const QString a = cleanRoot(m_aEdit->text());
+    const QString b = cleanRoot(m_bEdit->text());
+    if (a.compare(cleanRoot(m_plan.aRoot), Qt::CaseInsensitive) == 0
+        && b.compare(cleanRoot(m_plan.bRoot), Qt::CaseInsensitive) == 0) {
+        return;
+    }
+
+    if (m_worker)
+        m_worker->cancel();
+    ++m_epoch;                       // an in-flight scan's answer is stale now
+    m_scanned = false;
+    m_aFiles.clear();
+    m_bFiles.clear();
+    m_table->setRowCount(0);
+    m_bOnlyList->clear();
+    m_duplicateBOnly.clear();
+    m_naturalBOnly.clear();
+    m_jumpBOnly.clear();
+    m_importedBOnly.clear();
+    m_thumbCache.clear();
+    m_unpairedCaptions = 0;
+    m_plan = MergePlan();
+    m_enterButton->setEnabled(false);
+    m_scanButton->setEnabled(true);
+    m_statusLabel->setTextFormat(Qt::PlainText);
+    m_statusLabel->setText(tr("Folders changed: scan again before merging."));
+    m_statusLabel->setCursor(Qt::ArrowCursor);
+    m_statusLabel->setToolTip(QString());
+    updateBOnlyToggle();
+    updatePendingState();
 }
 
 void MergePairWindow::scanForTest(const QString& aRoot, const QString& bRoot)
@@ -427,20 +481,30 @@ void MergePairWindow::browseB()
         m_bEdit->setText(cleanRoot(path));
 }
 
+QString MergePairWindow::rootValidationError(const QString& aRoot, const QString& bRoot)
+{
+    const QString a = cleanRoot(aRoot);
+    const QString b = cleanRoot(bRoot);
+    if (a.isEmpty() || b.isEmpty())
+        return tr("Choose both folders first.");
+    if (sameRoot(a, b))
+        return tr("A and B must be different folders.");
+    // Nested roots make one file appear in both scans, so the deduplicator
+    // pairs it with itself; a Remove A would then recycle the only copy (in B).
+    if (isSubPath(a, b) || isSubPath(b, a))
+        return tr("A and B must not contain each other. Choose two separate folders.");
+    if (!QFileInfo(a).isDir() || !QFileInfo(b).isDir())
+        return tr("One of the folders does not exist.");
+    return {};
+}
+
 void MergePairWindow::startScan()
 {
     const QString aRoot = cleanRoot(m_aEdit->text());
     const QString bRoot = cleanRoot(m_bEdit->text());
-    if (aRoot.isEmpty() || bRoot.isEmpty()) {
-        liteWarning(this, tr("Merge tags"), tr("Choose both folders first."));
-        return;
-    }
-    if (sameRoot(aRoot, bRoot)) {
-        liteWarning(this, tr("Merge tags"), tr("A and B must be different folders."));
-        return;
-    }
-    if (!QFileInfo(aRoot).isDir() || !QFileInfo(bRoot).isDir()) {
-        liteWarning(this, tr("Merge tags"), tr("One of the folders does not exist."));
+    const QString validation = rootValidationError(aRoot, bRoot);
+    if (!validation.isEmpty()) {
+        liteWarning(this, tr("Merge tags"), validation);
         return;
     }
 
@@ -477,7 +541,8 @@ void MergePairWindow::startScan()
      * decode + feature pass per image). Listing the file names is enough: the
      * pairs come from the relative paths.
      */
-    if (!hasAnyImageFile(bRoot)) {
+    m_bHadImageFiles = hasAnyImageFile(bRoot);
+    if (!m_bHadImageFiles) {
         if (m_worker)
             m_worker->cancel();
         m_bFiles.clear();
@@ -553,7 +618,7 @@ void MergePairWindow::finishPairing()
     // MERGE-02 (caption-only): B without a single image is still a valid source
     // of tags. There is nothing to compare visually, so the pairs come from the
     // relative path instead of from the pixels.
-    if (m_bFiles.isEmpty() && !m_aFiles.isEmpty()) {
+    if (m_bFiles.isEmpty() && !m_aFiles.isEmpty() && !m_bHadImageFiles) {
         const QStringList captions = collectCaptionFiles(bRoot);
         if (!captions.isEmpty()) {
             m_plan.captionOnly = true;
@@ -592,7 +657,14 @@ void MergePairWindow::finishPairing()
         m_statusLabel->setToolTip(QString());
     } else if (m_plan.pairs.isEmpty()) {
         m_statusLabel->setTextFormat(Qt::PlainText);
-        m_statusLabel->setText(tr("No pair found. Check that both folders hold the same pictures."));
+        // "B has images but the scan returned none" means they could not be
+        // read; calling that "caption-only" would pair the wrong files.
+        if (m_bHadImageFiles && m_bFiles.isEmpty())
+            m_statusLabel->setText(tr("B has image files, but none could be read. "
+                                      "See the log."));
+        else
+            m_statusLabel->setText(
+                tr("No pair found. Check that both folders hold the same pictures."));
         m_statusLabel->setCursor(Qt::ArrowCursor);
         m_statusLabel->setToolTip(QString());
     } else {
@@ -1084,8 +1156,10 @@ void MergePairWindow::updatePendingState()
                                     .arg(pending));
     if (m_bOnlySection)
         m_bOnlySection->setVisible(!m_plan.captionOnly);
-    // An undecided pair is a Jump. It must not keep the user out of the review.
-    m_enterButton->setEnabled(m_scanned);
+    // An undecided pair is a Jump. It must not keep the user out of the review,
+    // but an empty scan (no pairs, no B-only import) has nothing to write.
+    const bool hasWork = !m_plan.pairs.isEmpty() || !m_plan.bOnly.isEmpty();
+    m_enterButton->setEnabled(m_scanned && hasWork);
 }
 
 void MergePairWindow::syncJumpBOnly()
@@ -1375,8 +1449,15 @@ bool MergePairWindow::copyBOnlyItem(int row, QString* error)
     const QString bCaption = mergeCaptionPath(bAbs);
     if (QFileInfo::exists(bCaption)) {
         QString captionError;
-        if (!copyMergeFile(bCaption, mergeCaptionPath(target), &captionError) && error)
-            *error = tr("%1 caption: %2").arg(rel, captionError);
+        if (!copyMergeFile(bCaption, mergeCaptionPath(target), &captionError)) {
+            // All or nothing: a picture without its caption is not an import,
+            // and the row must stay so the user can retry.
+            QFile::remove(mergeCaptionPath(target));
+            QFile::remove(target);
+            if (error)
+                *error = tr("%1 caption: %2").arg(rel, captionError);
+            return false;
+        }
     }
     m_plan.bOnly.removeAll(rel);
     m_plan.imported.append(rel);
@@ -1478,8 +1559,20 @@ void MergePairWindow::applyCompareResults(const QVector<MergeCompareResult>& res
 
 void MergePairWindow::saveAndEnter()
 {
-    if (!readPendingFromTable()) {
+    if (!m_scanned || m_plan.aRoot.isEmpty() || m_plan.bRoot.isEmpty()
+        || !readPendingFromTable()) {
         liteWarning(this, tr("Merge tags"), tr("Scan both folders first."));
+        return;
+    }
+    // The boxes are the user's intent now; the table was filled for the roots
+    // the plan remembers. If they diverged (typing did not invalidate in some
+    // path) refuse to write a plan for a folder the table does not describe.
+    const QString aNow = cleanRoot(m_aEdit->text());
+    const QString bNow = cleanRoot(m_bEdit->text());
+    if (aNow.compare(cleanRoot(m_plan.aRoot), Qt::CaseInsensitive) != 0
+        || bNow.compare(cleanRoot(m_plan.bRoot), Qt::CaseInsensitive) != 0) {
+        liteWarning(this, tr("Merge tags"),
+                    tr("The folders changed. Scan again before merging."));
         return;
     }
     // MERGE-02: an undecided pair is a Jump - it changes nothing. Writing it as
@@ -1505,6 +1598,10 @@ void MergePairWindow::saveAndEnter()
     mergeARoot = m_plan.aRoot;
     mergeBRoot = m_plan.bRoot;
     save_config();
+    // The plan has been handed over; a second click on Merge must not write it
+    // again (the session already owns those files).
+    m_scanned = false;
+    m_enterButton->setEnabled(false);
     emit mergeRequested(path);
     hide();
 }

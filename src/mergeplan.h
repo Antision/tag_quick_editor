@@ -22,11 +22,11 @@
 
 /// What happens to one A/B pair (MERGE-02/11).
 enum class MergeDecision {
-    Pending = 0,    ///< not reviewed yet - saving the plan is refused
-    RemoveA,        ///< B replaces A: A goes to the recycle bin, B moves into A
-    RemoveB,        ///< B goes to the recycle bin, A stays
+    Pending = 0,    ///< not reviewed yet - written as Jump (changes nothing)
+    RemoveA,        ///< B replaces A: A's pair is recycled, B's pair is copied into A
+    RemoveB,        ///< A stays, B's tags are merged into A's caption
     Jump,           ///< look at it, change nothing
-    RemoveBoth      ///< neither survives
+    RemoveBoth      ///< A's pair is recycled; B is read-only and stays
 };
 
 struct MergePair {

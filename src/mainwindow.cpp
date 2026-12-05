@@ -922,7 +922,10 @@ void MainWindow::showDatasetManager()
     QString folder = openedRootFolder();
     if (folder.isEmpty())
         folder = defaultPath;
-    if (!folder.isEmpty())
+    // A remembered folder may have been deleted or moved since the last run.
+    // Opening the manager must not pop "Not a folder" before the user typed
+    // anything, so only auto-open a path that still exists.
+    if (!folder.isEmpty() && QFileInfo(folder).isDir())
         datasetBrowser->openDirectory(folder);
 }
 
@@ -1204,7 +1207,9 @@ void MainWindow::enterMergeMode(const QString& planPath)
     const QString current = QDir::cleanPath(QDir::fromNativeSeparators(openedRootFolder()));
     const QString wanted = QDir::cleanPath(QDir::fromNativeSeparators(plan.aRoot));
     if (current.compare(wanted, Qt::CaseInsensitive) != 0) {
-        if (!openFolderPath(plan.aRoot, true, true))
+        // The plan names A's files exactly as they were scanned. Renaming
+        // duplicate stems here would invalidate every aRel in the plan.
+        if (!openFolderPath(plan.aRoot, true, true, false))
             return;
     }
 
@@ -2213,7 +2218,8 @@ void MainWindow::dialog_LoadPath(bool clear){
     openFolderPath(folderPath,clear);
 }
 
-bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askSave)
+bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askSave,
+                                bool resolveDuplicates)
 {
     // Merge mode owns the folder (the plan is tied to A). Opening another one
     // has to end the review first - otherwise the plan and the list disagree.
@@ -2269,8 +2275,11 @@ bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askS
         }
 
         // Two images with the same base name cannot share one caption file:
-        // rename the later ones and tell the user what happened.
-        const teDuplicateStemReport report = teResolveDuplicateStems(paths);
+        // rename the later ones and tell the user what happened. A merge plan
+        // is tied to the names it scanned, so entering merge mode must not
+        // rename A's files out from under it (the plan would point at nothing).
+        const teDuplicateStemReport report =
+            resolveDuplicates ? teResolveDuplicateStems(paths) : teDuplicateStemReport{};
         if (!report.details.isEmpty()) {
             QString text = tr("Some images in the selected folder share the same name.\n"
                               "%1 were renamed, %2 were skipped.\n\nSee the log window for details.")

@@ -361,6 +361,7 @@ inline std::multimap<QString, QString> prefix_front{
     {qsl(""),qsl("see-through")},
     {qsl(""),qsl("backless")},
     {qsl(""),qsl("crotchless")},
+    {qsl(""),qsl("revealing")},
     {qsl(""),qsl("fur-trimmed")},
     {qsl(""),qsl("lace-trimmed")},
     {qsl(""),qsl("ribbon-trimmed")},
@@ -699,28 +700,23 @@ inline void clothesApplyWords(std::shared_ptr<teTag> tag,const QStringList& word
     tag->edited_with_layout();
 }
 
-/// Words that make a clothes tag a *state* rather than a garment.
-inline const QSet<QString>& clothesStateModifiers(){
-    static const QSet<QString> words{
-        qsl("no"),qsl("without"),qsl("unworn"),qsl("open"),
-        // How the garment looks worn, rather than which garment it is (§2.15):
-        // "see-through clothes", "torn pantyhose", "naked apron" stay garments
-        // with an adjective, so they may be edited but never merged.
-        qsl("see-through"),qsl("torn"),qsl("wet"),qsl("backless"),
-        qsl("crotchless"),qsl("naked"),qsl("revealing")
-    };
+/**
+ * @brief 说"没穿"的词:no / without / unworn。
+ *
+ * 只有这类词禁止合并:"no shoes" + "white shoes" 会得到自相矛盾的
+ * "white no shoes"。
+ *
+ * **形容这件衣服怎么穿**的词(torn、naked、open、see-through、backless、
+ * crotchless、wet、revealing)不属于这一类:它们就是这件衣服的一个描述,
+ * 和颜色、词表修饰词一样可以合并 —— "naked apron" + "white frilled apron"
+ * 应当得到 "white frilled naked apron"(2026-12-01 用户实测:以前这两条
+ * 既不自动合并,Tab 也合不了)。
+ */
+inline const QSet<QString>& clothesNegationWords(){
+    static const QSet<QString> words{qsl("no"),qsl("without"),qsl("unworn")};
     return words;
 }
 
-/**
- * @brief True when the tag carries such a modifier.
- *
- * "no shoes", "top without sleeves", "unworn panties", "open jacket" describe a
- * state, so they must not take part in a clothes merge in either direction - the
- * same idea as the action phrases ("... through panties") that filter() keeps out
- * of the control. Unlike those, these tags *are* clothes tags and stay editable;
- * they are only excluded from merging.
- */
 /**
  * @brief 以衣物类型结尾、但根本不归衣物控件管的 tag。
  *
@@ -734,9 +730,10 @@ inline bool clothesIsFalseFriend(const teTag& tag)
     return set.contains(static_cast<QString>(tag));
 }
 
-inline bool clothesHasStateModifier(const teTag& tag){
+/// 这条 tag 里有没有"没穿"的词(见 clothesNegationWords)。Pure。
+inline bool clothesHasNegation(const teTag& tag){
     for(const teWord* word : tag.words)
-        if(word&&clothesStateModifiers().contains(word->text))
+        if(word&&clothesNegationWords().contains(word->text))
             return true;
     return false;
 }
@@ -849,9 +846,9 @@ inline bool clothesGroupMergeAllowed(const QVector<const teTag*>& family,
     for(const teTag* tag:family){
         if(!tag)
             continue;
-        // 状态词("no jacket"、"unworn panties")本来就不参加衣物合并;它们也不
-        // 该替别的 tag 当否决票,所以既不计数也不否决。
-        if(clothesHasStateModifier(*tag))
+        // "没穿"的词("no jacket"、"unworn panties")本来就不参加衣物合并;
+        // 它们也不该替别的 tag 当否决票,所以既不计数也不否决。
+        if(clothesHasNegation(*tag))
             continue;
         const ClothesDescription other=clothesDescribe(*tag);
         if(!other.descriptive)
@@ -1035,10 +1032,9 @@ struct ClothesList : public teTagListControl {
             return false;
         if(!allClothesTypes.contains(clothesTypeSuffix(*incoming)))
             return false;
-        // A tag that describes a state ("no shoes", "unworn panties") neither
-        // absorbs another clothes tag nor is absorbed by one - in either
-        // direction.
-        if(clothesHasStateModifier(*incoming))
+        // "no shoes" / "unworn panties" 说的是没穿,吸收或被吸收都会写出
+        // 自相矛盾的 tag("white no shoes"),两个方向都拒绝。
+        if(clothesHasNegation(*incoming))
             return false;
         // 多人图(girl+boy+other > 1)的自动合并是**整组**判据,不是两两:
         //   组里恰好一个修饰词 tag + 一个颜色 tag -> 合并("white jacket" +
@@ -1100,7 +1096,7 @@ struct ClothesList : public teTagListControl {
             return false;
         if(!linked_tags.count(target))
             return false;
-        if(clothesHasStateModifier(*target)||clothesHasStateModifier(*incoming))
+        if(clothesHasNegation(*target)||clothesHasNegation(*incoming))
             return false;
         const ClothesParts parts=clothesParse(*target);
         if(parts.type.isEmpty())

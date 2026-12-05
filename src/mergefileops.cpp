@@ -116,15 +116,14 @@ QString uniqueMergeFileName(const QString& dir, const QString& fileName)
         const QString candidate = suffix.isEmpty()
                                       ? candidateBase
                                       : candidateBase + QLatin1Char('.') + suffix;
-        const QString head = cleanDir + QLatin1Char('/') + candidateBase;
-        // The caption shares the base name, so both have to be free - moving an
+        const QString imagePath = cleanDir + QLatin1Char('/') + candidate;
+        // The caption shares the base name, so both have to be free - copying an
         // image whose txt would overwrite another image's caption is data loss.
-        if (!QFileInfo::exists(head + QLatin1Char('.') + suffix)
-            && !QFileInfo::exists(head + QStringLiteral(".txt"))) {
+        if (!QFileInfo::exists(imagePath)
+            && !QFileInfo::exists(cleanDir + QLatin1Char('/') + candidateBase
+                                  + QStringLiteral(".txt"))) {
             return candidate;
         }
-        if (suffix.isEmpty() && !QFileInfo::exists(cleanDir + QLatin1Char('/') + candidate))
-            return candidate;
     }
     return {};
 }
@@ -200,6 +199,12 @@ MergeActionReport executeMergeAction(MergeDecision decision,
         // MERGE-11: B is read-only in a merge session. Keep A's image and write
         // the merged tags to A's caption; B's image and txt stay untouched.
         const QString target = captionFor(aImage);
+        // An empty merge into an image that never had a caption must not create
+        // an empty .txt (that would make A look "captioned" with no text).
+        if (!QFileInfo::exists(target) && mergedText.trimmed().isEmpty()) {
+            report.ok = true;
+            return report;
+        }
         if (!writeCaptionText(target, mergedText, nullptr)) {
             report.fail(QStringLiteral("could not write %1").arg(target));
         } else {
@@ -214,6 +219,10 @@ MergeActionReport executeMergeAction(MergeDecision decision,
         // into "merge the captions into A" (the pair window says so as well).
         if (captionOnly) {
             const QString target = captionFor(aImage);
+            if (!QFileInfo::exists(target) && mergedText.trimmed().isEmpty()) {
+                report.ok = true;
+                return report;
+            }
             if (!writeCaptionText(target, mergedText, nullptr)) {
                 report.fail(QStringLiteral("could not write %1").arg(target));
             } else {
