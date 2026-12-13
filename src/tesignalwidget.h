@@ -165,6 +165,15 @@ public:
     /// Moves itself next to the cursor, clamped to the screen, and shows.
     void showNearCursor();
 
+    /// When section `index` has no checked button but something else was
+    /// chosen, `+` composes the tag with `word` instead of leaving the
+    /// category out (hair & eyes: streaked/inner without "hair" still adds a
+    /// hair colour, never a headless tag).
+    void setFallbackCategory(int sectionIndex,const QString& word){
+        m_fallbackSection=sectionIndex;
+        m_fallbackWord=word;
+    }
+
     QPushButton* getColorButton(const QString&colorText,int r,int g,int b,bool ifblacktext=false);
     void sendString(bool ifadd);
     virtual void input_and_show(std::shared_ptr<teTag> in_tag=nullptr);
@@ -178,6 +187,10 @@ private:
     /// The trigger whose phrase is being built ("striped" / "gradient"); empty
     /// while the colour column behaves the normal way.
     QString m_multiColorTrigger;
+    /// Category section that may fall back to a fixed word (see
+    /// setFallbackCategory()); -1 disables the fallback.
+    int m_fallbackSection=-1;
+    QString m_fallbackWord;
     QWidget* m_colorQueueHost = nullptr;
     QFlowLayout* m_colorQueueLayout = nullptr;
     QFlowLayoutReorderer* m_colorQueueReorderer = nullptr;

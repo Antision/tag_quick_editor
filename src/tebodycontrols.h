@@ -99,7 +99,10 @@ struct Breast_Buttongroup : public teTagButtonGroup {
      */
     bool absorb(std::shared_ptr<teTag> tag)
     {
-        if(!(autoMerge && MergeSwitch))
+        // 通称/尺寸的互相归并是"包含"关系(large breasts ⊇ breasts),不是
+        // 猜测性合并,Auto Merge 关着也要做 —— 否则点 [large] 会出现
+        // "large breasts" 和 "breasts" 并存,出图时得多写一条裸 breasts。
+        if (!MergeSwitch)
             return false;
 
         if (static_cast<QString>(*tag) == qsl("breasts")) {
@@ -156,11 +159,10 @@ struct Breast_Buttongroup : public teTagButtonGroup {
         if(id<0||id>=buttons.size())return;
         ifrefreshState=false;
         if(!buttons[id]->isChecked()){
-            if(id==b_breasts){
-                while(!linked_tags.empty())
-                    taglistwidget->tagErase(*linked_tags.begin());
-            }else
-                eraseTagsForButton(id);
+            // 2026-12-12:每个按钮只删自己的 tag。把整个 linked_tags 清空的
+            // while 循环让"点掉 breasts"连 "large breasts" 一起拖走 —— 那条是
+            // [large] 写的,得由 [large] 自己熄灭来删。
+            eraseTagsForButton(id);
         }else{
             if(id!=b_breasts&&!multiTagMode()){
                 for(int other=0;other<3;++other)
@@ -168,6 +170,15 @@ struct Breast_Buttongroup : public teTagButtonGroup {
                         eraseTagsForButton(other);
             }
             insertTagForButton(id);
+            // [large] 点亮只产一条 "large breasts":列表里已有的裸 "breasts"
+            // 立刻并进去(insertTagForButton→link 不走 read(),absorb 不会自己
+            // 触发)。通称⊇尺寸的归并是定义性的,不受 Auto Merge 开关约束。
+            if(id!=b_breasts){
+                const std::set<std::shared_ptr<teTag>> claimed=linked_tags;
+                for(const std::shared_ptr<teTag>& tag:claimed)
+                    if(tag&&static_cast<QString>(*tag)==qsl("breasts"))
+                        absorb(tag);
+            }
         }
         ifrefreshState=true;
         refreshState();

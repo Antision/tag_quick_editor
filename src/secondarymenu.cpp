@@ -99,14 +99,17 @@ bool SecondaryMenu::loadUi(const QString& path)
             continue;
         // Entries that open a level below wear the add widget's secondary-button
         // language, so "this opens something" is visible before hovering it:
-        //   · owns a tag  -> activatable (solid border, no fill: the entry itself
-        //     writes the group's base tag);
-        //   · no tag      -> pure (dotted border, faint green: a pure launcher).
+        //   · checkable and owns a tag -> activatable (solid border, no fill: the
+        //     entry itself writes the group's base tag);
+        //   · everything else          -> pure (dotted border, faint green: the
+        //     click only opens the level below). A non-checkable parent with tags
+        //     (`symbol-shaped pupils`) is the 2026-12-08 pure kind: the click
+        //     never writes its own tag, so a solid "activatable" border lied.
         // A plain entry keeps the list's purple border: it writes a tag.
         if (!action.submenuPath.isEmpty()) {
-            button->setProperty("entry", action.tags.isEmpty()
-                                             ? QStringLiteral("pure")
-                                             : QStringLiteral("activatable"));
+            button->setProperty("entry", (action.checkable && !action.tags.isEmpty())
+                                             ? QStringLiteral("activatable")
+                                             : QStringLiteral("pure"));
             // The page was parented before this property existed, so the button is
             // already polished: without a repolish the sheet keeps the purple
             // border it resolved at creation (trap looked like a plain entry).

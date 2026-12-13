@@ -1,5 +1,7 @@
 #include "ctag.h"
 #include "task_runner.h"
+#include <QDate>
+#include <algorithm>
 std::vector<ctag> ctags;
 
 ctag::ctag() {}
@@ -194,6 +196,54 @@ void load(string& str) {
         if (b_pos >= str.length()) return;
     }
 }
+/**
+ * @brief One line of the HDiffusion/historical-danbooru-tag-counts CSV:
+ *        `tag,<category>,<count>,"syn1,syn2,..."`.
+ *
+ * The count is the THIRD field (the old GitHub list had it second), and the
+ * synonyms ride in a single quoted field. Category is not used here; the
+ * frequency propagation to synonyms goes through the ref_tag mechanism that
+ * readCSV already applies.
+ */
+void load_hf(string& str) {
+    if (!str.empty() && str.back() == '\r')
+        str.pop_back();
+    const size_t p1 = str.find(',');
+    if (p1 == string::npos) { telog(""); return; }
+    const size_t p2 = str.find(',', p1 + 1);
+    if (p2 == string::npos) { telog(""); return; }
+    const size_t p3 = str.find(',', p2 + 1);
+    if (p3 == string::npos) {
+        // `tag,<category>,<count>` - no synonym field at all.
+        tag_read* main = new tag_read(str.substr(0, p1),
+                                      atoi(str.substr(p2 + 1).c_str()));
+        removeunderline(main->text);
+        read_tags.push_back(main);
+        return;
+    }
+
+    tag_read* main = new tag_read(str.substr(0, p1),
+                                  atoi(str.substr(p2 + 1, p3 - p2 - 1).c_str()));
+    removeunderline(main->text);
+    read_tags.push_back(main);
+
+    string syns = str.substr(p3 + 1);
+    if (!syns.empty() && syns.front() == '"') syns.erase(0, 1);
+    if (!syns.empty() && syns.back() == '"') syns.pop_back();
+    size_t start = 0;
+    while (start < syns.size()) {
+        size_t comma = syns.find(',', start);
+        if (comma == string::npos) comma = syns.size();
+        string syn = syns.substr(start, comma - start);
+        start = comma + 1;
+        if (syn.empty()) continue;
+        removeunderline(syn);
+        // tag_read stores the frequency as int; the brace init would flag the
+        // unsigned->int conversion as narrowing.
+        read_tags.push_back(new tag_read{std::move(syn), int(main->frequency), main});
+    }
+}
+
 int binarySearch(int begin, int end, tag_read* value) {
     int low = begin, high = end;
     while (low < high) {
@@ -217,7 +267,7 @@ void readCSV(stringstream&& ss) {
     buffer.reserve(1024);
     string folder("./");
     while (getline(ss, buffer, '\n')) {
-        load(buffer);
+        load_hf(buffer);
     }
     sort(read_tags.begin(), read_tags.end(), cmp);
     unsigned int size = read_tags.size();
@@ -255,28 +305,89 @@ void readCSV(stringstream&& ss) {
     }
     f.close();
 }
-void download_tags(){
-    QNetworkAccessManager manager;
-    const QUrl url("https://raw.githubusercontent.com/DraconicDragon/dbr-e621-lists-archive/refs/heads/main/tag-lists/danbooru/danbooru_2026-04-01_pt20-ia-dd.csv");
+namespace {
 
-    QNetworkRequest request(url);
+QByteArray httpGet(const QString& url, int timeoutMs)
+{
+    QNetworkAccessManager manager;
+    QNetworkRequest request{QUrl(url)};   // braces: QUrl(url) would vexing-parse
     // The reply is awaited by a local event loop, so without a timeout a server
     // that accepts the connection and then goes quiet would keep this pool thread
     // (and therefore the whole process, see main.cpp) alive forever.
-    request.setTransferTimeout(30000);
+    request.setTransferTimeout(timeoutMs);
     QNetworkReply* reply = manager.get(request);
 
     QEventLoop loop;
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
     loop.exec();
-    if (reply->error() == QNetworkReply::NoError) {
-        QByteArray data = reply->readAll();
-        if (!g_appShuttingDown)
-            readCSV(std::stringstream(data.toStdString()));
-    } else {
-        qDebug() << "failed to download danbooru tags" << reply->errorString();
-    }
+    const QByteArray data = reply->error() == QNetworkReply::NoError
+                                ? reply->readAll() : QByteArray();
     reply->deleteLater();
+    return data;
+}
+
+/// Newest `danbooru-YYYY-MM-DD.csv` from the HF repo tree API (empty = failed).
+QString latestDanbooruCsv()
+{
+    // hf-mirror first: huggingface.co is not reachable from CN without a proxy.
+    const QStringList apis = {
+        QStringLiteral("https://hf-mirror.com/api/datasets/HDiffusion/"
+                       "historical-danbooru-tag-counts/tree/main"),
+        QStringLiteral("https://huggingface.co/api/datasets/HDiffusion/"
+                       "historical-danbooru-tag-counts/tree/main")};
+    for (const QString& api : apis) {
+        const QJsonDocument doc = QJsonDocument::fromJson(httpGet(api, 20000));
+        if (!doc.isArray())
+            continue;
+        QStringList names;
+        for (const QJsonValue& v : doc.array()) {
+            const QString path =
+                v.toObject().value(QStringLiteral("path")).toString();
+            if (path.startsWith(QStringLiteral("danbooru-"))
+                && path.endsWith(QStringLiteral(".csv")))
+                names.append(path);
+        }
+        std::sort(names.begin(), names.end());   // ISO dates sort correctly
+        if (!names.isEmpty())
+            return names.last();
+    }
+    return QString();
+}
+
+} // namespace
+
+void download_tags(){
+    /*
+     * Tag frequency source: HDiffusion/historical-danbooru-tag-counts on
+     * Hugging Face - one full danbooru-YYYY-MM-DD.csv per day. The tree API
+     * names the newest snapshot; if the API is unreachable, recent dates are
+     * probed as a fallback so a stale binary date is never hard-coded here.
+     */
+    QStringList candidates;
+    const QString latest = latestDanbooruCsv();
+    if (!latest.isEmpty()) {
+        candidates << latest;
+    } else {
+        QDate day = QDate::currentDate();
+        for (int i = 0; i < 21; ++i, day = day.addDays(-1))
+            candidates << QStringLiteral("danbooru-%1.csv")
+                              .arg(day.toString(QStringLiteral("yyyy-MM-dd")));
+    }
+    const QStringList bases = {
+        QStringLiteral("https://hf-mirror.com/datasets/HDiffusion/"
+                       "historical-danbooru-tag-counts/resolve/main/"),
+        QStringLiteral("https://huggingface.co/datasets/HDiffusion/"
+                       "historical-danbooru-tag-counts/resolve/main/")};
+    for (const QString& name : std::as_const(candidates)) {
+        for (const QString& base : bases) {
+            const QByteArray data = httpGet(base + name, 60000);
+            if (data.isEmpty() || g_appShuttingDown)
+                continue;
+            readCSV(std::stringstream(data.toStdString()));
+            return;
+        }
+    }
+    qDebug() << "failed to download danbooru tags from HF";
 }
 void load_tags(){
     std::ifstream inf("./tag.tag", std::ios::binary);

@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Variants of `sitting` (tag_group:posture, Basic section). -->
+<ui version="4.0">
+ <class>posture_sitting_menu</class>
+ <widget class="QWidget" name="posture_sitting_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_wariza">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>wariza</string></property>
+     <property name="tags" stdset="0"><string>wariza</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_seiza">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>seiza</string></property>
+     <property name="tags" stdset="0"><string>seiza</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_yokozuwari">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>yokozuwari</string></property>
+     <property name="tags" stdset="0"><string>yokozuwari</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_indian_style">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>indian style</string></property>
+     <property name="tags" stdset="0"><string>indian style</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_hugging_own_legs">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hugging own legs</string></property>
+     <property name="tags" stdset="0"><string>hugging own legs</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_sitting_on_person">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sitting on person</string></property>
+     <property name="tags" stdset="0"><string>sitting on person</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_sitting_on_lap">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sitting on lap</string></property>
+     <property name="tags" stdset="0"><string>sitting on lap</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_straddling">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>straddling</string></property>
+     <property name="tags" stdset="0"><string>straddling</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_reclining">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>reclining</string></property>
+     <property name="tags" stdset="0"><string>reclining</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

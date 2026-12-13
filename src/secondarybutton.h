@@ -194,7 +194,7 @@ public:
     /// Writes the tag list of one entry - the same thing the combo box did on a
     /// selection change: retire what the entry does not contain, insert the rest.
     /// Public so the regression check can drive it without a mouse.
-    void applyAction(const QString& id);
+    void applyAction(const QString& id, const QString& menuPath = QString());
     /// Adds or removes one entry's tags (a checkable entry in the menu).
     void toggleAction(const QString& id, bool on);
     /**
@@ -292,6 +292,10 @@ private:
     /// level when it just came on.
     void activateFamilyEntry(const Action& parent, bool keepOpen,
                              SecondaryMenu* owner);
+    /// Pure-secondary rule, applied on every tag-list change: a submenu parent
+    /// whose own tag is captured while some child of its family is captured too
+    /// has that tag retired (merged into the child spelling).
+    void mergePureSecondaryParents();
     /// A press that lands inside one of the menus (the preview is click-through, so
     /// those arrive at the button).
     void handleMenuPress(const QPoint& global, bool right);

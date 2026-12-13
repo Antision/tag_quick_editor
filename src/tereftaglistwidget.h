@@ -45,6 +45,13 @@ public:
     ~teRefTagListWidget(){}
     void keyPressEvent(QKeyEvent *event) override;
     /**
+     * @brief ↑/↓ 在列表里移动选中(ref 面板的键盘形式)。
+     *
+     * 普通按:单选移动;Shift:从主选择点到目标之间的一片全部选上(只增不减);
+     * Ctrl:光标移过去,移动前选中的保持选中。禁用行(merge 划线的)跳过。
+     */
+    void moveSelectionRow(int delta,Qt::KeyboardModifiers modifiers);
+    /**
      * @brief Tab 不能被焦点链先吃掉。
      *
      * QWidget::event() 在 Tab 上先调 focusNextPrevChild(),返回 true 就直接换焦点、

@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Legs and knees (tag_group:posture, Legs / knees section). -->
+<ui version="4.0">
+ <class>posture_legs_menu</class>
+ <widget class="QWidget" name="posture_legs_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_leg_up">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>leg up</string></property>
+     <property name="tags" stdset="0"><string>leg up</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_legs_up">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>legs up</string></property>
+     <property name="tags" stdset="0"><string>legs up</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_knee_up">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>knee up</string></property>
+     <property name="tags" stdset="0"><string>knee up</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_knees_up">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>knees up</string></property>
+     <property name="tags" stdset="0"><string>knees up</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_knees_to_chest">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>knees to chest</string></property>
+     <property name="tags" stdset="0"><string>knees to chest</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_leg_lift">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>leg lift</string></property>
+     <property name="tags" stdset="0"><string>leg lift</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_split">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>split</string></property>
+     <property name="tags" stdset="0"><string>split</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_standing_split">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>standing split</string></property>
+     <property name="tags" stdset="0"><string>standing split</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_spread_legs">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spread legs</string></property>
+     <property name="tags" stdset="0"><string>spread legs</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_crossed_ankles">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>crossed ankles</string></property>
+     <property name="tags" stdset="0"><string>crossed ankles</string></property>
+    </widget>
+   </item>
+   <item row="3" column="2">
+    <widget class="QPushButton" name="chk_folded">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>folded</string></property>
+     <property name="tags" stdset="0"><string>folded</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_tiptoes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>tiptoes</string></property>
+     <property name="tags" stdset="0"><string>tiptoes</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_pigeon_toed">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>pigeon-toed</string></property>
+     <property name="tags" stdset="0"><string>pigeon-toed</string></property>
+    </widget>
+   </item>
+   <item row="4" column="2">
+    <widget class="QPushButton" name="chk_crossed_legs">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>crossed legs</string></property>
+     <property name="tags" stdset="0"><string>crossed legs</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

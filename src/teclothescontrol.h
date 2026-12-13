@@ -22,10 +22,15 @@
 // A multi-word type ("school uniform", "high tops", "mary janes") is one entry
 // here and is written into a tag as one word - see clothesTagFromText().
 //
-// `clothes`, `top` and `sleeves` are deliberately absent: they are the three
-// pure menu buttons and are not tags themselves (§1.6). Registering `top` or
-// `sleeves` would also make "tank top" / "detached sleeves" look like
-// derivations of a base word, which is exactly what §1.2 and §1.6 rule out.
+// `clothes` and `top` are deliberately absent: they are the two pure menu
+// buttons and are not tags themselves (§1.6). Registering `top` would also make
+// "tank top" look like a derivation of a base word, which is exactly what §1.2
+// and §1.6 rule out.
+//
+// `sleeves` used to be a pure menu button too; since 2026-12-08 it is a type of
+// its own (T button): a bare "sleeves" tag is a real thing the user wants to
+// write, and "long sleeves" / "detached sleeves" / "purple sleeves" capture as
+// its family (§2.11).
 inline QStringList headClothesTypes{
     qsl("hat"),qsl("beret"),qsl("witch hat"),qsl("mob cap"),qsl("baseball cap"),
     qsl("peaked cap"),qsl("top hat"),qsl("santa hat"),qsl("tokin hat"),qsl("sun hat"),
@@ -162,7 +167,10 @@ inline QStringList traditionalClothesTypes{
     qsl("hanbok"),qsl("ao dai"),qsl("dirndl")
 };
 inline QStringList accessoryClothesTypes{
-    // sleeves (§2.11) - `sleeves` itself is a pure menu button, not a type
+    // sleeves (§2.11) - `sleeves` itself is a type now (T button, 2026-12-08):
+    // a bare "sleeves" tag is written by the button and captured like any
+    // garment; "long sleeves" and friends stay its registered spellings.
+    qsl("sleeves"),
     qsl("long sleeves"),qsl("short sleeves"),qsl("puffy sleeves"),qsl("wide sleeves"),
     qsl("frilled sleeves"),qsl("juliet sleeves"),qsl("sleeves rolled up"),
     qsl("layered sleeves"),qsl("sleeve cuffs"),
@@ -582,7 +590,12 @@ inline QStringList clothesCanonicalWords(const ClothesParts& parts)
         for (const QString& text : *bucket)
             if (!words.contains(text))
                 words.append(text);
-    words += clothesTypeWords(parts.type);
+    // The type words are part of the same tag: a merged type whose words
+    // overlap the modifier buckets ("puffy sleeves" type + a "puffy" front
+    // adjective) must not come out as "puffy puffy sleeves".
+    for (const QString& text : clothesTypeWords(parts.type))
+        if (!words.contains(text))
+            words.append(text);
     return words;
 }
 
@@ -609,6 +622,23 @@ inline bool clothesMergeable(const ClothesParts& target,const teTag& incoming)
                 return false;
     }
     return true;
+}
+
+inline bool clothesTagContains(const teTag& container,const teTag& contained);
+
+/**
+ * @brief May `incoming` be written into `target` (type/colour part only)?
+ *
+ * 完全包含先于类型判定:一条 tag 的每个词都在另一条里时,合并只是删掉重复的
+ * 一行。"white one-piece school swimsuit"(解析出 school swimsuit)和
+ * "one-piece swimsuit" 是兄弟类型,单看类型会拒绝,但前者完全包含后者,合并
+ * 之后一个词不多不少。这条路不需要问颜色/修饰词有几个。Pure。
+ */
+inline bool clothesTypesCompatible(const teTag& target,const teTag& incoming)
+{
+    if(clothesTagContains(target,incoming)||clothesTagContains(incoming,target))
+        return true;
+    return clothesMergeable(clothesParse(target),incoming);
 }
 
 /// Convenience for a target known only by its garment word and its colours.
@@ -958,6 +988,13 @@ struct ClothesList : public teTagListControl {
             return;
         }
         taglistwidget->tagInsertAbove(false,clothesTagFromText(data),true);
+        // 同基类:添加完立刻选中(ref 面板与主列表同步),便于连续添加。
+        if(taglistwidget->currentIndex().isValid()){
+            const std::shared_ptr<teTag> current=taglistwidget->currentCore();
+            if(current)
+                if(teTagWidgetBase* widget=widgetForCore(current))
+                    setSelectCurrent(widget,true);
+        }
     }
 
     TagHandling read(std::shared_ptr<teTag> tag)override{
@@ -1101,11 +1138,17 @@ struct ClothesList : public teTagListControl {
         const ClothesParts parts=clothesParse(*target);
         if(parts.type.isEmpty())
             return false;
-        if(!clothesMergeable(parts,*incoming))
+        if(!clothesTypesCompatible(*target,*incoming))
             return false;
         if(!manual&&!mergeAllowed(*target,*incoming))
             return false;
-        const QStringList words=clothesMergedWords(parts,*incoming);
+        // 正向包含:incoming 的词都已在 target 里,clothesMergedWords() 给回
+        // target 本身的词序。反向包含(短的那条先被链接)则直接用长的那条的
+        // canonical 词序——否则两条的类型拼写交叠会写出重复词。
+        const QStringList words=clothesTagContains(*incoming,*target)
+                && !clothesTagContains(*target,*incoming)
+                ? clothesCanonicalWords(clothesParse(*incoming))
+                : clothesMergedWords(parts,*incoming);
         markMerged(*target,*incoming);
         incoming->retired=true;
         writeWords(target,words);

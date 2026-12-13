@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Whole-body movement (tag_group:posture, Movement section). -->
+<ui version="4.0">
+ <class>posture_movement_menu</class>
+ <widget class="QWidget" name="posture_movement_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_midair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>midair</string></property>
+     <property name="tags" stdset="0"><string>midair</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_falling">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>falling</string></property>
+     <property name="tags" stdset="0"><string>falling</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_floating">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>floating</string></property>
+     <property name="tags" stdset="0"><string>floating</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_flying">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>flying</string></property>
+     <property name="tags" stdset="0"><string>flying</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_jumping">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>jumping</string></property>
+     <property name="tags" stdset="0"><string>jumping</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_running">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>running</string></property>
+     <property name="tags" stdset="0"><string>running</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_walking">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>walking</string></property>
+     <property name="tags" stdset="0"><string>walking</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

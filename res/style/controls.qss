@@ -139,12 +139,20 @@ SecondaryMenu QPushButton[entry="pure"]:checked:hover{
 }
 
 /* ---- 二级按钮菜单里的项(SC-06/SC-11) ----
- * menuSelected:这一项写出来的 tag 集合正好是按钮现在捕获的那一组。由
- * SecondaryButton 在每次打开菜单时同步(属性 + repolish,不重解析样式表)。
- * 悬停/按下态沿用上面的 QPushButton 规则。 */
-QPushButton[menuSelected="true"]{
+ * menuSelected:这一项(或它代表的家族,如 symbol-shaped pupils 之下的
+ * diamond-shaped pupils)现在被捕获。由 SecondaryButton 在每次打开菜单时同步
+ * (属性 + repolish,不重解析样式表)。
+ * 选择器必须带 SecondaryMenu 前缀:上面的 entry="pure"/"activatable" 规则是
+ * "二级选择器 + 属性",特异性更高,裸 QPushButton[menuSelected] 永远赢不过它
+ * —— 纯二级条目(diamond-shaped pupils 捕获时)于是只剩黄虚线框,看起来没亮。 */
+SecondaryMenu QPushButton[menuSelected="true"]{
     border: 1px solid #12f3e0;
+    border-radius: 6px;
     background-color: rgba(18,181,148,150);
+}
+SecondaryMenu QPushButton[menuSelected="true"]:hover{
+    border: 1px solid #12f3e0;
+    background-color: rgba(18,200,168,180);
 }
 
 /* 菜单项的高度用 min-height 而不是 .ui 里的 minimumSize:两者在 Qt 里算法不同,

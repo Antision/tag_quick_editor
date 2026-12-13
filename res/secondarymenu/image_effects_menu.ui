@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>image_effects_menu</class>
+ <widget class="QWidget" name="image_effects_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>90</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_chromatic_aberration">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>chromatic aberration</string></property>
+     <property name="tags" stdset="0"><string>chromatic aberration</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_drop_shadow">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>drop shadow</string></property>
+     <property name="tags" stdset="0"><string>drop shadow</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="btn_film_grain">
+     <property name="text"><string>(film grain)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/image_film_grain_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_lens_flare">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>lens flare</string></property>
+     <property name="tags" stdset="0"><string>lens flare</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_glitch">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>glitch</string></property>
+     <property name="tags" stdset="0"><string>glitch</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_moire">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>moire</string></property>
+     <property name="tags" stdset="0"><string>moire</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_adversarial_noise">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>adversarial noise</string></property>
+     <property name="tags" stdset="0"><string>adversarial noise</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

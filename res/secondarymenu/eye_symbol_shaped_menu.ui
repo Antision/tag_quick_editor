@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Third level of `symbol-shaped pupils`: the shapes over 10k posts become
+  buttons (2026-11-21 CSV: heart 124k, star 35k, cross 20k, diamond 18k,
+  flower 13k). The 2k-10k shapes (rabbit 3.3k, drop 4.4k, power symbol 3k) are
+  capture-only by design - no button. tqe does not recommend
+  `symbol-shaped pupils` itself: the parent entry is a pure secondary button
+  (non-checkable), so it can delete a captured parent tag but never add it.
+-->
+<ui version="4.0">
+ <class>eye_symbol_shaped_menu</class>
+ <widget class="QWidget" name="eye_symbol_shaped_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_heart_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>heart-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>heart-shaped pupils</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_star_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>star-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>star-shaped pupils</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_cross_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cross-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>cross-shaped pupils</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_diamond_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>diamond-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>diamond-shaped pupils</string></property>
+    </widget>
+   </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_flower_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>flower-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>flower-shaped pupils</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+</ui>

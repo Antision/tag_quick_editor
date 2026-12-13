@@ -124,6 +124,13 @@ teSelectionTag *teSelectionTagModel::getMultiTag(const QString &in_text, bool &i
 }
 
 void teSelectionTagModel::linkNewTagcore(std::shared_ptr<teTag> in_core, teTagList *in_list){
+    // A list outside the allowed set (merge mode: pictures outside the plan)
+    // contributes no rows, and a tag that will not be written on save - a
+    // cancelled merge row - is treated as deleted here too.
+    if(restrictRows&&!allowedTagLists.contains(in_list))
+        return;
+    if(!tagIsLinkable(in_core))
+        return;
     bool isNewEntry = false;
     // `ifselect` only matters for a *new* row - getMultiTag() hands back an
     // existing one without touching the selection. A tag that was just added to a
@@ -333,12 +340,16 @@ void teSelectionTagModel::loadFiles(QList<tePictureFile *> in_filelist, bool ifc
     if(ifclear)
         clear();
     for(tePictureFile*f:in_filelist){
+        if(f&&restrictRows&&!allowedTagLists.contains(&f->taglist))
+            continue;               // merge mode: pictures outside the plan
         teTagList&taglist = f->taglist;
         linkTagList(&taglist);
         // Copy the tag list: linking may create multi tags, and a multi tag can
         // (indirectly) touch the same tag list.
         const QVector<std::shared_ptr<teTag>> tagcores = taglist.getTags();
         for(std::shared_ptr<teTag>tc:tagcores){
+            if(!tagIsLinkable(tc))
+                continue;           // a cancelled merge row is not written
             bool isNewEntry = false;
             teSelectionTag*findCore = getMultiTag(*tc,isNewEntry);
             findCore->link(tc,&taglist);
@@ -351,6 +362,30 @@ void teSelectionTagModel::loadFiles(QList<tePictureFile *> in_filelist, bool ifc
     sortByText();
     if(listview&&!tags.isEmpty())
         listview->scrollTo(index(0,0));
+}
+
+void teSelectionTagModel::pruneUnwritableLinks(){
+    // 2026-12-10: a merge row the user cancelled (`+` off, or `-` on) is not
+    // written on save; the multi tag lists follow that rule. Unlinking a core
+    // that will not be written lets the row remove itself when its last link
+    // goes (teSelectionTag::unlink emits ready_destroy).
+    bool changed=false;
+    // A snapshot: unlink() may destroy the row, which mutates `tags`.
+    const QList<teSelectionTag*> snapshot=tags;
+    for(teSelectionTag* mt:snapshot){
+        if(!mt||mt->linked_tags.empty()||!tags.contains(mt))
+            continue;
+        const auto links=mt->linked_tags;
+        for(const auto&[core,list]:links){
+            Q_UNUSED(list);
+            if(!tagIsLinkable(core)){
+                mt->unlink(core);
+                changed=true;
+            }
+        }
+    }
+    if(changed)
+        emit listModified();
 }
 
 void teSelectionTagModel::eraseFiles(QList<tePictureFile *> in_filelist){
@@ -869,6 +904,19 @@ void teSelectionTagListView::keyPressEvent(QKeyEvent *event) {
     } else if (event->key() == Qt::Key_V && event->modifiers() == Qt::ControlModifier) {
         if(auto selections = selectionModel()->selectedRows();!selections.empty())
             paste(selections.back());
+    } else if (event->key() == Qt::Key_A && event->modifiers() == Qt::ControlModifier) {
+        // Ctrl+A: select every row (the model is small; no range gymnastics).
+        const int count=model->rowCount();
+        for(int row=0;row<count;++row)
+            selectionModel()->select(model->index(row,0),
+                                     QItemSelectionModel::Select|QItemSelectionModel::Rows);
+        event->accept();
+    } else if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
+        // ↑ / ↓ walk the rows like the single-picture list: a plain press
+        // selects the row it lands on, Ctrl keeps the selection and only moves
+        // the cursor (Shift extends from where the cursor was).
+        arrowMove(event->key()==Qt::Key_Up?-1:1,event->modifiers());
+        event->accept();
     } else {
         // A plain printable key is a search, not a command: it moves the
         // selection to the tag whose text starts with what is being typed. Only
@@ -881,6 +929,38 @@ void teSelectionTagListView::keyPressEvent(QKeyEvent *event) {
             QWidget::keyPressEvent(event);
         }
     }
+}
+
+void teSelectionTagListView::arrowMove(int delta,Qt::KeyboardModifiers modifiers) {
+    const int current=currentIndex().row();
+    const int count=model->rowCount();
+    if(count<=0)
+        return;
+    int row;
+    if(current<0)
+        row=delta>0?0:count-1;
+    else
+        row=qBound(0,current+delta,count-1);
+    const QModelIndex index=model->index(row,0);
+    if(modifiers&Qt::ControlModifier){
+        selectionModel()->setCurrentIndex(index,QItemSelectionModel::Current);
+    }else if(modifiers&Qt::ShiftModifier){
+        const int anchor=m_typeAnchorRow<0?(current<0?row:current):m_typeAnchorRow;
+        const int step=delta>0?1:-1;
+        QItemSelection added;
+        for(int i=anchor+step;i!=row+step;i+=step)
+            if(i>=0&&i<count)
+                added.select(model->index(i,0),model->index(i,0));
+        if(!added.isEmpty())
+            selectionModel()->select(added,QItemSelectionModel::Select|QItemSelectionModel::Rows);
+        selectionModel()->setCurrentIndex(index,QItemSelectionModel::Current);
+        m_typeAnchorRow=anchor;
+    }else{
+        selectionModel()->setCurrentIndex(index,
+            QItemSelectionModel::ClearAndSelect|QItemSelectionModel::Rows);
+        m_typeAnchorRow=row;
+    }
+    scrollTo(index,QAbstractItemView::EnsureVisible);
 }
 
 void teSelectionTagListView::typeSearch(const QString &text){

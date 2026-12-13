@@ -232,6 +232,22 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(ui->taglist,&TagListView::mergeActivateRequested,
             this,&MainWindow::onMergeActivateRequested);
+    // A merge the user triggers after computeStates() (an edit, a Tab merge)
+    // writes a record but no chip; reclassify the rows it touched.
+    if (auto* model = ui->taglist->tagModel()) {
+        connect(model,&QAbstractItemModel::dataChanged,this,[this]{
+            if (!mergeMode||!mergeSession)
+                return;
+            const QList<tePictureFile*> files = selectedPictureFiles();
+            if (files.size()!=1)
+                return;
+            if (mergeSession->reclassifyMergedRows(files.first())) {
+                if (auto* m = ui->taglist->tagModel())
+                    m->refreshAll();
+                pruneMergeCancelledMultiTags();
+            }
+        });
+    }
     multitaglist = new teSelectionTagListView;
     multitaglistmodel=multitaglist->model;
 
@@ -395,6 +411,24 @@ MainWindow::MainWindow(QWidget *parent)
 
     connect(imageWidget, &teImageWidget::nextImage,
             picturefileListView, &tePictureListView::selectNext, Qt::DirectConnection);
+    // Unified keyboard (2026-12-13): Up/Down from the preview window move the
+    // cursor of the tag list that is on screen, Ctrl+C copies its selection -
+    // they do not switch the picture anymore. The cursor moves through a direct
+    // call (moveTagListCursor): a synthetic key sent via sendEvent() is
+    // redirected by Qt into the focus widget chain - the preview's own canvas -
+    // and re-entered the signal forever (stack overflow, 2026-12-14).
+    connect(imageWidget, &teImageWidget::upArrowPressed, this, [this] {
+        moveTagListCursor(-1,Qt::NoModifier);
+    }, Qt::DirectConnection);
+    connect(imageWidget, &teImageWidget::downArrowPressed, this, [this] {
+        moveTagListCursor(1,Qt::NoModifier);
+    }, Qt::DirectConnection);
+    connect(imageWidget, &teImageWidget::copyRequested, this, [this] {
+        if (multitaglist->isVisible())
+            multitaglist->copyToClipBoard(false);
+        else
+            ui->taglist->copy();
+    }, Qt::DirectConnection);
 
     connect(ui->action_save, &QAction::triggered,
             this, &MainWindow::save, Qt::DirectConnection);
@@ -573,6 +607,14 @@ MainWindow::MainWindow(QWidget *parent)
     // Things the overlay cannot see from the widgets it watches: a tab switch
     // changes which list is visible, and a layout edit rebuilds the columns.
     connect(ui->tagListTabWidget,&QTabWidget::currentChanged,connectivityOverlay,&ConnectivityOverlay::schedule);
+    // A tab switch decides which list the keyboard talks to: focus follows the
+    // tab, so typing to locate a tag works without a click first (2026-12-13).
+    connect(ui->tagListTabWidget,&QTabWidget::currentChanged,this,[this](int index){
+        if(index==1)
+            multitaglist->setFocus();
+        else
+            ui->taglist->setFocus();
+    });
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::pagesChanged,connectivityOverlay,&ConnectivityOverlay::schedule);
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::cancelSignal,connectivityOverlay,&ConnectivityOverlay::schedule);
 
@@ -837,10 +879,9 @@ void MainWindow::autoSaveTick()
 {
     if (autoSaveSec <= 0)
         return;
-    // Merge mode writes files and recycles pictures; an unattended timer must
-    // never do that (the "Save all" button is the explicit gesture).
-    if (mergeMode)
-        return;
+    // Merge mode: the timer still saves the runtime state (the merge session,
+    // chips included - 2026-12-08), but saveState() never performs file actions
+    // or caption writes; "Save all" is the explicit gesture for those.
     saveState(true);
 }
 
@@ -1049,6 +1090,12 @@ void MainWindow::buildMergeBar()
     saveButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/save.svg")));
     connect(saveButton, &QPushButton::clicked, this, [this] { saveMergeAll(); });
     layout->addWidget(saveButton);
+    auto* saveOpenedButton = new QPushButton(tr("Save opened"));
+    saveOpenedButton->setToolTip(tr("Write the captions of the pictures you opened, "
+                                    "stay in merge mode (no file actions)"));
+    saveOpenedButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/save.svg")));
+    connect(saveOpenedButton, &QPushButton::clicked, this, [this] { saveMergeOpened(); });
+    layout->addWidget(saveOpenedButton);
     auto* cacheButton = new QPushButton(tr("Rebuild cache"));
     cacheButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/refresh-cw.svg")));
     cacheButton->setToolTip(tr("Rebuild image_features.tscch for folder A"));
@@ -1218,9 +1265,25 @@ void MainWindow::enterMergeMode(const QString& planPath)
     mergeBar->show();
     ui->taglist->setMergeActionsVisible(true);
     applyMergePictureFilter(true);
+    // The "all tags" tab follows the picture filter: pictures outside the plan
+    // contribute no rows while the merge is being reviewed (2026-12-10), and
+    // the rows it still holds from before the mode started are gone with it.
+    if (ui->GlobalMultiTaglistView->model) {
+        const QList<tePictureFile*> mergeFiles = mergePictureFiles();
+        ui->GlobalMultiTaglistView->model->setAllowedFiles(mergeFiles);
+        ui->GlobalMultiTaglistView->model->clear();
+        ui->GlobalMultiTaglistView->model->loadFiles(mergeFiles, false);
+    }
     refreshMergeBar();
     telog(QStringLiteral("[merge] plan %1: %2 pairs, %3 B-only")
               .arg(planPath).arg(plan.pairs.size()).arg(plan.bOnly.size()));
+
+    // Eager preparation (2026-12-12): every pair's B rows exist right away, so
+    // a picture's tag count never changes behind the user's back on first
+    // click, and the "all tags" tab sees the B additions from the start. What
+    // stays lazy is the reviewed work: only pictures the user opened or edited
+    // are written by "Save opened".
+    ensureAllMergePicturesPrepared();
 
     // Re-show the current picture through the merge path: prepare() appends B's
     // tags and the load runs the editor scan (MERGE-05 steps 1-3). A multi
@@ -1241,26 +1304,32 @@ bool MainWindow::ensureAllMergePicturesPrepared()
     if (!mergeSession)
         return false;
     const MergePlan& plan = mergeSession->plan();
+    bool didWork = false;
     for (const MergePair& pair : plan.pairs) {
         const QString aPath = mergeAbsolutePath(plan.aRoot, pair.aRel);
         if (!mergeSession->isMergePicture(aPath))
             continue;
+        if (mergeSession->isPrepared(aPath))
+            continue;
         tePictureFile* file = findPictureByPath(aPath);
         if (!file)
             continue;                  // applyAll() reports it
-        if (mergeSession->isPrepared(aPath))
-            continue;
-        // The list must not be displayed while rows are appended by hand, and it
-        // must be displayed for the editors to scan it. Closing the caption is
-        // the "neither" state in between.
-        ui->taglist->closeCaption();
-        if (!mergeSession->prepare(file))
-            continue;
-        ui->taglist->loadCaption(aPath);
+        if (!didWork) {
+            // The rows are appended by hand below: an inline editor or the tag
+            // popup on the shown list must not observe half of it.
+            ui->taglist->closeCaption();
+            didWork = true;
+        }
+        mergeSession->prepare(file);
         mergeSession->computeStates(file);
-        if (auto* model = ui->taglist->tagModel())
-            model->refreshAll();
     }
+    if (!didWork)
+        return true;
+    // closeCaption() unloaded the caption area; put back what the selection
+    // shows (the merge open path appends nothing new - the rows exist now).
+    const QList<tePictureFile*> selected = selectedPictureFiles();
+    if (selected.size() == 1)
+        ui->taglist->loadCaption(selected.first()->filepath.qstring);
     return true;
 }
 
@@ -1323,6 +1392,83 @@ void MainWindow::rebuildMergeCache()
     });
 }
 
+bool MainWindow::focusIsTextEditing() const
+{
+    // Inline editors live on the viewports they edit, so the parent chain is
+    // checked too: a QLineEdit anywhere above the focus widget means the user
+    // is typing and the navigation keys belong to the text.
+    for (QWidget* widget = QApplication::focusWidget(); widget; widget = widget->parentWidget()) {
+        if (qobject_cast<QLineEdit*>(widget) || qobject_cast<QTextEdit*>(widget)
+            || qobject_cast<QPlainTextEdit*>(widget))
+            return true;
+    }
+    // The picture list's inline editor needs no check of its own: Qt's item
+    // view editors are QLineEdit/QTextEdit widgets with focus, so the parent
+    // chain above already caught them.
+    return false;
+}
+
+void MainWindow::moveTagListCursor(int delta,Qt::KeyboardModifiers mods)
+{
+    // The same plain/Ctrl/Shift walk the list's own keyPressEvent performs -
+    // only without a QKeyEvent, which Qt would deliver to the focus widget
+    // instead of the widget it was sent to.
+    if (multitaglist->isVisible())
+        multitaglist->arrowMove(delta,mods);
+    else if (mods & Qt::ControlModifier)
+        ui->taglist->moveCursorRow(delta);
+    else if (mods & Qt::ShiftModifier)
+        ui->taglist->extendCurrentRow(delta);
+    else
+        ui->taglist->moveCurrentRow(delta);
+}
+
+bool MainWindow::handleGlobalNavKey(QKeyEvent* event)
+{
+    if (focusIsTextEditing())
+        return false;
+    const int key = event->key();
+    const Qt::KeyboardModifiers mods = event->modifiers();
+    if (key == Qt::Key_Left || key == Qt::Key_Right) {
+        // Plain arrows only: Ctrl+Left and friends stay with whoever wants them.
+        if (mods & ~Qt::KeypadModifier)
+            return false;
+        if (key == Qt::Key_Left)
+            picturefileListView->selectPrevious();
+        else
+            picturefileListView->selectNext();
+        return true;
+    }
+    if (key == Qt::Key_Up || key == Qt::Key_Down) {
+        if (mods & ~Qt::KeypadModifier)
+            return false;
+        // The list that is on screen owns the cursor: the multi tag list when
+        // it replaced the single one, the single one otherwise. Direct call -
+        // see moveTagListCursor for why a synthetic key event must not be used.
+        moveTagListCursor(key == Qt::Key_Up ? -1 : 1, mods);
+        return true;
+    }
+    if (key == Qt::Key_C && (mods & Qt::ControlModifier)) {
+        // Ctrl+C copies tags - whatever list is displayed - not whatever the
+        // focused widget would copy.
+        if (multitaglist->isVisible())
+            multitaglist->copyToClipBoard(false);
+        else
+            ui->taglist->copy();
+        return true;
+    }
+    return false;
+}
+
+void MainWindow::keyPressEvent(QKeyEvent* event)
+{
+    if (handleGlobalNavKey(event)) {
+        event->accept();
+        return;
+    }
+    QMainWindow::keyPressEvent(event);
+}
+
 bool MainWindow::saveMergeAll()
 {
     if (!mergeMode || !mergeSession)
@@ -1355,6 +1501,35 @@ bool MainWindow::saveMergeAll()
     return true;
 }
 
+bool MainWindow::saveMergeOpened()
+{
+    if (!mergeMode || !mergeSession)
+        return true;
+    QStringList log;
+    QString error;
+    const bool ok = mergeSession->applyOpened(picturefileModel->picturefiles,
+                                              &log, &error);
+    if (logWindow) {
+        for (const QString& line : log)
+            logWindow->append(line, LogWidget::Level::Info);
+        if (!error.isEmpty())
+            logWindow->append(error, LogWidget::Level::Error);
+    }
+    if (!ok) {
+        QStringList lines = log;
+        if (!error.isEmpty())
+            lines.append(error);
+        liteError(this, tr("Merge tags"),
+                  tr("Some captions could not be written:\n\n%1")
+                      .arg(lines.join(QLatin1Char('\n'))));
+        return false;
+    }
+    // Stay in merge mode: this is the mid-session save, not the exit.
+    save_config();
+    saveState(true);
+    return true;
+}
+
 bool MainWindow::leaveMergeModeInteractive()
 {
     if (!mergeMode)
@@ -1370,6 +1545,11 @@ bool MainWindow::leaveMergeModeInteractive()
             return false;
         if (answer == 1)
             return saveMergeAll();
+        // Discard: the in-memory lists still carry the plan's B rows (eager
+        // preparation). Reloading the folder is the only way memory agrees
+        // with "nothing was written".
+        finishMergeMode(true);
+        return true;
     }
     finishMergeMode();
     return true;
@@ -1380,17 +1560,14 @@ void MainWindow::applyMergePictureFilter(bool active)
     if (!picturefileListView || !picturefileModel)
         return;
     QVector<bool> show(picturefileModel->rowCount(), true);
-    bool any = false;
     if (active && mergeSession) {
         for (int row = 0; row < show.size(); ++row) {
             const tePictureFile* file = picturefileModel->picturefiles.value(row);
             show[row] = file && mergeSession->isMergePicture(file->filepath.qstring);
-            any = any || show[row];
         }
-        // A plan made only of RemoveA/RemoveBoth has nothing to review; hiding
-        // every row would leave an empty window instead of a usable list.
-        if (!any)
-            show.fill(true);
+        // 不参与 merge 的图片一律隐藏(2026-12-08 用户定的)。计划里一个可
+        // 合并对都没有时列表就是空的:merge 条的数字和日志说明剩下的都是
+        // Jump / Remove both,不需要再review。
     }
     for (int row = 0; row < show.size(); ++row)
         picturefileListView->setRowHidden(row, !show[row]);
@@ -1404,6 +1581,25 @@ int MainWindow::firstVisiblePictureRow() const
         if (!picturefileListView->isRowHidden(row))
             return row;
     return -1;
+}
+
+QList<tePictureFile*> MainWindow::mergePictureFiles() const
+{
+    QList<tePictureFile*> out;
+    if (!picturefileModel || !mergeSession)
+        return out;
+    for (tePictureFile* f : picturefileModel->picturefiles)
+        if (f && mergeSession->isMergePicture(f->filepath.qstring))
+            out.append(f);
+    return out;
+}
+
+void MainWindow::pruneMergeCancelledMultiTags()
+{
+    if (multitaglistmodel)
+        multitaglistmodel->pruneUnwritableLinks();
+    if (ui && ui->GlobalMultiTaglistView && ui->GlobalMultiTaglistView->model)
+        ui->GlobalMultiTaglistView->model->pruneUnwritableLinks();
 }
 
 void MainWindow::finishMergeMode(bool reload)
@@ -1421,6 +1617,14 @@ void MainWindow::finishMergeMode(bool reload)
     if (mergeSession)
         mergeSession->clear();
     applyMergePictureFilter(false);
+    // The "all tags" tab is unrestricted again and gets every loaded picture
+    // back (enterMergeMode cleared it down to the merge participants).
+    if (ui->GlobalMultiTaglistView->model) {
+        ui->GlobalMultiTaglistView->model->setAllowedFiles({});
+        ui->GlobalMultiTaglistView->model->clear();
+        if (picturefileModel)
+            ui->GlobalMultiTaglistView->model->loadFiles(picturefileModel->picturefiles, false);
+    }
     // The file actions moved/recycled pictures: reloading A is the only way the
     // model, the thumbnails and the plan stay in agreement.
     if (reload && !root.isEmpty())
@@ -1440,6 +1644,7 @@ void MainWindow::onMergeChipClicked(teTag* core, const QString& chipId)
         if (auto* model = ui->taglist->tagModel())
             model->refreshAll();
         refreshEditorMergeAppearance();
+        pruneMergeCancelledMultiTags();
     } else if (result == MergeSession::ChipResult::Dissolved) {
         // MERGE-09: run a full scan with automatic merges disabled, then make
         // sure nothing came back together. The suppressed marks alone would
@@ -1450,6 +1655,7 @@ void MainWindow::onMergeChipClicked(teTag* core, const QString& chipId)
         MergeSwitch = previousSwitch;
         if (auto* model = ui->taglist->tagModel())
             model->refreshAll();
+        pruneMergeCancelledMultiTags();
     }
     refreshMergeBar();
 }
@@ -1518,6 +1724,7 @@ void MainWindow::onMergeActivateRequested(bool activate)
     if (auto* model = ui->taglist->tagModel())
         model->refreshAll();
     refreshEditorMergeAppearance();
+    pruneMergeCancelledMultiTags();
     refreshMergeBar();
 }
 
@@ -1570,13 +1777,24 @@ void MainWindow::emitloadlists(const QItemSelection &selected, const QItemSelect
         tePictureFile* file = selectedFiles.first();
         if (mergeMode && mergeSession && mergeSession->isMergePicture(file->filepath.qstring)) {
             // MERGE-05: append B's tags *before* the view loads the list, so the
-            // editor scan that load() runs sees them; classify the rows after.
+            // editor scan that load() runs sees them. Classify BEFORE the load
+            // too: the classification only reads aKeys/bKeys, and doing it here
+            // puts the `+ − M` chips into the undo baseline. The editor scan of
+            // load() may open an undo step, and a step whose "before" state has
+            // no chips is exactly the "undo lost every mark" bug.
             ui->taglist->closeCaption();
             mergeSession->prepare(file);
-            ui->taglist->loadCaption(file->filepath.qstring);
             mergeSession->computeStates(file);
+            mergeSession->markTouched(file->filepath.qstring);
+            ui->taglist->loadCaption(file->filepath.qstring);
+            // Merges that happened while this picture was not on screen wrote
+            // records without chips; classify them now.
+            mergeSession->reclassifyMergedRows(file);
             if (auto* model = ui->taglist->tagModel())
                 model->refreshAll();
+            // A cancelled merge row (its `+` off / `-` on) is treated as
+            // deleted: the multi tag lists stop capturing it.
+            pruneMergeCancelledMultiTags();
             refreshMergeBar();
         } else {
             ui->taglist->loadCaption(file->filepath.qstring);
@@ -1729,6 +1947,13 @@ int MainWindow::saveState(bool ifRunning)
     }
 
     configObj.insert("pictures", picturesArr);
+
+    // The merge session travels with the state (plan path, prepared rows and
+    // their chips). A restart during a merge session used to restore plain
+    // texts and lose the whole review (2026-12-08).
+    if (mergeMode && mergeSession && mergeSession->hasPlan())
+        configObj.insert("merge", mergeSession->serializeState(picturefiles));
+
     doc.setObject(configObj);
 
     QFile f("./runtime_state.json");
@@ -1761,8 +1986,11 @@ int MainWindow::loadState()
 
     QJsonObject configObj = doc.object();
     QJsonArray picturesArr = configObj.value("pictures").toArray();
+    const QJsonObject mergeObj = configObj.value("merge").toObject();
+    const bool hasMergeState = !mergeObj.isEmpty();
 
-    if (configObj.value("running").toBool() && !picturesArr.isEmpty()) {
+    if (configObj.value("running").toBool()
+        && (!picturesArr.isEmpty() || hasMergeState)) {
         // Owned by this window: `main()` shows the window *before* loadState(), so
         // a parentless box came up behind it and looked like the program had
         // stopped responding (its nested event loop swallowed every click).
@@ -1777,7 +2005,7 @@ int MainWindow::loadState()
     }
 
     QList<tePictureFile*> appendPicturelist;
-    if (picturesArr.isEmpty())
+    if (picturesArr.isEmpty() && !hasMergeState)
         return 0;
 
     for (QJsonValue pictureV : picturesArr) {
@@ -1808,7 +2036,43 @@ int MainWindow::loadState()
         appendPicturelist.push_back(newpicture);
     }
 
+    // Merge session recovery: every prepared picture comes back with its rows
+    // and chips. A picture the "pictures" array does not cover (its list was
+    // already saved) is created here so the rows have somewhere to live.
+    if (hasMergeState && mergeSession) {
+        const QJsonArray mergePictures = mergeObj.value(QStringLiteral("pictures")).toArray();
+        const QString aRoot = mergeObj.value(QStringLiteral("aRoot")).toString();
+        if (!aRoot.isEmpty()) {
+            QSet<QString> known;
+            for (tePictureFile* file : appendPicturelist)
+                known.insert(QDir::cleanPath(QDir::fromNativeSeparators(
+                    file->filepath.qstring)).toLower());
+            for (const QJsonValue& value : mergePictures) {
+                const QString rel = value.toObject().value(QStringLiteral("a")).toString();
+                const QString path = mergeAbsolutePath(aRoot, rel);
+                const QString key = QDir::cleanPath(QDir::fromNativeSeparators(path)).toLower();
+                if (!known.contains(key)) {
+                    tePictureFile* file = new tePictureFile(path);
+                    file->taglist.isSaved = false;
+                    appendPicturelist.push_back(file);
+                    known.insert(key);
+                }
+            }
+        }
+    }
+
     ((tePictureFileModel*)ui->picturelist->model())->append(appendPicturelist);
+
+    if (hasMergeState && mergeSession
+        && mergeSession->restoreState(mergeObj, appendPicturelist)) {
+        mergeMode = true;
+        if (mergeBar)
+            mergeBar->show();
+        ui->taglist->setMergeActionsVisible(true);
+        applyMergePictureFilter(true);
+        refreshMergeBar();
+        telog("[merge] session restored from the runtime state");
+    }
     return 0;
 }
 

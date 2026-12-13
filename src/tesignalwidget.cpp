@@ -535,10 +535,12 @@ void colorsWidget::sendString(bool ifadd){
                 sendData+=m_composedType+' ';
         }
         auto&[layout,group] = objectLayoutList[i];
-        if(group)
+        bool sectionContributed = false;
+        if(group){
             for(QAbstractButton* b:group->buttons()){
                 if(b->isChecked()&&!emitted.contains(b)){
                     emitted.insert(b);
+                    sectionContributed = true;
                     // The pattern word the phrase ends with is already written:
                     // its button stays lit only to keep the colour queue open.
                     // With an empty queue there is no phrase, so the word still
@@ -549,8 +551,16 @@ void colorsWidget::sendString(bool ifadd){
                     sendData+=buttonTagText(b)+' ';
                 }
             }
+        }
         else
             sendData+=dynamic_cast<QLabel*>(layout->itemAt(0)->widget())->text()+' ';
+        // The category section was left empty but the user chose something
+        // else (streaked / inner / a colour): compose the tag with the
+        // fallback word ("hair") instead of a headless tag.
+        if(i==m_fallbackSection&&!sectionContributed
+           &&!m_fallbackWord.isEmpty()&&!sendData.isEmpty()){
+            sendData+=m_fallbackWord+' ';
+        }
     }
     if(!sendData.isEmpty())sendData.chop(1);
     // Nothing chosen: `+` must not insert an empty tag (the empty row used to be
@@ -1234,6 +1244,10 @@ teInputWidget::teInputWidget(QWidget *parent):LiteWidget2(parent){
     Ok_btn->setStyleSheet(OkButtonStyle);
     connect(Ok_btn,&QPushButton::pressed,this,&teInputWidget::onOkClicked,Qt::DirectConnection);
     Ok_btn->setFixedSize(60,40);
+    // The confirm button carries the same glowing check mark as every other
+    // window's OK button (colorsWidget applies its icons at 427; this window
+    // never did, so its button was a blank slab).
+    applySignalButtonIcons(Ok_btn,nullptr,nullptr);
     inputLayout->setContentsMargins(3,3,3,3);
     inputLayout->addWidget(plainTextEdit);
     inputLayout->addWidget(Ok_btn,Qt::AlignHCenter);

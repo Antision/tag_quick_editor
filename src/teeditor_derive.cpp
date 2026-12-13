@@ -337,11 +337,28 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
 }
 
 teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QString &&name, QWidget *parent):teEditor_standard(in_taglistwidget,name, QStringLiteral("hair"), parent){
-    addControl(new hair_and_eyes_color_list(
-        new colorsWidget({{{qsl("gradient"),qsl("streaked")},true},{{qsl("hair"),qsl("eyes")},true}},nullptr),
-        taglistwidget));
+    // Section 4 (hair/eyes) falls back to "hair": streaked or inner chosen
+    // without a category still composes a hair colour. The ctor inserts TWO
+    // columns in front of the objects: shade (light/dark/deep) at
+    // colorListPos=0 and the colour grid at colorListPos+1 - so the sections
+    // sit at 0 shade, 1 colours, 2 pattern, 3 inner, 4 hair/eyes. An off-by-one
+    // here made the fallback fire on the inner column and composed
+    // "grey hair hair".
+    auto* hairPalette = new colorsWidget({{{qsl("gradient"),qsl("streaked")},true},
+                                          {{qsl("inner")},false},
+                                          {{qsl("hair"),qsl("eyes")},true}},
+                                         nullptr);
+    hairPalette->setFallbackCategory(4,qsl("hair"));
+    addControl(new hair_and_eyes_color_list(hairPalette,taglistwidget));
 
-    addControl(new teTagCheckBox({ "heterochromia" }));
+    // Eye effects: one pure launcher for every eye tag group
+    // (tag_group:eyes_tags, 2026-12-08). heterochromia moved in here from its
+    // own checkbox; `symbol-shaped pupils` lives inside as a pure secondary
+    // entry - it deletes a captured parent tag but never adds one.
+    auto* eyeEffects = new SecondaryButton(QStringLiteral(":/secondarymenu/eye_menu.ui"),
+                                           QStringLiteral("(eye effects)"));
+    eyeEffects->setObjectName(qsl("eye_effects"));
+    addControl(eyeEffects);
 
     auto* multicoloredEyes = new teTagCheckBox({ "eyes","multicolored eyes" });
     auto* multicoloredHair = new teTagCheckBox({ "hair","multicolored hair" });

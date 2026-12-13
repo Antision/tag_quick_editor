@@ -193,6 +193,24 @@ public:
     /// window buttons cannot paint outside the QMenuBar corner radius.
     void updateMenuBarMask();
     bool eventFilter(QObject* watched, QEvent* event) override;
+    /// 2026-12-13 unified keyboard: Left/Right switch the picture, Up/Down move
+    /// the cursor of the tag list that is on screen, Ctrl+C copies its
+    /// selection - wherever the focus is, except while text is being edited
+    /// (a line edit, or the inline editor of the picture list). False = the key
+    /// is none of ours, the caller passes it on.
+    bool handleGlobalNavKey(QKeyEvent* event);
+    /// Moves the cursor of the tag list that is on screen by `delta` rows, with
+    /// the plain/Ctrl/Shift walk of its keyPressEvent. Direct calls, never a
+    /// synthetic key event: QApplication::notify() redirects every key event
+    /// sent through sendEvent() into the *focus widget* chain, so with the
+    /// preview window focused a synthetic Up/Down was handed straight back to
+    /// the preview's canvas - which re-emitted it and overflowed the stack
+    /// (2026-12-14).
+    void moveTagListCursor(int delta,Qt::KeyboardModifiers mods);
+    /// True when the focus widget edits text (or its parent chain does - the
+    /// inline editors live on the viewports they edit).
+    bool focusIsTextEditing() const;
+    void keyPressEvent(QKeyEvent* event) override;
     void emitloadlists(const QItemSelection &selected, const QItemSelection &deselected);
     LRESULT OnTestBorder(const QPoint &pt);
     void checkForUpdate();
@@ -255,6 +273,9 @@ private slots:
     /// and leaves the mode (MERGE-11). Returns false when something failed and
     /// the review stays open so the user can retry.
     bool saveMergeAll();
+    /// The mid-session save: writes the captions of the pictures the user
+    /// opened, performs no file action, and stays in merge mode.
+    bool saveMergeOpened();
     /// Exit requested by the bar / by opening another folder: Save and exit,
     /// Discard, or Cancel when there are unwritten merges.
     bool leaveMergeModeInteractive();
@@ -289,6 +310,11 @@ private:
      * the list and made the review look like it had failed.
      */
     void applyMergePictureFilter(bool active);
+    /// Every loaded picture that takes part in the merge (the plan's A files).
+    QList<tePictureFile*> mergePictureFiles() const;
+    /// Drops the multi tag list rows whose every link is a merge row the user
+    /// cancelled (not written on save, so it must not be captured either).
+    void pruneMergeCancelledMultiTags();
     /// First row not hidden by the merge filter, or -1.
     int firstVisiblePictureRow() const;
     /// Runs the editor scan for every mergeable pair the user never opened, so

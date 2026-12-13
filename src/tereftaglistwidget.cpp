@@ -7,6 +7,7 @@
 #include "func.h"
 
 #include <QTimer>
+#include <algorithm>
 bool teRefTagCmp(teRefTagWidget *a, teRefTagWidget *b){
     return a->core<b->core;
 }
@@ -149,6 +150,75 @@ bool teRefTagListWidget::focusNextPrevChild(bool next)
     return teTagListWidgetBase::focusNextPrevChild(next);
 }
 
+void teRefTagListWidget::moveSelectionRow(int delta,Qt::KeyboardModifiers modifiers)
+{
+    const int count=layout?layout->count():0;
+    if(count<=0)
+        return;
+    const auto widgetAt=[this](int index)->teTagWidgetBase*{
+        return dynamic_cast<teTagWidgetBase*>(layout->itemAt(index)?layout->itemAt(index)->widget():nullptr);
+    };
+    int from=select_current?findindex(select_current):-1;
+    if(from<0){
+        // 没有选中:第一下落在端点上(向下 -> 第一行,向上 -> 最后一行)。
+        int row=delta>0?0:count-1;
+        const int step=delta>0?1:-1;
+        while(row>=0&&row<count){
+            teTagWidgetBase* widget=widgetAt(row);
+            if(widget&&widget->isEnabled()){
+                setSelectCurrent(widget,true);
+                if(sc)
+                    sc->ensureWidgetVisible(widget);
+                return;
+            }
+            row+=step;
+        }
+        return;                             // 整列都不可用
+    }
+    int to=from+delta;
+    const int step=delta>0?1:-1;
+    // merge 划掉的行(setEnabled(false))不接键盘,跳过它们。
+    while(to>=0&&to<count){
+        teTagWidgetBase* widget=widgetAt(to);
+        if(widget&&widget->isEnabled())
+            break;
+        to+=step;
+    }
+    if(to<0||to>=count)
+        return;                             // 已经在这一端
+    teTagWidgetBase* target=widgetAt(to);
+    if(!target)
+        return;
+    if(modifiers&Qt::ControlModifier){
+        // Ctrl:只有光标走,已选中的行一个都不动,上一行也不变成选中。
+        // anchor 跟着光标走:Ctrl 跳到位后,接下来的 Shift 就从这里扩。
+        setCursorOnly(target);
+        select_anchor=target;
+    }else if(modifiers&Qt::ShiftModifier){
+        // Shift:从 anchor 到目标之间的每一行都选上(只增不减);anchor
+        // 保持主选中样式,不跟到移动端。
+        teTagWidgetBase* anchor=select_anchor?select_anchor:select_current;
+        const int anchorIndex=anchor?findindex(anchor):-1;
+        if(anchorIndex<0){
+            setSelectCurrent(target,true);
+            select_anchor=target;
+        }else{
+            const int a=std::min(anchorIndex,to),b=std::max(anchorIndex,to);
+            for(int i=a;i<=b;++i){
+                teTagWidgetBase* widget=widgetAt(i);
+                if(widget&&widget->isEnabled()&&widget!=anchor&&widget!=select_current)
+                    setSelect(widget);
+            }
+            setCursorOnly(target);
+        }
+    }else{
+        setSelectCurrent(target,true);
+        select_anchor=target;
+    }
+    if(sc)
+        sc->ensureWidgetVisible(target);
+}
+
 void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
     if (event->matches(QKeySequence::SelectAll)) {
         setSelectAll();
@@ -173,6 +243,10 @@ void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
     } else if (event->key() == Qt::Key_W && event->modifiers() == Qt::ControlModifier) {
         // The same thing the "+" of this list does: the add widget for a new tag.
         addButtonClicked();
+    } else if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
+        // ↑/↓ 切换选中项;Shift/Ctrl 的行为见 moveSelectionRow()。
+        moveSelectionRow(event->key()==Qt::Key_Up?-1:1,event->modifiers());
+        event->accept();
     } else if ((event->key() == Qt::Key_Tab
                 || (event->key() == Qt::Key_M && event->modifiers() == Qt::ShiftModifier))
                && manualMergeSupported()) {
@@ -238,6 +312,13 @@ void teRefTagListWidget::refreshMergeAppearance()
     if(select_current&&!select_current->isEnabled()){
         select_current->setStyle(normal_style_enum);
         select_current=nullptr;
+    }
+    if(select_anchor&&!select_anchor->isEnabled()){
+        // The anchor row is on its way out (merge review): a range starting
+        // there can no longer be extended.
+        if(select_anchor!=select_current)
+            select_anchor->setStyle(normal_style_enum);
+        select_anchor=nullptr;
     }
 }
 

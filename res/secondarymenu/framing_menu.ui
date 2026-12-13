@@ -80,6 +80,13 @@
      <property name="tags" stdset="0"><string>ass focus</string></property>
     </widget>
    </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_profile">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>profile</string></property>
+     <property name="tags" stdset="0"><string>profile</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

@@ -273,6 +273,8 @@ void teTagListWidgetBase::onLineEditStop(){
 }
 
 void teTagListWidgetBase::setSelectCurrent(teTagWidgetBase *tag, bool ifclear){
+    if(tag)
+        select_anchor=tag;              // the current row is the new range start
     if(ifclear){
         if(select_current!=nullptr&&tag!=select_current){
             select_current->setStyle(normal_style_enum);
@@ -300,6 +302,21 @@ void teTagListWidgetBase::setSelectCurrent(teTagWidgetBase *tag, bool ifclear){
         tag->setStyle(select_current_style_enum);
 }
 
+void teTagListWidgetBase::setCursorOnly(teTagWidgetBase *tag){
+    if(!tag||select_current==tag)
+        return;
+    // The old current row loses its highlight - unless it is in the additional
+    // selection set (it keeps its select style) or it is the anchor (its
+    // main-selection style must survive the cursor walking away from it).
+    if(select_current&&select_current!=select_anchor
+       &&select.find(select_current)==select.end()){
+        select_current->setStyle(normal_style_enum);
+    }
+    select_current=tag;
+    pendingSelectionIndex=findWidgetIndexInLayout(layout,select_current);
+    tag->setStyle(select_current_style_enum);
+}
+
 void teTagListWidgetBase::setSelect(teTagWidgetBase *in){
     in->setStyle(select_style_enum);
     select.insert(in);
@@ -311,6 +328,7 @@ int teTagListWidgetBase::setUnselect(teTagWidgetBase *in){
             select_current->setStyle(normal_style_enum);
             select_current=nullptr;
         }
+        select_anchor=nullptr;
         if(!select.empty()){
             for(teTagWidgetBase*tp:select){
                 tp->setStyle(normal_style_enum);
@@ -326,6 +344,8 @@ int teTagListWidgetBase::setUnselect(teTagWidgetBase *in){
             select_current->setStyle(select_current_style_enum);
         }else
             select_current=nullptr;
+        if(!select_anchor||select_anchor==in)
+            select_anchor=select_current;
         return 0;
     }else if(select.find(in)!=select.end()){
         in->setStyle(normal_style_enum);

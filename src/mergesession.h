@@ -20,6 +20,7 @@
 #include "mergeplan.h"
 
 #include <QHash>
+#include <QJsonObject>
 #include <QPair>
 #include <QSet>
 #include <QStringList>
@@ -56,10 +57,31 @@ public:
      */
     bool prepare(tePictureFile* file);
     bool isPrepared(const QString& aPath) const;
+    /// The user saw this picture in the merge view (or edited it through a
+    /// multi selection): its reviewed rows are what "Save opened" writes.
+    void markTouched(const QString& aPath){
+        if (PictureState* state = stateFor(aPath))
+            state->touched = true;
+    }
+    bool isTouched(const QString& aPath) const {
+        const PictureState* state = stateFor(aPath);
+        return state && state->touched;
+    }
 
     /// Classifies the rows after the editors read the list. Once per picture:
     /// the user's chip toggles must survive later repaints.
     void computeStates(tePictureFile* file);
+
+    /**
+     * @brief Classifies rows a merge reached *after* computeStates().
+     *
+     * An editor merge the user triggers later (an edit, a Tab merge) writes a
+     * merge record but never goes through computeStates() again, so the row
+     * kept no chip. Only rows whose state is still None and that carry a
+     * record are touched: an internal-B merge is `+`, everything else `M`.
+     * Returns true when at least one row changed state.
+     */
+    bool reclassifyMergedRows(tePictureFile* file);
 
     /// MERGE-07: `+`/`−` toggles; `M` dissolves (MERGE-09).
     ChipResult activateChip(tePictureFile* file, teTag* core, const QString& chipId);
@@ -98,6 +120,33 @@ public:
      */
     bool applyAll(const QList<tePictureFile*>& files, QStringList* log, QString* error = nullptr);
 
+    /**
+     * @brief Writes only the captions of the pictures the user already opened.
+     *
+     * The mid-session save: no file actions (B is never moved, nothing is
+     * recycled), no manifest - the rows the user reviewed are written to A's
+     * txt and marked `written` so the exit prompt stops asking. Pairs whose
+     * picture was never opened stay untouched.
+     */
+    bool applyOpened(const QList<tePictureFile*>& files, QStringList* log,
+                     QString* error = nullptr);
+
+    /**
+     * @brief The whole session (plan path, prepared rows, merge metadata) as
+     *        one JSON object for runtime_state.json. Pure with respect to the
+     *        tag lists: rows are read, nothing written.
+     */
+    QJsonObject serializeState(const QList<tePictureFile*>& files) const;
+    /**
+     * @brief Restores a session saved by serializeState().
+     *
+     * `files` are the pictures the runtime-state recovery rebuilt; every
+     * prepared picture's tag list is replaced with the serialized rows (merge
+     * metadata included). Returns true when the session is usable again
+     * (plan readable, at least the states restored).
+     */
+    bool restoreState(const QJsonObject& obj,const QList<tePictureFile*>& files);
+
 private:
     struct PictureState {
         QString aPath;
@@ -110,6 +159,11 @@ private:
         bool prepared = false;
         bool statesComputed = false;
         bool written = false;
+        /// The user actually saw or edited this picture: opened in the merge
+        /// view, or modified through a multi selection. Eager preparation makes
+        /// `prepared` true for every pair, so "Save opened" and the touched
+        /// bookkeeping are driven by this flag instead.
+        bool touched = false;
     };
 
     static QString keyFor(const QString& path);

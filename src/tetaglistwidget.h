@@ -41,6 +41,10 @@ public:
     teTagWidgetBase*editingTag=nullptr;///< Tag currently being edited
     std::shared_ptr<teTag> editingCore=nullptr;///< Tag being edited when it has no widget
     teTagWidgetBase* select_current=nullptr;///< Currently selected tag (current)
+    /// Shift range start (main selection). The keyboard cursor may move away
+    /// from it, but the main-selection style stays here until a plain click /
+    /// plain arrow restarts the range.
+    teTagWidgetBase* select_anchor=nullptr;
     int pendingSelectionIndex=-1;///< Temporary index for maintaining selection position
     std::set<teTagWidgetBase*> select;///< Set of selected tags (excluding current)
 
@@ -104,6 +108,8 @@ public:
             return;
         if(select_current==widget)
             select_current=nullptr;
+        if(select_anchor==widget)
+            select_anchor=nullptr;
         select.erase(widget);
     }
 
@@ -114,6 +120,14 @@ public slots:
      * @param ifclear Whether to clear previous selections first
      */
     virtual void setSelectCurrent(teTagWidgetBase*tag=nullptr,bool ifclear=true);
+
+    /**
+     * @brief Ctrl+↑/↓: moves the keyboard cursor to `tag` without touching the
+     *        selection. The old current row just loses its highlight ("Ctrl
+     *        neither deselects the selected tags nor selects the one it left"),
+     *        and the anchor keeps its main-selection style.
+     */
+    void setCursorOnly(teTagWidgetBase* tag);
 
     /**
      * @brief Selects a range of tags from current to specified tag

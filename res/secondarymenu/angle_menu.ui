@@ -59,6 +59,13 @@
      <property name="tags" stdset="0"><string>mtu virus</string></property>
     </widget>
    </item>
+   <item row="8" column="0">
+    <widget class="QPushButton" name="chk_foreshortening">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>foreshortening</string></property>
+     <property name="tags" stdset="0"><string>foreshortening</string></property>
+    </widget>
+   </item>
    <item row="7" column="0">
     <widget class="QPushButton" name="chk_pantyshot">
      <property name="checkable"><bool>true</bool></property>

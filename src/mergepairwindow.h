@@ -77,6 +77,11 @@ signals:
 
 protected:
     void closeEvent(QCloseEvent* event) override;
+    /**
+     * @brief Re-opening after a handed-over plan starts a fresh scan, so the
+     * window is usable again instead of showing a disabled Merge button.
+     */
+    void showEvent(QShowEvent* event) override;
     bool eventFilter(QObject* watched,QEvent* event) override;
 
 private:
@@ -86,6 +91,15 @@ private:
     void startScan();
     /// A/B text changed: the table belongs to the old roots, so invalidate it.
     void onRootEdited();
+    /**
+     * @brief Throws the scanned table away and returns to the pre-scan state.
+     *
+     * Used after the plan was handed over (Merge clicked): the table showed the
+     * applied decisions and the Merge button stayed disabled, so re-opening the
+     * window looked broken. The folders keep their text; only the scan results
+     * go.
+     */
+    void resetForRescan(const QString& message);
     void onScanProgress(int done, int total);
     void onScanFinished(QVector<FileEntry> files, int epoch);
     void onScanLog(const QString& line);
@@ -153,6 +167,9 @@ private:
     QSet<QString> m_importedBOnly;
     MergePlan m_plan;
     bool m_scanned = false;
+    /// The last scan's plan was handed over to a merge session; re-showing the
+    /// window must rescan instead of leaving a dead Merge button.
+    bool m_handedOver = false;
     /// B contained image files, so an empty scan result is a read failure and
     /// must not silently fall back to "caption-only".
     bool m_bHadImageFiles = false;

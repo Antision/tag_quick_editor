@@ -1,6 +1,7 @@
 #ifndef TESELECTIONTAGLIST_H
 #define TESELECTIONTAGLIST_H
 #include <QListView>
+#include <QSet>
 #include <QStandardItemModel>
 #include <functional>
 #include "qstyleditemdelegate.h"
@@ -69,6 +70,9 @@ public:
     /// decremented again - a leaked decrement used to silently stop the multi
     /// tag list from picking up newly typed tags.
     int tagInsertSuppression=1;
+    /// Where rows may come from when `restrictRows` is set (see setAllowedFiles).
+    QSet<const teTagList*> allowedTagLists;
+    bool restrictRows=false;
 
     void linkTagList(teTagList*in_list);
     void unlinkTagList(teTagList*in_list=nullptr);
@@ -151,6 +155,26 @@ public:
 
     void loadFiles(QList<tePictureFile *> in_filelist,bool ifclear);
     void eraseFiles(QList<tePictureFile *> in_filelist);
+
+    /// Restricts where rows may come from (2026-12-10): in merge mode the "all
+    /// tags" tab must not hold pictures outside the merge plan. An empty
+    /// `files` list removes the restriction.
+    void setAllowedFiles(const QList<tePictureFile*>& files){
+        allowedTagLists.clear();
+        for(tePictureFile* f:files)
+            if(f)
+                allowedTagLists.insert(&f->taglist);
+        restrictRows=!files.isEmpty();
+    }
+    /// True when `tc` may appear as a row: not retired, and written on save
+    /// (a cancelled merge row - `+` switched off or `-` switched on - is
+    /// treated as deleted, exactly like the copy / capture paths).
+    static bool tagIsLinkable(const std::shared_ptr<teTag>& tc){
+        return tc&&!tc->retired&&tagSurvivesMerge(tc->mergeState,tc->mergeActive);
+    }
+    /// Drops every link to a tag that is no longer written; a row left with no
+    /// link removes itself (teSelectionTag::unlink emits ready_destroy).
+    void pruneUnwritableLinks();
 
     /// Makes sure every linked list holds exactly one tag with `in_tag->text`
     /// and that `in_tag` links to it. Returns the multi tag that owns it.
@@ -239,9 +263,18 @@ public:
 
     void keyPressEvent(QKeyEvent *event);
 
+    /// The keyboard up/down walk, callable without a real key event. Qt's
+    /// QApplication::notify() redirects *any* key event sent through
+    /// sendEvent() into the focus widget chain, so a synthetic key handed to
+    /// this list while another window owns the focus never arrives here - the
+    /// host calls this instead (2026-12-14).
+    void arrowMove(int delta,Qt::KeyboardModifiers modifiers);
+
     /// Type-to-search state; the per-image tag list needs the same behaviour, so
     /// the algorithm lives in one place (type_search.h).
     TypeSearch typeSearchState;
+    /// Shift-walk start row for the keyboard navigation (-1: none yet).
+    int m_typeAnchorRow=-1;
     /// Moves the current row to the tag starting with what has been typed.
     void typeSearch(const QString& text);
 private slots:

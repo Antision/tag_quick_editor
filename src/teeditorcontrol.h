@@ -4,6 +4,7 @@
 #include"tereftaglistwidget.h"
 #include"tesignalwidget.h"
 
+#include <QPointer>
 #include <QRegularExpression>
 
 class TagListView;
@@ -563,6 +564,11 @@ public:
     bool filter(std::shared_ptr<teTag> tag) const override;
     colorsWidget*onEdit_widget;
     QHBoxLayout* buttonLayout= new QHBoxLayout();
+    /// The widget that had focus when the add widget opened (Ctrl+W path: this
+    /// list). The popup takes focus while it is up, and once it wrote a tag -
+    /// or was cancelled - focus has to come back here, or the next Ctrl+W
+    /// landed nowhere and continuous keyboard adding stopped.
+    QPointer<QWidget> m_focusBeforePopup;
     teTagListControl(colorsWidget*in_onEdit_widget,TagListView*parentlist,QWidget*parent = nullptr,QString*styleSheet=nullptr,QString title = QString{});
     ~teTagListControl(){
         delete onEdit_widget;
@@ -581,6 +587,15 @@ public:
     void reciveCancelSignal(){
         ifedit=false;
         m_editingCore.reset();
+        restoreFocusAfterPopup();
+    }
+    /// Hands focus back to whoever opened the add widget (see
+    /// m_focusBeforePopup).
+    void restoreFocusAfterPopup(){
+        if(m_focusBeforePopup){
+            m_focusBeforePopup->setFocus(Qt::OtherFocusReason);
+            m_focusBeforePopup.clear();
+        }
     }
     virtual void onSubButtonClicked(){
         tagDestroy();

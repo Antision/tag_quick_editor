@@ -19,6 +19,11 @@ inline HairKind classifyHairTag(const teTag& tag)
 {
     if(is_color(tag).second==0||tag.words.isEmpty())
         return HairKind::None;
+    // Inner hair ("pink inner hair", "colored inner hair") is a category of
+    // its own: it must never merge with the plain hair tags around it, so it
+    // is not a mergeable hair kind at all.
+    if(tag.contains(qsl("inner")))
+        return HairKind::None;
     // Every form has to name what it colours. `gradient` used to be enough on its
     // own, so a garment tag with a multi-colour pattern ("white to blue gradient
     // gloves") was classified - and then captured - as hair. The new wording
@@ -257,28 +262,21 @@ enum HairLengthButton {
 /**
  * @brief The button states after the one at `clicked` was toggled.
  *
- * Pure: long/short/medium exclude each other (that is the `(id-1+1)%3+1`
- * arithmetic, which nobody could check without clicking), "medium" turns very
- * long off, and very long implies long unless short is set.
+ * Pure. 单人模式下一个长度按钮独占一行 tag:[very] 就是 "very long hair",
+ * 不再隐含 [long];点亮一个长度,其余长度全部熄灭。点灭只熄灭自己。
+ * (旧版的 `(clicked-1+n)%3+1` 算术会把自己也算进互斥对象,而且 very+long
+ * 的词组合在点掉 [long] 后拼出 "very hair" —— 已由 onClicked/refreshState
+ * 的整条 tag 语义取代。)
  */
 inline QVector<bool> hairLengthAfterClick(int clicked,const QVector<bool>& checkedIn)
 {
     QVector<bool> checked=checkedIn;
-    if(checked.size()<=HairLengthButtonCount)
+    if(clicked<0||clicked>HairMedium||checked.size()<=HairLabel)
         return checked;
-    if(clicked<HairLabel&&clicked>HairVeryLong){
-        if(checked[clicked]){
-            checked[(clicked-1+1)%3+1]=false;
-            checked[(clicked-1+2)%3+1]=false;
-        }else if(!checked[HairLong]&&!checked[HairShort]){
-            checked[HairVeryLong]=false;
-        }
-    }
-    if(clicked==HairMedium&&checked[HairMedium]){
-        checked[HairVeryLong]=false;
-    }else if(clicked==HairVeryLong&&checked[HairVeryLong]&&!checked[HairShort]){
-        checked[HairMedium]=false;
-        checked[HairLong]=true;
+    if(checked[clicked]){
+        for(int i=0;i<HairLabel;++i)
+            if(i!=clicked)
+                checked[i]=false;
     }
     return checked;
 }
@@ -316,6 +314,20 @@ struct hair_and_eyes_color_list : public teTagListControl{
             if(in_tag->words.empty())return false;
             QString&&lastword=*in_tag->words.back();
             QString tagstring = *in_tag;
+            // Pupils colours are captured here but never merged: they only
+            // need a place to live ("white pupils", "pink pupils", and the
+            // colour-less "bright pupils").
+            if(lastword==qsl("pupils")
+               &&(is_color(*in_tag).second>0||tagstring==qsl("bright pupils"))){
+                return true;
+            }
+            if(tagstring==qsl("colored inner hair")||tagstring==qsl("inner hair")){
+                return true;
+            }
+            if(lastword==qsl("hair")&&in_tag->contains(qsl("inner"))
+               &&is_color(*in_tag).second>0){
+                return true;        // "<colour> inner hair"
+            }
             if((lastword==qsl("hair")||lastword==qsl("eyes"))
                  &&
                  ((is_color(*in_tag).second>0)||tagstring==qsl("streaked hair")||tagstring==qsl("gradient hair"))){
@@ -1150,15 +1162,39 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
             if(buttons[i]->isChecked()!=after[i])
                 buttons[i]->setChecked(after[i]);
     }
-    void refreshState()override{
-        if(multiTagMode()){
-            // 多人时按钮按整条 tag 对号入座:"very long hair" 只点亮 very,
-            // 不再点亮 long(解绑)。
-            for(int i=0;i<4;++i)
-                buttons[i]->setChecked(linkedTextIs(tagTextForButton(i)));
+    /**
+     * @brief 单人模式的点击:每个长度按钮各管一条完整 tag,互斥。
+     *
+     * [very] 单独控制 "very long hair"(不再经过 very+long 的词组合,所以
+     * 点掉 [long] 也不会出现 "very hair"),[long]/[short]/[medium] 各写
+     * 自己的 tag;点亮一个就熄灭并删掉其余长度的 tag。多人模式沿用基类
+     * 的 onClickedMulti(不互斥,多个人的多种长度并存)。
+     */
+    void onClicked(int id)override {
+        if(multiTagMode()||id<0||id>=HairLengthButtonCount){
+            teTagButtonGroup::onClicked(id);
             return;
         }
-        teTagButtonGroup::refreshState();
+        if(!taglistwidget||!taglistwidget->showing_list)
+            return;
+        ifrefreshState=false;
+        if(buttons[id]->isChecked()){
+            for(int other=0;other<HairLengthButtonCount;++other)
+                if(other!=id)
+                    eraseTagsForButton(other);
+            insertTagForButton(id);
+        }else{
+            eraseTagsForButton(id);
+        }
+        ifrefreshState=true;
+        refreshState();
+        edited();
+    }
+    void refreshState()override{
+        // 单人与多人一致:按钮按整条 tag 对号入座("very long hair" 只点亮
+        // very,不再点亮 long —— [very] 单独控制这条 tag)。
+        for(int i=0;i<HairLengthButtonCount;++i)
+            buttons[i]->setChecked(linkedTextIs(tagTextForButton(i)));
     }
 
     std::shared_ptr<teTag>long_hair_ptr=nullptr;

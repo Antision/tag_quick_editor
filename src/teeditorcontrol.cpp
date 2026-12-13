@@ -3,6 +3,8 @@
 #include "tetag.h"
 #include "tetaglistwidget.h"
 
+#include <QApplication>
+
 TagHandling EditorControl::re_read(std::shared_ptr<teTag>tag){
     if(!filter(tag)){
         if(tag->retired){
@@ -740,6 +742,9 @@ void teTagListControl::onAddButtonClicked(){
     ifedit=false;
     m_editingCore.reset();
     m_insertBelow=false;
+    // The popup takes keyboard focus while it is up; remember who opened it so
+    // the write/cancel path can hand focus back (continuous Ctrl+W).
+    m_focusBeforePopup=QApplication::focusWidget();
     // A new tag is not related to anything: no button may be lit.
     onEdit_widget->startNewTag();
     onEdit_widget->showNearCursor();
@@ -750,6 +755,7 @@ void teTagListControl::insertRequested(bool below){
     ifedit=false;
     m_editingCore.reset();
     m_insertBelow=below;
+    m_focusBeforePopup=QApplication::focusWidget();
     onEdit_widget->startNewTag();
     onEdit_widget->showNearCursor();
 }
@@ -773,6 +779,18 @@ void teTagListControl::reciveWidgetSignal(QString data, bool ifadd){
             taglistwidget->tagInsertBelow(false,tag,true);
         else
             taglistwidget->tagInsertAbove(false,tag,true);
+        // 添加完 tag 立刻选中它(ref 面板与主列表同步):连续添加时下一条插
+        // 在它旁边,Tab 合并 / 删除也从它开始。tag 可能被编辑器合并掉了,那就
+        // 选中主列表现在的 current(合并进的那条)。
+        if(taglistwidget&&taglistwidget->currentIndex().isValid()){
+            const std::shared_ptr<teTag> current=taglistwidget->currentCore();
+            if(current)
+                if(teTagWidgetBase* widget=widgetForCore(current))
+                    setSelectCurrent(widget,true);
+        }
+        // The popup (or the click that opened it) took keyboard focus: hand it
+        // back, or the next Ctrl+W of a continuous add landed nowhere.
+        restoreFocusAfterPopup();
     }
 }
 

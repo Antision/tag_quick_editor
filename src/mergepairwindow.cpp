@@ -28,6 +28,7 @@
 #include <QListWidget>
 #include <QMenu>
 #include <QPushButton>
+#include <QShowEvent>
 #include <QPixmap>
 #include <QScrollBar>
 #include <QSignalBlocker>
@@ -452,6 +453,33 @@ void MergePairWindow::onRootEdited()
     m_scanButton->setEnabled(true);
     m_statusLabel->setTextFormat(Qt::PlainText);
     m_statusLabel->setText(tr("Folders changed: scan again before merging."));
+    m_statusLabel->setCursor(Qt::ArrowCursor);
+    m_statusLabel->setToolTip(QString());
+    updateBOnlyToggle();
+    updatePendingState();
+}
+
+void MergePairWindow::resetForRescan(const QString& message)
+{
+    if (m_worker)
+        m_worker->cancel();
+    ++m_epoch;
+    m_scanned = false;
+    m_aFiles.clear();
+    m_bFiles.clear();
+    m_table->setRowCount(0);
+    m_bOnlyList->clear();
+    m_duplicateBOnly.clear();
+    m_naturalBOnly.clear();
+    m_jumpBOnly.clear();
+    m_importedBOnly.clear();
+    m_thumbCache.clear();
+    m_unpairedCaptions = 0;
+    m_plan = MergePlan();
+    m_enterButton->setEnabled(false);
+    m_scanButton->setEnabled(true);
+    m_statusLabel->setTextFormat(Qt::PlainText);
+    m_statusLabel->setText(message);
     m_statusLabel->setCursor(Qt::ArrowCursor);
     m_statusLabel->setToolTip(QString());
     updateBOnlyToggle();
@@ -1598,12 +1626,27 @@ void MergePairWindow::saveAndEnter()
     mergeARoot = m_plan.aRoot;
     mergeBRoot = m_plan.bRoot;
     save_config();
-    // The plan has been handed over; a second click on Merge must not write it
-    // again (the session already owns those files).
-    m_scanned = false;
-    m_enterButton->setEnabled(false);
+    // The plan has been handed over; the table below still shows the applied
+    // decisions, so a re-opened window looked frozen (Merge disabled, no hint).
+    // Start over instead: the next visit shows a clean pre-scan state.
+    m_handedOver=true;
+    resetForRescan(tr("Plan handed over. Scan again for the next merge."));
     emit mergeRequested(path);
     hide();
+}
+
+void MergePairWindow::showEvent(QShowEvent* event)
+{
+    LiteWindow::showEvent(event);
+    if(!m_handedOver)
+        return;
+    m_handedOver=false;
+    // The roots are still in the boxes; a fresh scan repopulates the table and
+    // re-enables Merge (the old plan has already been applied).
+    QTimer::singleShot(0,this,[this]{
+        if(isVisible())
+            startScan();
+    });
 }
 
 void MergePairWindow::closeEvent(QCloseEvent* event)

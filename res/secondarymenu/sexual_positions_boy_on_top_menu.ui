@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Variants of `boy on top` (tag_group:sexual_positions, Positions tree);
+     `mating press` sits under `missionary` in the wiki and is folded flat
+     here. -->
+<ui version="4.0">
+ <class>sexual_positions_boy_on_top_menu</class>
+ <widget class="QWidget" name="sexual_positions_boy_on_top_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_missionary">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>missionary</string></property>
+     <property name="tags" stdset="0"><string>missionary</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_mating_press">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>mating press</string></property>
+     <property name="tags" stdset="0"><string>mating press</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_anvil_position">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>anvil position</string></property>
+     <property name="tags" stdset="0"><string>anvil position</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_folded">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>folded</string></property>
+     <property name="tags" stdset="0"><string>folded</string></property>
+    </widget>
+   </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_suspended_congress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>suspended congress</string></property>
+     <property name="tags" stdset="0"><string>suspended congress</string></property>
+    </widget>
+   </item>
+   <item row="6" column="0">
+    <widget class="QPushButton" name="chk_reverse_suspended_congress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>reverse suspended congress</string></property>
+     <property name="tags" stdset="0"><string>reverse suspended congress</string></property>
+    </widget>
+   </item>
+   <item row="7" column="0">
+    <widget class="QPushButton" name="chk_full_nelson">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>full nelson</string></property>
+     <property name="tags" stdset="0"><string>full nelson</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

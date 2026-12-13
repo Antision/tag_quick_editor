@@ -4,11 +4,19 @@
 #include "imageview.h"
 #include "tesignalwidget.h"     // applyLiteWindowStyle()
 
+#include <QEvent>
+#include <QKeyEvent>
+
 /**
  * @brief tqe's preview window: the shared ImageView with tqe's window look.
  *
  * The canvas and the window live in common/imageview now; only the stylesheet is
  * program-specific, so this class exists just to apply it.
+ *
+ * Keyboard semantics are tqe's own (2026-12-13, unified with the main window):
+ * Left/Right switch the picture, but Up/Down belong to the tag list cursor and
+ * Ctrl+C copies the displayed tag list - the base ImageView maps every arrow to
+ * prev/next, so this class intercepts before the base sees anything.
  */
 class teImageWidget : public ImageView {
     Q_OBJECT
@@ -17,6 +25,66 @@ public:
         : ImageView(parent)
     {
         applyLiteWindowStyle(this);
+        // The canvas is the widget that holds focus once the user clicked into
+        // the picture; its keyPressEvent consumes every arrow, so the filter
+        // (which runs before it) is the only place to intercept.
+        if (auto* canvas = findChild<ImageViewCanvas*>())
+            canvas->installEventFilter(this);
+    }
+
+    void keyPressEvent(QKeyEvent *event) override
+    {
+        if (handleNavKey(event))
+            return;
+        ImageView::keyPressEvent(event);
+    }
+
+    bool eventFilter(QObject *watched, QEvent *event) override
+    {
+        if (event->type() == QEvent::KeyPress
+            && handleNavKey(static_cast<QKeyEvent*>(event)))
+            return true;
+        return ImageView::eventFilter(watched, event);
+    }
+
+signals:
+    /// Up/Down: the visible tag list moves its cursor (MainWindow forwards).
+    void upArrowPressed();
+    void downArrowPressed();
+    /// Ctrl+C: copy the selection of the displayed tag list.
+    void copyRequested();
+
+private:
+    /// The unified mapping. True when the key was one of the four.
+    bool handleNavKey(QKeyEvent *event)
+    {
+        switch (event->key()) {
+        case Qt::Key_Left:
+            event->accept();
+            emit prevImage();
+            return true;
+        case Qt::Key_Right:
+            event->accept();
+            emit nextImage();
+            return true;
+        case Qt::Key_Up:
+            event->accept();
+            emit upArrowPressed();
+            return true;
+        case Qt::Key_Down:
+            event->accept();
+            emit downArrowPressed();
+            return true;
+        case Qt::Key_C:
+            if (event->modifiers() & Qt::ControlModifier) {
+                event->accept();
+                emit copyRequested();
+                return true;
+            }
+            return false;
+        default:
+            return false;
+        }
     }
 };
 

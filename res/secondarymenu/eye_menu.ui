@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Eye effects (tag_group:eyes_tags). Opened by the pure "(eye effects)" launcher
+  of the hair and eyes editor. Groups follow the user's 2026-12-08 spec:
+  symbols under `dashed eyes`, shape pupils under `symbol-shaped pupils`,
+  everything else one entry per tag.
+-->
 <ui version="4.0">
  <class>eye_menu</class>
  <widget class="QWidget" name="eye_menu">
   <property name="geometry">
-   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
   </property>
   <layout class="QGridLayout" name="grid">
    <property name="leftMargin"><number>4</number></property>
@@ -17,57 +23,254 @@
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_dashed_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>dashed eyes</string></property>
+     <property name="tags" stdset="0"><string>dashed eyes</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/eye_symbols_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_heterochromia">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>heterochromia</string></property>
+     <property name="tags" stdset="0"><string>heterochromia</string></property>
+    </widget>
+   </item>
    <item row="1" column="0">
+    <widget class="QPushButton" name="chk_multicolored_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>multicolored eyes</string></property>
+     <property name="tags" stdset="0"><string>multicolored eyes</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_ringed_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>ringed eyes</string></property>
+     <property name="tags" stdset="0"><string>ringed eyes</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="btn_symbol_shaped_pupils">
+     <property name="text"><string>symbol-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>symbol-shaped pupils</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/eye_symbol_shaped_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_horizontal_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>horizontal pupils</string></property>
+     <property name="tags" stdset="0"><string>horizontal pupils</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_no_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>no pupils</string></property>
+     <property name="tags" stdset="0"><string>no pupils</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_no_sclera">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>no sclera</string></property>
+     <property name="tags" stdset="0"><string>no sclera</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_glowing_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>glowing eyes</string></property>
+     <property name="tags" stdset="0"><string>glowing eyes</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_bags_under_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bags under eyes</string></property>
+     <property name="tags" stdset="0"><string>bags under eyes</string></property>
+    </widget>
+   </item>
+   <item row="3" column="2">
+    <widget class="QPushButton" name="chk_aegyo_sal">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>aegyo sal</string></property>
+     <property name="tags" stdset="0"><string>aegyo sal</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_bruised_eye">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bruised eye</string></property>
+     <property name="tags" stdset="0"><string>bruised eye</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_electric_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>electric eyes</string></property>
+     <property name="tags" stdset="0"><string>electric eyes</string></property>
+    </widget>
+   </item>
+   <item row="4" column="2">
+    <widget class="QPushButton" name="chk_flaming_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>flaming eyes</string></property>
+     <property name="tags" stdset="0"><string>flaming eyes</string></property>
+    </widget>
+   </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_button_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>button eyes</string></property>
+     <property name="tags" stdset="0"><string>button eyes</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_compound_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>compound eyes</string></property>
+     <property name="tags" stdset="0"><string>compound eyes</string></property>
+    </widget>
+   </item>
+   <item row="5" column="2">
+    <widget class="QPushButton" name="chk_sanpaku">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sanpaku</string></property>
+     <property name="tags" stdset="0"><string>sanpaku</string></property>
+    </widget>
+   </item>
+   <item row="6" column="0">
+    <widget class="QPushButton" name="chk_jitome">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>jitome</string></property>
+     <property name="tags" stdset="0"><string>jitome</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_tsurime">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>tsurime</string></property>
+     <property name="tags" stdset="0"><string>tsurime</string></property>
+    </widget>
+   </item>
+   <item row="6" column="2">
+    <widget class="QPushButton" name="chk_tareme">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>tareme</string></property>
+     <property name="tags" stdset="0"><string>tareme</string></property>
+    </widget>
+   </item>
+   <item row="7" column="0">
     <widget class="QPushButton" name="chk_empty_eyes">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>empty eyes</string></property>
      <property name="tags" stdset="0"><string>empty eyes</string></property>
     </widget>
    </item>
-   <item row="2" column="0">
-    <widget class="QPushButton" name="chk_constricted_pupils">
+   <item row="7" column="1">
+    <widget class="QPushButton" name="chk_sparkling_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>constricted pupils</string></property>
-     <property name="tags" stdset="0"><string>constricted pupils</string></property>
+     <property name="text"><string>sparkling eyes</string></property>
+     <property name="tags" stdset="0"><string>sparkling eyes</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
-    <widget class="QPushButton" name="chk_wide_eyed">
+   <item row="7" column="2">
+    <widget class="QPushButton" name="chk_crazy_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>wide-eyed</string></property>
-     <property name="tags" stdset="0"><string>wide-eyed</string></property>
+     <property name="text"><string>crazy eyes</string></property>
+     <property name="tags" stdset="0"><string>crazy eyes</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
-    <widget class="QPushButton" name="chk_sparkling">
+   <item row="8" column="0">
+    <widget class="QPushButton" name="chk_solid_circle_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>sparkling</string></property>
-     <property name="tags" stdset="0"><string>sparkling</string></property>
+     <property name="text"><string>solid circle eyes</string></property>
+     <property name="tags" stdset="0"><string>solid circle eyes</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
-    <widget class="QPushButton" name="chk_one_eye_closed">
+   <item row="8" column="1">
+    <widget class="QPushButton" name="chk_solid_oval_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>one eye closed</string></property>
-     <property name="tags" stdset="0"><string>one eye closed</string></property>
+     <property name="text"><string>solid oval eyes</string></property>
+     <property name="tags" stdset="0"><string>solid oval eyes</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
-    <widget class="QPushButton" name="chk_dashed_eyes">
+   <item row="8" column="2">
+    <widget class="QPushButton" name="chk_heart_shaped_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>dashed eyes</string></property>
-     <property name="tags" stdset="0"><string>dashed eyes</string></property>
+     <property name="text"><string>heart-shaped eyes</string></property>
+     <property name="tags" stdset="0"><string>heart-shaped eyes</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
-    <widget class="QPushButton" name="chk_squiggle_eyes">
+   <item row="9" column="0">
+    <widget class="QPushButton" name="chk_flashing_eyes">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>squiggle eyes</string></property>
-     <property name="tags" stdset="0"><string>squiggle eyes</string></property>
+     <property name="text"><string>flashing eyes</string></property>
+     <property name="tags" stdset="0"><string>flashing eyes</string></property>
+    </widget>
+   </item>
+   <item row="9" column="1">
+    <widget class="QPushButton" name="chk_spiral_only_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spiral-only eyes</string></property>
+     <property name="tags" stdset="0"><string>spiral-only eyes</string></property>
+    </widget>
+   </item>
+   <item row="9" column="2">
+    <widget class="QPushButton" name="chk_bulging_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bulging eyes</string></property>
+     <property name="tags" stdset="0"><string>bulging eyes</string></property>
+    </widget>
+   </item>
+   <item row="10" column="0">
+    <widget class="QPushButton" name="chk_eye_pop">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>eye pop</string></property>
+     <property name="tags" stdset="0"><string>eye pop</string></property>
+    </widget>
+   </item>
+   <item row="10" column="1">
+    <widget class="QPushButton" name="chk_one_eyed">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>one-eyed</string></property>
+     <property name="tags" stdset="0"><string>one-eyed</string></property>
+    </widget>
+   </item>
+   <item row="10" column="2">
+    <widget class="QPushButton" name="chk_extra_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>extra eyes</string></property>
+     <property name="tags" stdset="0"><string>extra eyes</string></property>
+    </widget>
+   </item>
+   <item row="11" column="0">
+    <widget class="QPushButton" name="chk_third_eye">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>third eye</string></property>
+     <property name="tags" stdset="0"><string>third eye</string></property>
+    </widget>
+   </item>
+   <item row="11" column="1">
+    <widget class="QPushButton" name="chk_missing_eye">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>missing eye</string></property>
+     <property name="tags" stdset="0"><string>missing eye</string></property>
+    </widget>
+   </item>
+   <item row="11" column="2">
+    <widget class="QPushButton" name="chk_no_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>no eyes</string></property>
+     <property name="tags" stdset="0"><string>no eyes</string></property>
     </widget>
    </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
 </ui>

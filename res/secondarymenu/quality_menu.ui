@@ -17,13 +17,6 @@
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
-    <widget class="QPushButton" name="chk_masterpiece">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>masterpiece</string></property>
-     <property name="tags" stdset="0"><string>masterpiece</string></property>
-    </widget>
-   </item>
    <item row="2" column="0">
     <widget class="QPushButton" name="chk_best_quality">
      <property name="checkable"><bool>true</bool></property>
@@ -71,6 +64,13 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>worst quality</string></property>
      <property name="tags" stdset="0"><string>worst quality</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="btn_image_effects">
+     <property name="text"><string>(image effects)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/image_effects_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
    </item>
   </layout>

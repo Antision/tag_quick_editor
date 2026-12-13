@@ -1,0 +1,116 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Poses with two or more people (tag_group:posture, Two+ / hug / carry). -->
+<ui version="4.0">
+ <class>posture_together_menu</class>
+ <widget class="QWidget" name="posture_together_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="btn_none">
+     <property name="text"><string>(none)</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_holding_hands">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>holding hands</string></property>
+     <property name="tags" stdset="0"><string>holding hands</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_hug">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hug</string></property>
+     <property name="tags" stdset="0"><string>hug</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_hug_from_behind">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hug from behind</string></property>
+     <property name="tags" stdset="0"><string>hug from behind</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_hugging_object">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hugging object</string></property>
+     <property name="tags" stdset="0"><string>hugging object</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_carrying">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>carrying</string></property>
+     <property name="tags" stdset="0"><string>carrying</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_piggyback">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>piggyback</string></property>
+     <property name="tags" stdset="0"><string>piggyback</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_princess_carry">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>princess carry</string></property>
+     <property name="tags" stdset="0"><string>princess carry</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_back_to_back">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>back-to-back</string></property>
+     <property name="tags" stdset="0"><string>back-to-back</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_face_to_face">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>face-to-face</string></property>
+     <property name="tags" stdset="0"><string>face-to-face</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_heads_together">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>heads together</string></property>
+     <property name="tags" stdset="0"><string>heads together</string></property>
+    </widget>
+   </item>
+   <item row="3" column="2">
+    <widget class="QPushButton" name="chk_eye_contact">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>eye contact</string></property>
+     <property name="tags" stdset="0"><string>eye contact</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_paw_pose">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>paw pose</string></property>
+     <property name="tags" stdset="0"><string>paw pose</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_claw_pose">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>claw pose</string></property>
+     <property name="tags" stdset="0"><string>claw pose</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

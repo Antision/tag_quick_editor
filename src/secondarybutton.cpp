@@ -739,30 +739,62 @@ void SecondaryButton::setFamily(const Action& parent, bool on)
 void SecondaryButton::activateFamilyEntry(const Action& parent, bool keepOpen,
                                           SecondaryMenu* owner)
 {
-    // The family entry is its on/off switch *and* the way into the level below:
-    // switching it on captures the parent tag and offers the other spellings,
-    // switching it off releases the family and puts those away again.
-    const bool wasOn = familyCaptured(parent);
-    setFamily(parent, !wasOn);
-    if (!wasOn) {
-        // Only a menu that stays up after the click can hold a level below it.
-        // A release that ends a drag is a plain "switch this on": opening the
-        // aliases there left the menu on screen after the gesture was over, so
-        // closing it needed a second click or Escape.
-        if (keepOpen && owner)
-            openSubmenu(parent, owner);
-        if (keepOpen) {
-            syncMenuSelection();
+    // A checkable family entry (`chk_back`, `dashed eyes`) is its on/off
+    // switch *and* the way into the level below: switching it on captures the
+    // parent tag and offers the other spellings, switching it off releases the
+    // family and puts those away again.
+    if (parent.checkable) {
+        const bool wasOn = familyCaptured(parent);
+        setFamily(parent, !wasOn);
+        if (!wasOn) {
+            // Only a menu that stays up after the click can hold a level below
+            // it. A release that ends a drag is a plain "switch this on":
+            // opening the aliases there left the menu on screen after the
+            // gesture was over, so closing it needed a second click or Escape.
+            if (keepOpen && owner)
+                openSubmenu(parent, owner);
+            if (keepOpen) {
+                syncMenuSelection();
+                return;
+            }
+            hideMenu();
             return;
         }
+        dropChildrenOf(owner ? owner : m_active);
+        if (keepOpen)
+            syncMenuSelection();
+        else
+            hideMenu();
+        return;
+    }
+    // A pure secondary entry (2026-12-08, e.g. `symbol-shaped pupils`) never
+    // adds its own tag: the click only opens the submenu. When the parent tag
+    // exists on its own (captured, no member below it) the click is a one-shot
+    // delete for it - after that the entry is a plain launcher again.
+    if (entryCaptured(parent)) {
+        const std::set<std::shared_ptr<teTag>> linked = linked_tags;
+        for (const std::shared_ptr<teTag>& tag : linked)
+            if (parent.tags.contains(static_cast<QString>(*tag)))
+                taglistwidget->retire(tag);
+        edited();
+        refreshState();
+        if (keepOpen && owner)
+            openSubmenu(parent, owner);
+        if (keepOpen)
+            syncMenuSelection();
+        else
+            hideMenu();
+        return;
+    }
+    // Nothing of the family is captured: the submenu opens (or toggles away on
+    // a second click), and no parent tag is written.
+    if (!keepOpen) {
         hideMenu();
         return;
     }
-    dropChildrenOf(owner ? owner : m_active);
-    if (keepOpen)
-        syncMenuSelection();
-    else
-        hideMenu();
+    if (owner)
+        toggleSubmenuFor(parent, owner);
+    syncMenuSelection();
 }
 
 void SecondaryButton::toggleSubmenuFor(const Action& parent, SecondaryMenu* owner)
@@ -841,7 +873,7 @@ void SecondaryButton::activateAction(SecondaryAction action, bool fromSubmenu, b
     if (!action.checkable) {
         // A plain entry has no state of its own: every click does the same thing
         // (replace the capture with its tags - or clear it, for "(none)").
-        applyAction(action.id);
+        applyAction(action.id, action.menuPath);
     } else if (entryCaptured(action)) {
         toggleAction(action.id, false);
     } else {
@@ -997,11 +1029,63 @@ void SecondaryButton::rebuildCaption()
 
 void SecondaryButton::refreshState()
 {
+    // Pure-secondary family rule (2026-12-08): the moment any member below a
+    // submenu parent is captured, the parent's own tag merges away - the child
+    // spelling says everything the parent did. Without this a captured
+    // `symbol-shaped pupils` lingered next to `heart-shaped pupils`; the rule
+    // used to fire only when the user actually clicked the parent.
+    mergePureSecondaryParents();
     rebuildCaption();
     // A menu that is on screen follows the capture: the pinned menu of a tag that
     // was just edited elsewhere has to show the same thing the button shows.
     if (m_active || !m_children.isEmpty())
         syncMenuSelection();
+}
+
+void SecondaryButton::mergePureSecondaryParents()
+{
+    // The add widget composes one tag and owns it: nothing here may rewrite the
+    // list behind its back.
+    if (!taglistwidget || !taglistwidget->showing_list || m_compose || m_palette)
+        return;
+    QStringList doomed;
+    for (const Action& parent : m_actions) {
+        if (parent.submenuPath.isEmpty() || parent.tags.isEmpty())
+            continue;
+        // Only pure secondary parents merge away: a checkable one (`back` next
+        // to `navel`) is a real tag the user chose, and both may legally
+        // coexist with a child of its submenu.
+        if (parent.checkable)
+            continue;
+        if (!entryCaptured(parent))
+            continue;               // the parent tag is not in the list
+        // Some *other* family member captured? An alias entry with the same
+        // spelling as the parent does not count as a child.
+        bool childCaptured = false;
+        for (const Action& member : m_actions) {
+            if (!isFamilyMember(m_actions,parent,member) || member.tags.isEmpty())
+                continue;
+            if (member.tags == parent.tags)
+                continue;
+            if (entryCaptured(member)) {
+                childCaptured = true;
+                break;
+            }
+        }
+        if (childCaptured)
+            doomed += parent.tags;
+    }
+    if (doomed.isEmpty())
+        return;
+    const std::set<std::shared_ptr<teTag>> linked = linked_tags;
+    bool changed = false;
+    for (const std::shared_ptr<teTag>& tag : linked)
+        if (doomed.contains(static_cast<QString>(*tag))) {
+            taglistwidget->retire(tag);
+            changed = true;
+        }
+    if (changed)
+        edited();
 }
 
 bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
@@ -1031,9 +1115,19 @@ void SecondaryButton::reset()
     // No index and no item data to put back: the tags are gone with clearLinks().
 }
 
-void SecondaryButton::applyAction(const QString& id)
+void SecondaryButton::applyAction(const QString& id, const QString& menuPath)
 {
+    // An id may exist in more than one menu file ("btn_none" of the dashed-eyes
+    // level and of the symbol-shaped level): the caller's menu path decides,
+    // otherwise the "(none)" click could scope the wrong level.
     const Action* action = findAction(id);
+    if (!menuPath.isEmpty()) {
+        for (const Action& candidate : m_actions)
+            if (candidate.id == id && candidate.menuPath == menuPath) {
+                action = &candidate;
+                break;
+            }
+    }
     if (!action)
         return;
     if (!taglistwidget || !taglistwidget->showing_list)
@@ -1043,9 +1137,28 @@ void SecondaryButton::applyAction(const QString& id)
     // entry does not contain is retired, what it contains and is missing is
     // inserted. A tag the entry keeps is left alone, so an edited tag text is not
     // reverted by opening the menu.
+    //
+    // An entry without tags ("(none)") clears its own menu level only: the scope
+    // is the tags declared in the same .ui file. Retiring every linked tag here
+    // once switched off the whole launcher above the menu (eye effects went dark
+    // because "(none)" of the symbol-shaped level took heterochromia with it).
+    QStringList scope = action->tags;
+    // An entry without tags ("(none)") clears its own menu level only: the
+    // scope is the tags declared in the same .ui file, and exactly those go.
+    // Retiring every linked tag here once switched off the whole launcher
+    // above the menu (eye effects went dark because "(none)" of the
+    // symbol-shaped level took heterochromia with it). A plain entry keeps the
+    // combo semantics: what its tags do not contain is retired.
+    const bool scopedNone = scope.isEmpty();
+    if (scopedNone) {
+        for (const Action& sibling : m_actions)
+            if (sibling.menuPath == action->menuPath)
+                scope += sibling.tags;
+    }
     const std::set<std::shared_ptr<teTag>> linked = linked_tags;
     for (const std::shared_ptr<teTag>& tag : linked) {
-        if (!action->tags.contains(static_cast<QString>(*tag)))
+        const QString text = static_cast<QString>(*tag);
+        if (scopedNone ? scope.contains(text) : !scope.contains(text))
             taglistwidget->retire(tag);
     }
     for (const QString& text : action->tags) {
