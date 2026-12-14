@@ -42,6 +42,9 @@ int main(int argc, char *argv[])
     }
     QLoggingCategory::setFilterRules(QStringLiteral("qt.gui.imageio=false"));
     setSuggestionSource(&g_tagSuggestions);
+    // The caption splitter asks the same index whether a piece with a
+    // period in it ("ssss.gridman", ". .", "...") is a tag.
+    setTagLookup([](const QString& text) { return isKnownTagText(text); });
     load_config();
     // 去重窗口(common/dedup)不再直接调某个程序的音频层:这里把共用提示音接上,
     // 四条规定与 gi 相同(单对 / 批量 / 错误 / 一条都没移走)。

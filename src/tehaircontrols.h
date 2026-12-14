@@ -291,15 +291,48 @@ struct hair_and_eyes_color_list : public teTagListControl{
                     yellow_button=(QPushButton*)btn;
                     break;
                 }
+            // "yellow" is the hair colour "blonde" in this dialog. It has to keep
+            // that name for every hair form - "hair", but also "streaked" and
+            // "gradient", which used to leave the button as "yellow" and wrote
+            // "yellow streaks" when the user picked yellow + streaked (2026-12-14).
+            // Eyes stay yellow: "blonde eyes" is not a tag.
             QPushButton*hair_button=nullptr;
-            auto&&hair_eye_buttons = ((colorsWidget*)onEdit_widget)->objectLayoutList.back().second->buttons();
-            for(QAbstractButton*btn:hair_eye_buttons)
-                if(btn->text()==qsl("hair")){
-                    hair_button=(QPushButton*)btn;
-                    break;
-                }
-            if(yellow_button&&hair_button)
-                connect(hair_button,&QPushButton::toggled,yellow_button,[yellow_button](bool checked){if(checked)yellow_button->setText(qsl("blonde"));else yellow_button->setText(qsl("yellow"));});
+            QPushButton*streaked_button=nullptr;
+            QPushButton*gradient_button=nullptr;
+            QPushButton*eyes_button=nullptr;
+            for(QAbstractButton*btn:onEdit_widget->findChildren<QAbstractButton*>()){
+                if(btn->text()==qsl("hair"))
+                    hair_button=qobject_cast<QPushButton*>(btn);
+                else if(btn->text()==qsl("streaked"))
+                    streaked_button=qobject_cast<QPushButton*>(btn);
+                else if(btn->text()==qsl("gradient"))
+                    gradient_button=qobject_cast<QPushButton*>(btn);
+                else if(btn->text()==qsl("eyes"))
+                    eyes_button=qobject_cast<QPushButton*>(btn);
+            }
+            if(yellow_button){
+                auto rename=[yellow_button,hair_button,streaked_button,gradient_button,eyes_button]{
+                    const bool hairForm=(hair_button&&hair_button->isChecked())
+                                      ||(streaked_button&&streaked_button->isChecked())
+                                      ||(gradient_button&&gradient_button->isChecked());
+                    const bool eyesForm=eyes_button&&eyes_button->isChecked();
+                    yellow_button->setText(hairForm&&!eyesForm?qsl("blonde"):qsl("yellow"));
+                };
+                for(QAbstractButton*btn:{hair_button,streaked_button,gradient_button,eyes_button})
+                    if(btn)
+                        connect(btn,&QAbstractButton::toggled,yellow_button,[rename](bool){rename();});
+                rename();
+            }
+            // The dialog writes "blonde streaks" / "blonde hair"; when it is
+            // opened on one of those tags, the colour word has to light the
+            // (renamed) yellow button and "streaks" the "streaked" button. Without
+            // these aliases both words fell into the leftovers and the tag came
+            // back with a second "streaked" / a stray "streaks" (2026-12-14).
+            onEdit_widget->setWordAliases({
+                {qsl("blonde"),{qsl("yellow")}},
+                {qsl("yellow"),{qsl("blonde")}},
+                {qsl("streaks"),{qsl("streaked")}},
+            });
 
 
         }

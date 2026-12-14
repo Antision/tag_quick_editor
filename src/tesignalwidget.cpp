@@ -462,6 +462,11 @@ QPushButton *colorsWidget::getColorButton(const QString &colorText, int r, int g
     return btn;
 }
 
+void colorsWidget::setWordAliases(const QHash<QString,QStringList>& aliases)
+{
+    wordAliases=aliases;
+}
+
 void colorsWidget::showNearCursor()
 {
     // These windows are opened with the mouse, so they belong next to the
@@ -662,7 +667,8 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
                 if(buttongroup){
                     auto buttonlist = buttongroup->buttons();
                     for(QAbstractButton*btn:buttonlist)
-                        if(buttonTagText(btn)==wordtext){
+                        if(buttonTagText(btn)==wordtext
+                            ||wordAliases.value(wordtext).contains(buttonTagText(btn))){
                             btn->setChecked(true);
                             return true;
                         }

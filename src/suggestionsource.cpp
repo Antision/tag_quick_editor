@@ -67,3 +67,19 @@ QVector<SuggestionItem> CtagsSuggestionSource::suggest(const QString& prefix,int
     }
     return out;
 }
+
+bool isKnownTagText(const QString& text)
+{
+    // Tags are stored with spaces and lower case in the index, the caption may
+    // carry the underscore spelling ("long_hair" is not what the table holds).
+    QString key = normalizeTagText(text.trimmed()).toLower();
+    if (key.isEmpty())
+        return false;
+    const QByteArray bytes = key.toUtf8();
+    auto it = std::lower_bound(
+        ctags.begin(), ctags.end(), bytes.constData(),
+        [](const ctag& tag, const char* value) {
+            return std::strcmp(tag.text, value) < 0;
+        });
+    return it != ctags.end() && std::strcmp(it->text, bytes.constData()) == 0;
+}

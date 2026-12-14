@@ -81,6 +81,8 @@ public:
     /// the words that no button stands for belong (see sendString).
     QButtonGroup* shared_group = nullptr;
     QString otherWords;
+    /// See setWordAliases(): matched before the tag word has to equal a button.
+    QHash<QString,QStringList> wordAliases;
     /// The type word(s) chosen through a SecondaryButton / its menu.
     QString m_composedType;
     void uncheckAllButtons();
@@ -164,6 +166,15 @@ public:
 
     /// Moves itself next to the cursor, clamped to the screen, and shows.
     void showNearCursor();
+    /**
+     * @brief Other spellings a tag word may have for this dialog's buttons.
+     *
+     * The hair dialog writes "blonde streaks" for the yellow+streaked buttons;
+     * when it is opened on such a tag, "blonde" must light the (renamed) yellow
+     * button and "streaks" the "streaked" button. Keys are the words of a tag,
+     * values the button texts they may stand for.
+     */
+    void setWordAliases(const QHash<QString,QStringList>& aliases);
 
     /// When section `index` has no checked button but something else was
     /// chosen, `+` composes the tag with `word` instead of leaving the

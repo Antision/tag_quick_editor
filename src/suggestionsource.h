@@ -3,6 +3,7 @@
 
 #include "tagviewcontracts.h"
 #include "ctag.h"
+#include <QString>
 #include <QHash>
 #include <mutex>
 
@@ -36,5 +37,13 @@ private:
     /// a reload would invalidate every cached range.
     size_t m_tagsSize=0;
 };
+
+/**
+ * @brief Exact lookup in the `ctags` index.
+ *
+ * The caption splitter asks it through setTagLookup(): a period inside a tag the
+ * table knows ("ssss.gridman", ". .", "...") is not the end of a sentence.
+ */
+bool isKnownTagText(const QString& text);
 
 #endif // SUGGESTIONSOURCE_H
