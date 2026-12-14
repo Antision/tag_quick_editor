@@ -712,6 +712,19 @@ teSelectionTagListView::teSelectionTagListView(QWidget *parent) : QListView(pare
     // matched against a prefix that belongs to the previous content.
     connect(model,&QAbstractItemModel::modelReset,this,[this]{typeSearchState.reset();});
     connect(this, &QWidget::customContextMenuRequested, this, &teSelectionTagListView::showContextMenu);
+    // Ctrl+W starts an empty tag and Esc must take it back: the delegate ends the
+    // edit without a commit, so nothing else would ever remove the placeholder
+    // row. Deferred by one turn because Qt is still tearing the editor down while
+    // closeEditor() is being delivered.
+    connect(&delegate,&QAbstractItemDelegate::closeEditor,this,[this]{
+        QTimer::singleShot(0,this,[this]{
+            dropCancelledInserts();
+            // The keyboard goes back to the list: Ctrl+W starts the next tag
+            // without a click in between (2026-12-14).
+            if(isVisible()&&!hasFocus())
+                setFocus(Qt::OtherFocusReason);
+        });
+    });
 }
 
 void teSelectionTagListView::initializeMenu(){
@@ -884,9 +897,9 @@ void teSelectionTagListView::paste(const QModelIndex &index){
 void teSelectionTagListView::keyPressEvent(QKeyEvent *event) {
     if (event->key() == Qt::Key_W && event->modifiers() == Qt::ControlModifier) {
         if(!selectionModel()->selectedRows().empty())
-            model->tagInsert(selectionModel()->selectedRows()[0].row(),std::shared_ptr<teTag>(nullptr),true);
+            startNewTag(selectionModel()->selectedRows()[0].row());
         else
-            model->tagInsert(0,std::shared_ptr<teTag>(nullptr),true);
+            startNewTag(0);
     } else if (event->key() == Qt::Key_D && event->modifiers() == Qt::ControlModifier) {
         model->tagDestroy();
     } else if (event->key() == Qt::Key_Delete) {
@@ -963,6 +976,35 @@ void teSelectionTagListView::arrowMove(int delta,Qt::KeyboardModifiers modifiers
     scrollTo(index,QAbstractItemView::EnsureVisible);
 }
 
+void teSelectionTagListView::startNewTag(int row)
+{
+    teSelectionTag* tag = model->tagInsert(row,std::shared_ptr<teTag>(nullptr),true);
+    const int inserted = tag ? model->tags.indexOf(tag) : -1;
+    // The row exists only while it is being typed into. If the editor did not
+    // open for *this* row (the list is hidden, another row is being edited)
+    // nothing would ever end it - the list would keep an empty tag - so it is
+    // taken back right here.
+    if (inserted < 0 || !delegate.showEditor || delegate.editingRow != inserted)
+        dropCancelledInserts();
+}
+
+void teSelectionTagListView::dropCancelledInserts()
+{
+    // The row an editor is up on is its own; Esc arrives as closeEditor and comes
+    // back here one event-loop turn later, when the editor is gone.
+    const int editing = delegate.showEditor ? delegate.editingRow : -1;
+    for (int row = model->rowCount()-1; row >= 0; --row) {
+        if (row == editing)
+            continue;
+        teSelectionTag* tag = model->tags.value(row, nullptr);
+        // A real row always has text (or links to the tags carrying it); an empty
+        // row with no links is exactly the Ctrl+W placeholder that was cancelled.
+        if (!tag || !tag->text.trimmed().isEmpty() || !tag->linked_tags.empty())
+            continue;
+        model->tagErase(row);
+    }
+}
+
 void teSelectionTagListView::typeSearch(const QString &text){
     if(!model)
         return;
@@ -980,9 +1022,9 @@ void teSelectionTagListView::showContextMenu(const QPoint &pos) {
     if (selectedAction == deleteAction) {
         model->tagDestroy();
     } else if (selectedAction == insertAction) {
-        model->tagInsert(index.isValid()?index.row():0);
+        startNewTag(index.isValid()?index.row():0);
     } else if (selectedAction == insertBelowAction) {
-        model->tagInsert(index.isValid()?index.row()+1:model->rowCount());
+        startNewTag(index.isValid()?index.row()+1:model->rowCount());
     } else if (selectedAction == setposAction) {
         auto indexes = selectionModel()->selectedIndexes();
         std::reverse(indexes.begin(),indexes.end());

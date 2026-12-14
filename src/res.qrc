@@ -179,7 +179,6 @@
         <file alias="posture_standing_menu.ui">../res/secondarymenu/posture_standing_menu.ui</file>
         <file alias="posture_torso_menu.ui">../res/secondarymenu/posture_torso_menu.ui</file>
         <file alias="posture_together_menu.ui">../res/secondarymenu/posture_together_menu.ui</file>
-        <file alias="quality_menu.ui">../res/secondarymenu/quality_menu.ui</file>
         <file alias="scene_menu.ui">../res/secondarymenu/scene_menu.ui</file>
         <file alias="sexual_positions_menu.ui">../res/secondarymenu/sexual_positions_menu.ui</file>
         <file alias="sexual_positions_boy_on_top_menu.ui">../res/secondarymenu/sexual_positions_boy_on_top_menu.ui</file>

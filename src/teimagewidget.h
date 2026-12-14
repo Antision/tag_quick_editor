@@ -32,6 +32,11 @@ public:
             canvas->installEventFilter(this);
     }
 
+    /// The preview is a viewer beside the window, not a prompt: opening it must
+    /// not take the keyboard away from the tag lists (2026-12-14). Clicking into
+    /// it still focuses it, and its arrows then work as before.
+    bool activatesOnShow() const override { return false; }
+
     void keyPressEvent(QKeyEvent *event) override
     {
         if (handleNavKey(event))

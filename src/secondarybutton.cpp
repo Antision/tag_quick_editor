@@ -62,8 +62,8 @@ SecondaryButton::SecondaryButton(const QString& menuPath, QString placeholder, Q
     , m_caption(m_placeholder)
 {
     // The object name is left to the caller: it *is* the control id SC-10 names
-    // the menu file after ("quality" -> res/secondarymenu/quality_menu.ui). The
-    // sheet addresses the class, not the name, so nothing breaks without it.
+    // the menu file after ("image_effects" -> res/secondarymenu/image_effects_menu.ui).
+    // The sheet addresses the class, not the name, so nothing breaks without it.
     setMinimumHeight(kMinHeight);
     // Generic launchers take whatever width their row gives them and elide the
     // caption. The clothes palette overrides this with Minimum: there the name is

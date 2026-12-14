@@ -1,4 +1,4 @@
-﻿#include "mainwindow.h"
+#include "mainwindow.h"
 #include "litewidget2.h"
 #include "windowglyphbutton.h"
 #include "picturefilecaptionsource.h"
@@ -33,6 +33,8 @@
 #include <QDialog>
 #include <QDialogButtonBox>
 #include <QDir>
+#include <QFile>
+#include <QAbstractNativeEventFilter>
 #include <QFrame>
 #include <QHBoxLayout>
 #include <QPainterPath>
@@ -42,6 +44,79 @@
 #include <QGuiApplication>
 
 QWidget* global_window;
+namespace {
+/**
+ * @brief Reads ↑/↓/←/→ and Ctrl+C/V straight from the Windows key messages.
+ *
+ * Qt only hands a key to the widget chain when it considers the window active.
+ * After the image preview (or a file dialog) has been used, Windows still
+ * delivers WM_KEYDOWN to this window - the key log proves it - while Qt reports
+ * no active window and drops the key: nothing moves, in no list, and Shift/Ctrl
+ * + ↑/↓ lose their multi-selection for the same reason (2026-12-14).
+ */
+class NavNativeFilter : public QAbstractNativeEventFilter
+{
+public:
+    explicit NavNativeFilter(MainWindow* window) : m_window(window) {}
+
+    bool nativeEventFilter(const QByteArray&, void* message, qintptr*) override
+    {
+        MSG* msg = static_cast<MSG*>(message);
+        if (msg->message != WM_KEYDOWN)
+            return false;
+        if (!m_window || m_window->isMinimized())
+            return false;
+        // A dialog or an open menu owns the keyboard.
+        if (QApplication::activeModalWidget() || QApplication::activePopupWidget())
+            return false;
+        QWidget* focus = QApplication::focusWidget();
+        if (focus) {
+            // Text editing is the text's business.
+            for (QWidget* widget = focus; widget; widget = widget->parentWidget())
+                if (qobject_cast<QLineEdit*>(widget) || qobject_cast<QTextEdit*>(widget)
+                    || qobject_cast<QPlainTextEdit*>(widget))
+                    return false;
+            // Another window of the program (a settings page, the log window, the
+            // dedup window, the add widget) keeps its own keys.
+            if (focus->window() != m_window && focus->window() != m_window->imageWidget)
+                return false;
+        }
+        const bool ctrl = (GetKeyState(VK_CONTROL) & 0x8000) != 0;
+        const bool shift = (GetKeyState(VK_SHIFT) & 0x8000) != 0;
+        Qt::KeyboardModifiers mods = Qt::NoModifier;
+        if (ctrl)
+            mods |= Qt::ControlModifier;
+        if (shift)
+            mods |= Qt::ShiftModifier;
+
+        int key = 0;
+        switch (msg->wParam) {
+        case VK_UP:    key = Qt::Key_Up; break;
+        case VK_DOWN:  key = Qt::Key_Down; break;
+        case VK_LEFT:  key = Qt::Key_Left; break;
+        case VK_RIGHT: key = Qt::Key_Right; break;
+        case 'C':      if (ctrl) key = Qt::Key_C; break;
+        case 'V':      if (ctrl) key = Qt::Key_V; break;
+        default: break;
+        }
+        if (!key)
+            return false;
+        if ((key == Qt::Key_Up || key == Qt::Key_Down)
+            && (mods & (Qt::ShiftModifier | Qt::ControlModifier))) {
+            // Shift/Ctrl+↑/↓ extend or keep the selection: the same walk the
+            // list's own keyPressEvent does, done here for the same reason.
+            m_window->moveKeyboardTargetCursor(key == Qt::Key_Up ? -1 : 1, mods);
+            return true;
+        }
+        QKeyEvent event(QEvent::KeyPress, key, mods);
+        return m_window->handleGlobalNavKey(&event, focus);
+    }
+
+private:
+    MainWindow* m_window = nullptr;
+};
+} // namespace
+
 bool autoMerge=true;
 bool normalizeTags=true;
 bool MergeSwitch=true;
@@ -381,6 +456,15 @@ MainWindow::MainWindow(QWidget *parent)
         connect(this,&QObject::destroyed,this,[source]{ delete source; });
     }
     imageWidget = new teImageWidget{nullptr};
+    // A viewer next to the window, not a place where the keyboard goes: showing
+    // it must not take the focus, or every arrow key (and Ctrl+C) landed in the
+    // preview until the user clicked back into the main window (2026-12-14).
+    // A tool window is what does it: a normal top-level window deactivates the
+    // main window the moment it is shown, even with WA_ShowWithoutActivating
+    // (verified in the key log: MainWindow deactivated, then the preview became
+    // active and swallowed the arrows).
+    imageWidget->setWindowFlags(imageWidget->windowFlags() | Qt::Tool);
+    imageWidget->setAttribute(Qt::WA_ShowWithoutActivating, true);
     imageWidget->hide();
     connect(picturefileListView, &QListView::doubleClicked, this, [this](const QModelIndex &index) {
         imageWidget->show();
@@ -403,7 +487,10 @@ MainWindow::MainWindow(QWidget *parent)
         // Every double click brings the preview forward: it is sized and placed
         // next to the window, but it used to stay behind it (and behind anything
         // else) once it was already visible, because show() is a no-op then.
-        liteRaiseOnTop(imageWidget);
+        // It is raised without taking the keyboard: the main window keeps the
+        // focus, so ↑/↓ keep working on the tag list (the preview takes it only
+        // when the user clicks into it).
+        liteRaiseOnTop(imageWidget, false);
     }, Qt::DirectConnection);
 
     connect(imageWidget, &teImageWidget::prevImage,
@@ -424,10 +511,7 @@ MainWindow::MainWindow(QWidget *parent)
         moveTagListCursor(1,Qt::NoModifier);
     }, Qt::DirectConnection);
     connect(imageWidget, &teImageWidget::copyRequested, this, [this] {
-        if (multitaglist->isVisible())
-            multitaglist->copyToClipBoard(false);
-        else
-            ui->taglist->copy();
+        copyVisibleTagList();
     }, Qt::DirectConnection);
 
     connect(ui->action_save, &QAction::triggered,
@@ -607,13 +691,24 @@ MainWindow::MainWindow(QWidget *parent)
     // Things the overlay cannot see from the widgets it watches: a tab switch
     // changes which list is visible, and a layout edit rebuilds the columns.
     connect(ui->tagListTabWidget,&QTabWidget::currentChanged,connectivityOverlay,&ConnectivityOverlay::schedule);
+    // Which tag list the keyboard talks to: the one the user last clicked (see
+    // keyboardTargetList()). Only clicks set it - a reftag list cannot be reached
+    // with Tab (it is ClickFocus and skips the focus chain), so the click is the
+    // one reliable signal, and following the focus instead is what let a stray
+    // focus change drag the cursor back to the middle list.
+    qApp->installEventFilter(this);
+    m_navNativeFilter = new NavNativeFilter(this);
+    qApp->installNativeEventFilter(m_navNativeFilter);
     // A tab switch decides which list the keyboard talks to: focus follows the
-    // tab, so typing to locate a tag works without a click first (2026-12-13).
-    connect(ui->tagListTabWidget,&QTabWidget::currentChanged,this,[this](int index){
-        if(index==1)
-            multitaglist->setFocus();
-        else
-            ui->taglist->setFocus();
+    // list the tab shows, so ↑/↓ and typing to locate a tag land on the list the
+    // user is looking at without a click first (2026-12-13). The second tab is
+    // the "All" list, not the selection list: the selection list lives *inside*
+    // the first tab (2026-12-14).
+    connect(ui->tagListTabWidget,&QTabWidget::currentChanged,this,[this]{
+        if (QWidget* list = visibleTagListWidget()) {
+            m_keyboardTarget = list;
+            list->setFocus();
+        }
     });
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::pagesChanged,connectivityOverlay,&ConnectivityOverlay::schedule);
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::cancelSignal,connectivityOverlay,&ConnectivityOverlay::schedule);
@@ -838,8 +933,71 @@ void MainWindow::updateMenuBarMask()
     }
 }
 
+namespace {
+/// The keys handleGlobalNavKey() routes: picture switching, tag list cursor and
+/// the tag clipboard. Everything else is none of the window's business.
+bool isNavigationKey(const QKeyEvent& event)
+{
+    const int key = event.key();
+    const Qt::KeyboardModifiers mods = event.modifiers();
+    if (key == Qt::Key_Up || key == Qt::Key_Down)
+        return (mods & ~Qt::KeypadModifier) == 0;
+    if (key == Qt::Key_Left || key == Qt::Key_Right)
+        return (mods & ~Qt::KeypadModifier) == 0;
+    if (key == Qt::Key_C || key == Qt::Key_V)
+        return mods == Qt::ControlModifier;
+    return false;
+}
+
+/// True when `widget` (or anything above it) edits text: the navigation keys then
+/// belong to the text, not to a tag list.
+bool editsText(QWidget* widget)
+{
+    for (; widget; widget = widget->parentWidget())
+        if (qobject_cast<QLineEdit*>(widget) || qobject_cast<QTextEdit*>(widget)
+            || qobject_cast<QPlainTextEdit*>(widget))
+            return true;
+    return false;
+}
+} // namespace
+
 bool MainWindow::eventFilter(QObject* watched, QEvent* event)
 {
+    // A press inside a tag list makes that list the keyboard target; a press
+    // anywhere else in this window hands the keyboard back to the middle list.
+    // Done here (not only on focus) because the list's scroll area may take the
+    // click and its focus, leaving the list itself unfocused (2026-12-14).
+    if (event->type() == QEvent::MouseButtonPress) {
+        if (auto* widget = qobject_cast<QWidget*>(watched)) {
+            updateKeyboardTarget(widget);
+        }
+    }
+    // The navigation keys reach the *target* list even when the focus sits
+    // somewhere else (the list's scroll area, a button, the window). This is what
+    // makes "I clicked a reftag, then ↑/↓" move that list's cursor no matter which
+    // child widget ended up with the focus. The event receiver decides whether the
+    // window is allowed to take the key: the focus widget for a real key press,
+    // and whatever the sender addressed for a synthetic one.
+    if (event->type() == QEvent::KeyPress) {
+        auto* key = static_cast<QKeyEvent*>(event);
+        QWidget* receiver = qobject_cast<QWidget*>(watched);
+        if (receiver && isNavigationKey(*key)) {
+            if (editsText(receiver))
+                return false;
+            // Only this window and the image preview take part: dialogs, menus,
+            // the dedup window and the tag popup keep their own keys.
+            if (receiver->window() != this && receiver->window() != imageWidget)
+                return false;
+            // The picture list walks the pictures with ↑/↓ itself.
+            for (QWidget* widget = receiver; widget; widget = widget->parentWidget())
+                if (widget == picturefileListView)
+                    return false;
+            // The target list is the one the user clicked; it takes the key even
+            // when the focus sits somewhere else.
+            if (handleGlobalNavKey(key, receiver))
+                return true;
+        }
+    }
     if (watched == ui->menuBar && event->type() == QEvent::Resize)
         updateMenuBarMask();
     // 三个窗口按钮的悬停高亮(QSS :hover)偶尔画不出来:半透明窗口上,子控件的小块
@@ -1408,24 +1566,104 @@ bool MainWindow::focusIsTextEditing() const
     return false;
 }
 
+void MainWindow::moveKeyboardTargetCursor(int delta,Qt::KeyboardModifiers mods)
+{
+    // The picture list walks its pictures with ↑/↓ (Shift/Ctrl extend that
+    // selection); it keeps them.
+    if (QWidget* focus = QApplication::focusWidget()) {
+        for (QWidget* widget = focus; widget; widget = widget->parentWidget())
+            if (widget == picturefileListView)
+                return;
+    }
+    QWidget* list = keyboardTargetList();
+    if (auto* refList = dynamic_cast<teRefTagListWidget*>(list))
+        refList->moveSelectionRow(delta, mods);
+    else
+        moveTagListCursor(delta, mods);
+}
+
 void MainWindow::moveTagListCursor(int delta,Qt::KeyboardModifiers mods)
 {
     // The same plain/Ctrl/Shift walk the list's own keyPressEvent performs -
     // only without a QKeyEvent, which Qt would deliver to the focus widget
     // instead of the widget it was sent to.
-    if (multitaglist->isVisible())
-        multitaglist->arrowMove(delta,mods);
-    else if (mods & Qt::ControlModifier)
-        ui->taglist->moveCursorRow(delta);
+    QWidget* list = keyboardTargetList();
+    if (auto* multi = qobject_cast<teSelectionTagListView*>(list)) {
+        multi->arrowMove(delta,mods);
+        return;
+    }
+    auto* single = qobject_cast<TagListView*>(list);
+    if (!single)
+        return;
+    if (mods & Qt::ControlModifier)
+        single->moveCursorRow(delta);
     else if (mods & Qt::ShiftModifier)
-        ui->taglist->extendCurrentRow(delta);
+        single->extendCurrentRow(delta);
     else
-        ui->taglist->moveCurrentRow(delta);
+        single->moveCurrentRow(delta);
 }
 
-bool MainWindow::handleGlobalNavKey(QKeyEvent* event)
+void MainWindow::copyVisibleTagList()
 {
-    if (focusIsTextEditing())
+    QWidget* list = keyboardTargetList();
+    if (auto* multi = qobject_cast<teSelectionTagListView*>(list))
+        multi->copyToClipBoard(false);
+    else if (auto* single = qobject_cast<TagListView*>(list))
+        single->copy();
+}
+
+QWidget* MainWindow::visibleTagListWidget() const
+{
+    // The tab, not the focus, says which list is on screen. The "All" tab holds
+    // its own model (every loaded picture); the "Select" tab swaps the selection
+    // list in for a multi picture selection over the single list.
+    if (ui && ui->tagListTabWidget && ui->tagListTabWidget->currentWidget() == ui->allList_tab)
+        return ui->GlobalMultiTaglistView;
+    if (multitaglist && multitaglist->isVisible())
+        return multitaglist;
+    return ui->taglist;
+}
+
+QWidget* MainWindow::keyboardTargetList() const
+{
+    // The list the user actually works in wins. It is remembered from clicks and
+    // focus changes because QApplication::focusWidget() is not enough: clicking a
+    // reftag list can leave the focus on the list's scroll area, and the window
+    // then moved the middle list's cursor instead (2026-12-14).
+    if (m_keyboardTarget && m_keyboardTarget->isVisible())
+        return m_keyboardTarget;
+    return visibleTagListWidget();
+}
+
+void MainWindow::updateKeyboardTarget(QWidget* from)
+{
+    if (!ui || !from)
+        return;
+    // A widget of another window (a menu, a dialog, the dedup window) says nothing
+    // about which list is being worked in: keep the target as it was.
+    if (from != this && !isAncestorOf(from))
+        return;
+    for (QWidget* widget = from; widget && widget != this; widget = widget->parentWidget()) {
+        if (dynamic_cast<teRefTagListWidget*>(widget)) {
+            m_keyboardTarget = widget;
+            return;
+        }
+        if (widget == ui->taglist || widget == multitaglist
+            || widget == ui->GlobalMultiTaglistView) {
+            m_keyboardTarget = widget;
+            return;
+        }
+    }
+    // The click/focus is somewhere else in this window: the middle list of the
+    // shown page is the one the keyboard talks to.
+    m_keyboardTarget = nullptr;
+}
+
+bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
+{
+    // The widget the key was addressed to decides whether the user is typing; the
+    // focus widget is the same thing for a real key press.
+    if (source ? editsText(source) : focusIsTextEditing())
         return false;
     const int key = event->key();
     const Qt::KeyboardModifiers mods = event->modifiers();
@@ -1439,22 +1677,39 @@ bool MainWindow::handleGlobalNavKey(QKeyEvent* event)
             picturefileListView->selectNext();
         return true;
     }
+    // The editors' reftag lists are tag lists too: when one of them is the target,
+    // ↑/↓ walk *its* cursor (never the middle list's) and Ctrl+C / Ctrl+V work on
+    // its selection. Called directly rather than left to the focus chain: the key
+    // can arrive here even though the click landed in that list (2026-12-14).
+    QWidget* list = keyboardTargetList();
+    auto* refList = dynamic_cast<teRefTagListWidget*>(list);
     if (key == Qt::Key_Up || key == Qt::Key_Down) {
         if (mods & ~Qt::KeypadModifier)
             return false;
-        // The list that is on screen owns the cursor: the multi tag list when
-        // it replaced the single one, the single one otherwise. Direct call -
-        // see moveTagListCursor for why a synthetic key event must not be used.
-        moveTagListCursor(key == Qt::Key_Up ? -1 : 1, mods);
+        const int delta = key == Qt::Key_Up ? -1 : 1;
+        if (refList) {
+            refList->moveSelectionRow(delta, mods);
+            return true;
+        }
+        // The list that is on screen owns the cursor: the "All" tab's list, the
+        // selection list while several pictures are selected, or the single
+        // picture's list otherwise. Direct call - see moveTagListCursor for why a
+        // synthetic key event must not be used.
+        moveTagListCursor(delta, mods);
+        return true;
+    }
+    if (refList && key == Qt::Key_C && (mods & Qt::ControlModifier)) {
+        refList->copy();
+        return true;
+    }
+    if (refList && key == Qt::Key_V && (mods & Qt::ControlModifier)) {
+        refList->paste();
         return true;
     }
     if (key == Qt::Key_C && (mods & Qt::ControlModifier)) {
         // Ctrl+C copies tags - whatever list is displayed - not whatever the
         // focused widget would copy.
-        if (multitaglist->isVisible())
-            multitaglist->copyToClipBoard(false);
-        else
-            ui->taglist->copy();
+        copyVisibleTagList();
         return true;
     }
     return false;
@@ -1853,6 +2108,11 @@ void MainWindow::cancelPendingWork()
 MainWindow::~MainWindow()
 {
     // Stop every timer first: none of them may fire while the widgets are gone.
+    if (m_navNativeFilter) {
+        qApp->removeNativeEventFilter(m_navNativeFilter);
+        delete m_navNativeFilter;
+        m_navNativeFilter = nullptr;
+    }
     if (autoSaveTimer)
         autoSaveTimer->stop();
     if (selectionTimer)

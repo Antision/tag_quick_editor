@@ -154,6 +154,20 @@ SecondaryMenu QPushButton[menuSelected="true"]:hover{
     border: 1px solid #12f3e0;
     background-color: rgba(18,200,168,180);
 }
+/* 纯二级条目捕获时和编辑器里的纯二级按钮同一套(secondarybutton.qss 的
+ * kind="pure"[captured]):虚线绿框 + 半透明绿底 + 绿字。上面那条实线青框是
+ * 给可激活条目/普通条目的;纯条目套上去就看不出"它本身不是 tag、只开下一层",
+ * 所以这里按 entry 覆盖回来(2026-12-14)。 */
+SecondaryMenu QPushButton[entry="pure"][menuSelected="true"]{
+    border: 1px dotted #00b059;
+    border-radius: 6px;
+    background-color: rgba(0,190,140,58);
+    color: #00e07a;
+}
+SecondaryMenu QPushButton[entry="pure"][menuSelected="true"]:hover{
+    border: 1px dotted #00d96b;
+    background-color: rgba(0,190,140,78);
+}
 
 /* 菜单项的高度用 min-height 而不是 .ui 里的 minimumSize:两者在 Qt 里算法不同,
  * minimumSize 可以大于布局自己的 sizeHint,于是滚动区按 minimumSize 布局、按

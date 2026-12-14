@@ -11,6 +11,8 @@
 
 QT_BEGIN_NAMESPACE
 namespace Ui {
+class QAbstractNativeEventFilter;
+
 class MainWindow;
 }
 QT_END_NAMESPACE
@@ -198,7 +200,10 @@ public:
     /// selection - wherever the focus is, except while text is being edited
     /// (a line edit, or the inline editor of the picture list). False = the key
     /// is none of ours, the caller passes it on.
-    bool handleGlobalNavKey(QKeyEvent* event);
+    ///
+    /// `source` is the widget the key was sent to when that is known (the window's
+    /// own event filter passes the receiver); empty means "ask the focus widget".
+    bool handleGlobalNavKey(QKeyEvent* event, QWidget* source = nullptr);
     /// Moves the cursor of the tag list that is on screen by `delta` rows, with
     /// the plain/Ctrl/Shift walk of its keyPressEvent. Direct calls, never a
     /// synthetic key event: QApplication::notify() redirects every key event
@@ -207,6 +212,41 @@ public:
     /// the preview's canvas - which re-emitted it and overflowed the stack
     /// (2026-12-14).
     void moveTagListCursor(int delta,Qt::KeyboardModifiers mods);
+    /// One ↑/↓ step of the keyboard target list, including Shift/Ctrl (which
+    /// extend or keep the selection). Used by the native key filter, which sees
+    /// the key before Qt decides that a window without the activation has no use
+    /// for it (2026-12-14).
+    void moveKeyboardTargetCursor(int delta,Qt::KeyboardModifiers mods);
+    /// Ctrl+C: copies the selection of the tag list that is on screen (the same
+    /// list moveTagListCursor() moves), never of whatever widget has the focus.
+    void copyVisibleTagList();
+    /**
+     * @brief The tag list the keyboard talks to: the one that is on screen.
+     *
+     * The tab decides, not the focus: the "All" tab shows the global multi tag
+     * list, the "Select" tab shows the selection list while several pictures are
+     * selected and the single picture's list otherwise (2026-12-14).
+     */
+    QWidget* visibleTagListWidget() const;
+    /**
+     * @brief The tag list the keyboard talks to right now.
+     *
+     * The list the user last clicked wins; when no tag list was clicked in (or
+     * something else in the window was clicked last), the middle list of the shown
+     * page does. Focus alone was not enough: clicking a reftag list does not always
+     * leave QApplication::focusWidget() on that list (its scroll area can take the
+     * click), and the window then moved the *other* list's cursor - the reported
+     * "I clicked a reftag and ↑/↓ moved the taglist cursor" (2026-12-14).
+     */
+    QWidget* keyboardTargetList() const;
+    /**
+     * @brief Remembers which tag list a click landed in.
+     *
+     * `from` is the widget that received the press. A widget outside this window
+     * (a menu, the dedup window, a dialog) is ignored, so it cannot clear the
+     * target behind the user's back.
+     */
+    void updateKeyboardTarget(QWidget* from);
     /// True when the focus widget edits text (or its parent chain does - the
     /// inline editors live on the viewports they edit).
     bool focusIsTextEditing() const;
@@ -334,6 +374,12 @@ private:
 
     /// The relative-path bubble next to the tag list (DS-10, hover).
     PicturePathPreview* picturePathPreview = nullptr;
+    /// The tag list the keyboard talks to (see keyboardTargetList()). Weak: the
+    /// editors rebuild their lists, and a hidden one simply loses the target.
+    QPointer<QWidget> m_keyboardTarget;
+    /// Reads the arrows straight from the Windows key messages (see
+    /// NavNativeFilter in mainwindow.cpp).
+    QAbstractNativeEventFilter* m_navNativeFilter = nullptr;
     /// The shared dataset browser, opened by Tools → Dataset manager….
     QPointer<datasetkit::DatasetBrowserWindow> datasetBrowser;
 };

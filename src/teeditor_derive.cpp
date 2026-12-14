@@ -291,17 +291,21 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     addControl(new Mature_Buttongroup);
     addControl(new multipeople_CheckBox(qsl("multiple (people)s")));
 
-    // (quality) - the entries are buttons in res/secondarymenu/quality_menu.ui;
-    // the ids here are those buttons' objectNames without the "btn_" prefix.
-    // Two controls per row: a page of twelve full-width bars is a wall, and these
+    // (image effects) - the entries are buttons in
+    // res/secondarymenu/image_effects_menu.ui; the ids here are those buttons'
+    // objectNames without the "btn_" prefix. It replaced the old (quality) menu
+    // completely (2026-12-14): the quality tags are gone, not moved in beside it.
+    // The control sits where (quality) used to be, next to (format).
+    // Two controls per row: a page of full-width bars is a wall, and these
     // four pairs are what is read together (shape + layout, framing + angle,
     // facing + posture, light + place). `multiple views` keeps its own row under
     // framing/angle, as before.
-    auto* quality = new SecondaryButton(QStringLiteral(":/secondarymenu/quality_menu.ui"),QStringLiteral("(quality)"));
-    quality->setObjectName(qsl("quality"));
+    auto* imageEffects = new SecondaryButton(QStringLiteral(":/secondarymenu/image_effects_menu.ui"),
+                                             QStringLiteral("(image effects)"));
+    imageEffects->setObjectName(qsl("image_effects"));
     auto* format = new SecondaryButton(QStringLiteral(":/secondarymenu/format_menu.ui"),QStringLiteral("(format)"));
     format->setObjectName(qsl("format"));
-    addRow({{},{},{quality,format}});
+    addRow({{},{},{imageEffects,format}});
 
     auto* framing = new SecondaryButton(QStringLiteral(":/secondarymenu/framing_menu.ui"),QStringLiteral("(framing)"));
     framing->setObjectName(qsl("framing"));

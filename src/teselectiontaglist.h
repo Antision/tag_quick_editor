@@ -277,6 +277,18 @@ public:
     int m_typeAnchorRow=-1;
     /// Moves the current row to the tag starting with what has been typed.
     void typeSearch(const QString& text);
+    /**
+     * @brief Inserts the empty tag Ctrl+W / "insert above" starts, and drops it
+     * again when no editor opened for it.
+     *
+     * The row is a placeholder: it exists only while it is being typed into. If
+     * the inline editor refuses to open (the list is hidden, another row is being
+     * edited) nothing would ever end it, so the placeholder is taken back right
+     * here instead of sitting in the list as an empty tag.
+     */
+    void startNewTag(int row);
+    /// Drops the placeholder rows no editor is typing into (Ctrl+W then Esc).
+    void dropCancelledInserts();
 private slots:
     void showContextMenu(const QPoint &pos);
 };
