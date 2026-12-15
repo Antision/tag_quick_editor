@@ -82,6 +82,13 @@
      <property name="tags" stdset="0"><string>watermark</string></property>
     </widget>
    </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_11">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>character name</string></property>
+     <property name="tags" stdset="0"><string>character name</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

@@ -42,6 +42,7 @@
    </item>
    <item row="2" column="0">
     <widget class="QPushButton" name="btn_5">
+     <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>fertilization</string></property>
      <property name="tags" stdset="0"><string>fertilization</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/fertilization_menu.ui</string></property>
