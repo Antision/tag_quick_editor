@@ -311,16 +311,39 @@ struct hair_and_eyes_color_list : public teTagListControl{
                     eyes_button=qobject_cast<QPushButton*>(btn);
             }
             if(yellow_button){
-                auto rename=[yellow_button,hair_button,streaked_button,gradient_button,eyes_button]{
+                colorsWidget* palette=in_onEdit_widget;
+                palette->setColorValue(qsl("blonde"),QColor(255,255,0));
+                auto rename=[palette,yellow_button,hair_button,streaked_button,gradient_button,eyes_button]{
                     const bool hairForm=(hair_button&&hair_button->isChecked())
                                       ||(streaked_button&&streaked_button->isChecked())
                                       ||(gradient_button&&gradient_button->isChecked());
                     const bool eyesForm=eyes_button&&eyes_button->isChecked();
-                    yellow_button->setText(hairForm&&!eyesForm?qsl("blonde"):qsl("yellow"));
+                    const QString wanted=hairForm&&!eyesForm?qsl("blonde"):qsl("yellow");
+                    if(yellow_button->text()!=wanted)
+                        yellow_button->setText(wanted);
+                    // The colour queue stores words, so the same "yellow" ->
+                    // "blonde" spelling has to travel through it as well.
+                    QStringList queue=palette->colorQueue();
+                    bool changed=false;
+                    for(QString& color:queue){
+                        const int space=int(color.lastIndexOf(QLatin1Char(' ')));
+                        const QString base=space>=0?color.mid(space+1):color;
+                        if(base==qsl("yellow")||base==qsl("blonde")){
+                            const QString next=(space>=0?color.left(space+1):QString())+wanted;
+                            if(next!=color){
+                                color=next;
+                                changed=true;
+                            }
+                        }
+                    }
+                    if(changed)
+                        palette->setColorQueue(queue);
                 };
                 for(QAbstractButton*btn:{hair_button,streaked_button,gradient_button,eyes_button})
                     if(btn)
                         connect(btn,&QAbstractButton::toggled,yellow_button,[rename](bool){rename();});
+                connect(onEdit_widget,&colorsWidget::colorQueueChanged,
+                        yellow_button,rename);
                 rename();
             }
             // The dialog writes "blonde streaks" / "blonde hair"; when it is
@@ -347,6 +370,13 @@ struct hair_and_eyes_color_list : public teTagListControl{
             if(in_tag->words.empty())return false;
             QString&&lastword=*in_tag->words.back();
             QString tagstring = *in_tag;
+            // These are global hair attributes, not colour words; the hair
+            // list still has to capture them so they get their own row here.
+            if(tagstring==qsl("multicolored hair")
+               ||tagstring==qsl("multicolored eyes")
+               ||tagstring==qsl("two-tone hair")){
+                return true;
+            }
             // Pupils colours are captured here but never merged: they only
             // need a place to live ("white pupils", "pink pupils", and the
             // colour-less "bright pupils").
@@ -894,45 +924,6 @@ struct hair_and_eyes_color_list : public teTagListControl{
             teTagListControl::reciveWidgetSignal(composeHairTagText(data),ifadd);
         }
     };
-
-struct BangsList : public teTagListControl{
-    std::shared_ptr<teTag>editcore=nullptr;
-    BangsList(colorsWidget*in_onEdit_widget,TagListView*parentlist,QWidget*parent = nullptr,QString*styleSheet=nullptr)
-        :teTagListControl(in_onEdit_widget,parentlist,parent,styleSheet,"bangs"){
-        QPushButton*curtained_button=nullptr;
-        auto&&bangs_buttons = ((colorsWidget*)onEdit_widget)->objectLayoutList[1].second->buttons();
-        for(QAbstractButton*btn:bangs_buttons)
-            if(btn->text()==qsl("curtained")){
-                curtained_button=(QPushButton*)btn;
-                break;
-            }
-        QLabel*bangs_label=(QLabel*)((colorsWidget*)onEdit_widget)->objectLayoutList[2].first->itemAt(0)->widget();
-
-        if(curtained_button&&bangs_label&&bangs_label->text()=="bangs")
-            connect(curtained_button,&QPushButton::toggled,bangs_label,[bangs_label](bool checked){
-                if(checked)bangs_label->setText(qsl("hair"));
-                else bangs_label->setText(qsl("bangs"));
-            });
-        else telog("[BangsList::BangsList]could not find the \"bangs\" button or \"curtained\" button");
-
-    }
-    bool filter(std::shared_ptr<teTag> in_tag) const override{
-        if(in_tag->words.empty())return false;
-        QString tagtext = *in_tag;
-        QString&&lastword=*in_tag->words.back();
-        if(lastword==qsl("bangs")
-            ||tagtext==qsl("side part")
-            ||tagtext==qsl("curtained hair")
-            ||tagtext==qsl("hair between eyes")
-            ||tagtext==qsl("hair over one eye")
-            ||tagtext==qsl("hair over eyes")
-            ){
-            return true;
-        }
-        return false;
-    }
-    void extraWidgetPushBack(std::shared_ptr<teTag>in_tag,teTagWidgetBase*widget){}
-};
 
 struct ponytail_buttongroup : public teTagButtonGroup {
     ponytail_buttongroup(QWidget* parent = nullptr, QString* styleSheet_button = nullptr, QString* styleSheet_label = nullptr)

@@ -79,6 +79,8 @@
          (btn_<id> / chk_<id>),所以挪位置、改文字都不用动代码。 -->
     <qresource prefix="/secondarymenu">
         <file alias="angle_menu.ui">../res/secondarymenu/angle_menu.ui</file>
+        <file alias="bangs_covered_menu.ui">../res/secondarymenu/bangs_covered_menu.ui</file>
+        <file alias="bangs_menu.ui">../res/secondarymenu/bangs_menu.ui</file>
         <file alias="bestiality_menu.ui">../res/secondarymenu/bestiality_menu.ui</file>
         <file alias="body_parts_arms_menu.ui">../res/secondarymenu/body_parts_arms_menu.ui</file>
         <file alias="body_parts_back_menu.ui">../res/secondarymenu/body_parts_back_menu.ui</file>

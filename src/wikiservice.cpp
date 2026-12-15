@@ -88,6 +88,7 @@ struct WikiFetchContext {
     QString tag;
     bool fullPage=false;
     QString pendingKey;
+    bool persist=true;
     QHash<QString,QImage> knownImages;
     QString title;
     QString body;
@@ -103,7 +104,7 @@ WikiService& WikiService::instance()
 }
 
 void WikiService::fetch(const QString& tag,bool fullPage,Callback done,
-                        const QHash<QString,QImage>& knownImages)
+                        const QHash<QString,QImage>& knownImages,bool persist)
 {
     const QString clean=tag.trimmed();
     if(clean.isEmpty()){
@@ -111,7 +112,8 @@ void WikiService::fetch(const QString& tag,bool fullPage,Callback done,
             done(false,WikiFetchResult(),QStringLiteral("Empty tag"));
         return;
     }
-    const QString key=wikiKey(clean)+(fullPage?QStringLiteral("|full"):QStringLiteral("|definition"));
+    const QString key=wikiKey(clean)+(fullPage?QStringLiteral("|full"):QStringLiteral("|definition"))
+                      +(persist?QString():QStringLiteral("|draft"));
     auto it=m_pending.find(key);
     if(it!=m_pending.end()){
         it->fullPage=it->fullPage||fullPage;
@@ -131,11 +133,12 @@ void WikiService::fetch(const QString& tag,bool fullPage,Callback done,
     ctx->tag=clean;
     ctx->fullPage=fullPage;
     ctx->pendingKey=key;
+    ctx->persist=persist;
     ctx->knownImages=knownImages;
     start(ctx);
 }
 
-void WikiService::fetchSource(const QString& input,bool fullPage,Callback done)
+void WikiService::fetchSource(const QString& input,bool fullPage,Callback done,bool persist)
 {
     const QString clean=input.trimmed();
     auto fail=[this,done](const QString& error){
@@ -174,7 +177,8 @@ void WikiService::fetchSource(const QString& input,bool fullPage,Callback done)
             // tracked exactly like a wiki page's).
             const QString textUrl=url.toString();
             const QString key=QStringLiteral("\x1fweb:")+textUrl
-                              +(fullPage?QStringLiteral("|full"):QStringLiteral("|definition"));
+                              +(fullPage?QStringLiteral("|full"):QStringLiteral("|definition"))
+                              +(persist?QString():QStringLiteral("|draft"));
             auto it=m_pending.find(key);
             if(it!=m_pending.end()){
                 it->fullPage=it->fullPage||fullPage;
@@ -186,19 +190,19 @@ void WikiService::fetchSource(const QString& input,bool fullPage,Callback done)
             pending.callbacks.append(std::move(done));
             m_pending.insert(key,pending);
             updateBusy();
-            startWeb(url,fullPage,key);
+            startWeb(url,fullPage,key,persist);
             return;
         }
         bool numeric=false;
         title.toLongLong(&numeric);
         if(!numeric){
-            fetch(title,fullPage,std::move(done));
+            fetch(title,fullPage,std::move(done),{},persist);
             return;
         }
         const QUrl api=DanbooruClient::instance().apiUrl(
             QStringLiteral("/wiki_pages/%1.json").arg(title));
         DanbooruClient::instance().get(api,
-            [this,fullPage,done,title](bool ok,const QByteArray& body,const QString& error){
+            [this,fullPage,done,title,persist](bool ok,const QByteArray& body,const QString& error){
             if(!ok){
                 if(done)
                     done(false,WikiFetchResult(),error);
@@ -212,19 +216,20 @@ void WikiService::fetchSource(const QString& input,bool fullPage,Callback done)
                          QStringLiteral("No wiki page with id %1").arg(title));
                 return;
             }
-            fetch(resolved,fullPage,std::move(done));
+            fetch(resolved,fullPage,std::move(done),{},persist);
         });
         return;
     }
-    fetch(clean,fullPage,std::move(done));
+    fetch(clean,fullPage,std::move(done),{},persist);
 }
 
-void WikiService::startWeb(const QUrl& url,bool fullPage,const QString& pendingKey)
+void WikiService::startWeb(const QUrl& url,bool fullPage,const QString& pendingKey,bool persist)
 {
     auto ctx=std::make_shared<WikiFetchContext>();
     ctx->tag=url.toString();
     ctx->fullPage=fullPage;
     ctx->pendingKey=pendingKey;
+    ctx->persist=persist;
     DanbooruClient::instance().get(url,
         [this,ctx,url,fullPage](bool ok,const QByteArray& body,const QString& error){
         if(!ok){
@@ -259,7 +264,8 @@ void WikiService::startWeb(const QUrl& url,bool fullPage,const QString& pendingK
         record.hasFullWiki=true;
         record.fetchedAt=QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
         record.category=QStringLiteral("web");
-        WikiStore::instance().storeRecord(record);
+        if(ctx->persist)
+            WikiStore::instance().storeRecord(record);
         if(fullPage){
             fetchMissingImages(ctx,record);
             return;
@@ -367,7 +373,8 @@ void WikiService::fetchAliases(std::shared_ptr<WikiFetchContext> ctx)
             record.fetchedAt=QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
             record.updatedAt=ctx->updatedAt;
             record.category=ctx->category;
-            WikiStore::instance().storeRecord(record);
+            if(ctx->persist)
+                WikiStore::instance().storeRecord(record);
             WikiFetchResult result;
             result.record=record;
             result.page=WikiStore::instance().makePage(record);
@@ -437,7 +444,8 @@ void WikiService::buildDefinition(std::shared_ptr<WikiFetchContext> ctx)
         record.category=ctx->category;
         // Store the record first: collectGarbage() runs there and must see the
         // new image references before old thumbnails are removed.
-        WikiStore::instance().storeRecord(record);
+        if(ctx->persist)
+            WikiStore::instance().storeRecord(record);
         if(ctx->fullPage)
             fetchMissingImages(ctx,record);
         else{
@@ -500,13 +508,12 @@ void WikiService::fetchMissingImages(std::shared_ptr<WikiFetchContext> ctx,
     state->remaining=int(missingUrls.size());
     for(const QString& token:missingUrls){
         ensureImage(token,tokenUrl.value(token),
-            [this,ctx,state,token](const QImage& image){
+            [this,ctx,state,token,record](const QImage& image){
             if(!image.isNull())
                 state->page.images.insert(token,image);
             if(--state->remaining==0){
-                const WikiRecord* stored=WikiStore::instance().record(ctx->tag);
                 WikiFetchResult result;
-                result.record=stored?*stored:WikiRecord();
+                result.record=record;
                 result.page=state->page;
                 result.hasPage=result.page.isValid();
                 finish(ctx->pendingKey,true,result,QString());

@@ -379,6 +379,18 @@ void WikiStore::storeImage(const QString& token,const QString& url,const QImage&
     }
 }
 
+void WikiStore::pinImages(const QVector<WikiImageRef>& images)
+{
+    for(const WikiImageRef& ref:images)
+        if(!ref.token.isEmpty())
+            m_pinnedTokens.insert(ref.token);
+}
+
+void WikiStore::clearPinnedImages()
+{
+    m_pinnedTokens.clear();
+}
+
 WikiCachedPage WikiStore::makePage(const WikiRecord& record) const
 {
     WikiCachedPage page;
@@ -423,6 +435,8 @@ void WikiStore::collectGarbage()
         for(const WikiImageRef& ref:record.images)
             if(!ref.token.isEmpty())
                 referenced.insert(ref.token);
+    for(const QString& token:m_pinnedTokens)
+        referenced.insert(token);
     for(auto it=m_memoryImages.begin();it!=m_memoryImages.end();){
         if(!referenced.contains(it.key()))
             it=m_memoryImages.erase(it);
@@ -446,6 +460,7 @@ void WikiStore::clearMemoryCache()
 {
     m_memoryImages.clear();
     m_memoryPages.clear();
+    m_pinnedTokens.clear();
 }
 
 void WikiStore::clearDiskCache()

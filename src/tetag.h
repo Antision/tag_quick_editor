@@ -212,6 +212,7 @@ public:
     void insertExtraWidgets(EditorControl*e,QWidget*w){
         extra_widgets.insert({e,w});
         layout->addWidget(w);
+        refreshStyle();
     }
     virtual void initialize();
     void dragEnterEvent(QDragEnterEvent *event) override {

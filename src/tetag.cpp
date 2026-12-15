@@ -111,6 +111,14 @@ void teTagWidgetBase::setStyle(teTagStyle in){
                          &&TagMarkRegistry::instance().resolve(*core).whiteDominant;
     for(teWordWidgetBase* word : findChildren<teWordWidgetBase*>())
         word->setTextColor(blackText?QColor(0,0,0):QColor(255,255,255));
+    // The [n]/[s]/[g] helpers on a hair tag are QPushButtons inside the row:
+    // they carry their own font sheet, so the row's text colour does not reach
+    // them. Without this they stayed white and vanished on a white hair row.
+    const QString extraColor=blackText?QStringLiteral("black"):QStringLiteral("white");
+    for(auto& entry:extra_widgets)
+        if(auto* button=qobject_cast<QPushButton*>(entry.second))
+            button->setStyleSheet(
+                QStringLiteral("font:8pt \"Sonsolas\"; color:%1;").arg(extraColor));
 }
 
 QString teTagWidgetBase::markStyleSheet() const
@@ -554,6 +562,5 @@ teTagWidgetBase:hover{
     background-color:#247f40;
 }
 )"));
-
 
 

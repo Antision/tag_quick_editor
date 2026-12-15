@@ -12,6 +12,7 @@
 #include "wikitext.h"
 
 #include <QAction>
+#include <QAbstractItemDelegate>
 #include <QCheckBox>
 #include <QCloseEvent>
 #include <QComboBox>
@@ -34,6 +35,7 @@
 #include <QSplitter>
 #include <QTabWidget>
 #include <QTextDocument>
+#include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
 
@@ -135,14 +137,16 @@ WikiBrowserWindow::WikiBrowserWindow(QWidget* parent)
     layout->setContentsMargins(4,4,4,4);
     layout->setSpacing(3);
 
-    auto* toolbar=new QHBoxLayout;
-    toolbar->setContentsMargins(0,0,0,0);
-    m_refreshButton=new QPushButton(QStringLiteral("Refresh"),content);
+    setTitleBarHeight(48);
+    setCornerRadius(10);
+    m_refreshButton=new QPushButton(QString(),this);
+    m_refreshButton->setObjectName(QStringLiteral("wikiRefresh"));
     m_refreshButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/refresh-cw.svg"),QSize(14,14)));
-    m_refreshButton->setToolTip(QStringLiteral("Fetch this tag's wiki page from Danbooru again"));
-    toolbar->addWidget(m_refreshButton);
-    toolbar->addStretch();
-    layout->addLayout(toolbar);
+    m_refreshButton->setToolTip(QStringLiteral("Refresh the current wiki tab (F5)"));
+    m_refreshButton->setAccessibleName(QStringLiteral("Refresh"));
+    m_refreshButton->setIconSize(QSize(16,16));
+    m_refreshButton->setFixedSize(30,28);
+    setTitleBarLeadingWidget(m_refreshButton);
 
     m_tabs=new QTabWidget(content);
     m_tabs->setTabsClosable(true);
@@ -163,6 +167,7 @@ WikiBrowserWindow::WikiBrowserWindow(QWidget* parent)
         "QPushButton{color:white;border:1px solid #4c399e;background:transparent;"
         "padding:3px 12px;border-radius:3px;}"
         "QPushButton:hover{background:rgba(177,100,255,60);}"
+        "QPushButton#wikiRefresh{padding:0px;border-radius:4px;}"
         "QToolTip{background-color:rgb(27,27,27);color:white;border:1px solid #4c399e;}"));
 
     connect(m_refreshButton,&QPushButton::clicked,this,&WikiBrowserWindow::refreshCurrent);
@@ -181,6 +186,9 @@ WikiBrowserWindow::WikiBrowserWindow(QWidget* parent)
                                     :QStringLiteral("Tag Wiki - ")+tag);
     });
     connect(this,&LiteWindow::closed,this,&WikiBrowserWindow::clearTabs);
+    auto* refreshShortcut=new QShortcut(QKeySequence(Qt::Key_F5),this);
+    refreshShortcut->setContext(Qt::WindowShortcut);
+    connect(refreshShortcut,&QShortcut::activated,this,&WikiBrowserWindow::refreshCurrent);
 }
 
 void WikiBrowserWindow::clearTabs()
@@ -467,7 +475,9 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     dirRow->addWidget(m_cacheDir,1);
     dirRow->addWidget(m_browse);
     cacheForm->addRow(QStringLiteral("Thumbnail cache folder"),dirRow);
-    m_fetchImages=new QCheckBox(QStringLiteral("Download thumbnails for example images"),cacheGroup);
+    m_fetchImages=new QCheckBox(QStringLiteral("Don't fetch thumbnails"),cacheGroup);
+    m_fetchImages->setToolTip(QStringLiteral(
+        "Fetch wiki still gets the page and aliases, but skips example thumbnails."));
     m_clearOnExit=new QCheckBox(QStringLiteral("Clear the disk thumbnail cache on exit"),cacheGroup);
     cacheForm->addRow(m_fetchImages);
     cacheForm->addRow(m_clearOnExit);
@@ -511,8 +521,8 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     auto* tagPanel=new QWidget(splitter);
     auto* tagLayout=new QVBoxLayout(tagPanel);
     tagLayout->setContentsMargins(0,0,0,0);
-    tagLayout->addWidget(new QLabel(QStringLiteral("Stored wiki tags (Del delete, F5 refetch, "
-                                                   "Ctrl+A select all)"),tagPanel));
+    tagLayout->addWidget(new QLabel(QStringLiteral("Tags — Del / F5 / Ctrl+A / Ctrl/Shift+W"),
+                                    tagPanel));
     m_tagList=new QListWidget(tagPanel);
     m_tagList->setObjectName(QStringLiteral("wikiTagList"));
     tagLayout->addWidget(m_tagList,1);
@@ -520,26 +530,20 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     auto* aliasPanel=new QWidget(splitter);
     auto* aliasLayout=new QVBoxLayout(aliasPanel);
     aliasLayout->setContentsMargins(0,0,0,0);
-    aliasLayout->addWidget(new QLabel(QStringLiteral("Aliases shown after this tag "
-                                                     "(double-click to edit)"),aliasPanel));
+    aliasLayout->addWidget(new QLabel(QStringLiteral("Aliases — Del, double-click/F2, Ctrl/Shift+W"),
+                                      aliasPanel));
     m_aliasList=new QListWidget(aliasPanel);
     m_aliasList->setObjectName(QStringLiteral("wikiAliasList"));
     aliasLayout->addWidget(m_aliasList,1);
-    auto* aliasAddRow=new QHBoxLayout;
-    m_aliasInput=new QLineEdit(aliasPanel);
-    m_aliasInput->setPlaceholderText(QStringLiteral("Add an alias…"));
-    m_addAliasButton=new QPushButton(QStringLiteral("Add alias"),aliasPanel);
-    m_deleteAliasButton=new QPushButton(QStringLiteral("Delete alias"),aliasPanel);
-    aliasAddRow->addWidget(m_aliasInput,1);
-    aliasAddRow->addWidget(m_addAliasButton);
-    aliasAddRow->addWidget(m_deleteAliasButton);
-    aliasLayout->addLayout(aliasAddRow);
-
     splitter->addWidget(tagPanel);
     splitter->addWidget(aliasPanel);
     splitter->setStretchFactor(0,1);
     splitter->setStretchFactor(1,1);
     splitter->setSizes({300,520});
+    splitter->setHandleWidth(3);
+    splitter->setStyleSheet(QStringLiteral(
+        "QSplitter::handle{background-color:#2b2b2b;}"
+        "QSplitter::handle:hover{background-color:#4c399e;}"));
     layout->addWidget(splitter,1);
 
     auto* bottom=new QHBoxLayout;
@@ -590,7 +594,7 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
         "QCheckBox{color:#f0f0f0;}"));
 
     m_tagList->setSelectionMode(QAbstractItemView::ExtendedSelection);
-    m_tagList->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tagList->setEditTriggers(QAbstractItemView::EditKeyPressed);
     m_tagList->setMouseTracking(true);
     m_tagList->viewport()->setMouseTracking(true);
     m_tagList->setContextMenuPolicy(Qt::CustomContextMenu);
@@ -611,14 +615,25 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     connect(m_filter,&QLineEdit::textChanged,this,[this]{ fillTags(); });
     connect(m_tagList,&QListWidget::currentRowChanged,this,[this](int){ loadAliases(); });
     connect(m_tagList,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem*){ openCurrentWiki(); });
-    connect(m_aliasList,&QListWidget::itemChanged,this,[this](QListWidgetItem*){
+    connect(m_tagList,&QListWidget::itemChanged,this,[this](QListWidgetItem* item){
         if(m_filling)
             return;
+        handleTagItemChanged(item);
+    });
+    connect(m_aliasList,&QListWidget::itemChanged,this,[this](QListWidgetItem* item){
+        if(m_filling)
+            return;
+        updateAliasItemColor(item);
         syncCurrentRecordFromAliases();
     });
-    connect(m_aliasInput,&QLineEdit::returnPressed,this,&WikiManagerWindow::addAlias);
-    connect(m_addAliasButton,&QPushButton::clicked,this,&WikiManagerWindow::addAlias);
-    connect(m_deleteAliasButton,&QPushButton::clicked,this,&WikiManagerWindow::deleteSelectedAliases);
+    connect(m_tagList->itemDelegate(),&QAbstractItemDelegate::closeEditor,this,
+            [this](QWidget*,QAbstractItemDelegate::EndEditHint){
+        QTimer::singleShot(0,this,&WikiManagerWindow::cleanupEmptyTagItems);
+    });
+    connect(m_aliasList->itemDelegate(),&QAbstractItemDelegate::closeEditor,this,
+            [this](QWidget*,QAbstractItemDelegate::EndEditHint){
+        QTimer::singleShot(0,this,&WikiManagerWindow::cleanupEmptyAliasItems);
+    });
     connect(m_addButton,&QPushButton::clicked,this,&WikiManagerWindow::cacheInput);
     connect(m_addInput,&QLineEdit::returnPressed,this,&WikiManagerWindow::cacheInput);
     connect(m_saveCloseButton,&QPushButton::clicked,this,&WikiManagerWindow::saveAndClose);
@@ -642,6 +657,16 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     auto* allAliases=new QShortcut(QKeySequence::SelectAll,m_aliasList);
     allAliases->setContext(Qt::WidgetShortcut);
     connect(allAliases,&QShortcut::activated,m_aliasList,&QListWidget::selectAll);
+    auto addShortcut=[this](QListWidget* list,const QString& key,
+                            void (WikiManagerWindow::*slot)()){
+        auto* shortcut=new QShortcut(QKeySequence(key),list);
+        shortcut->setContext(Qt::WidgetShortcut);
+        connect(shortcut,&QShortcut::activated,this,slot);
+    };
+    addShortcut(m_tagList,QStringLiteral("Ctrl+W"),&WikiManagerWindow::addCustomTag);
+    addShortcut(m_tagList,QStringLiteral("Shift+W"),&WikiManagerWindow::addCustomTag);
+    addShortcut(m_aliasList,QStringLiteral("Ctrl+W"),&WikiManagerWindow::addAliasItem);
+    addShortcut(m_aliasList,QStringLiteral("Shift+W"),&WikiManagerWindow::addAliasItem);
 
     connect(m_cacheMode,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){
         if(m_filling)
@@ -666,7 +691,7 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     });
     connect(m_fetchImages,&QCheckBox::toggled,this,[this](bool on){
         if(!m_filling)
-            m_settings.fetchImages=on;
+            m_settings.fetchImages=!on;
     });
     connect(m_clearOnExit,&QCheckBox::toggled,this,[this](bool on){
         if(!m_filling)
@@ -693,7 +718,7 @@ void WikiManagerWindow::fillSettingsUi()
     m_cacheMode->setCurrentIndex(int(m_settings.cacheMode));
     m_cacheDir->setText(m_settings.cacheDir.trimmed().isEmpty()
                             ?effectiveWikiCacheDir():m_settings.cacheDir.trimmed());
-    m_fetchImages->setChecked(m_settings.fetchImages);
+    m_fetchImages->setChecked(!m_settings.fetchImages);
     m_clearOnExit->setChecked(m_settings.clearCacheOnExit);
     m_userId->setText(m_settings.userId);
     m_apiKey->setText(m_settings.apiKey);
@@ -727,7 +752,7 @@ bool WikiManagerWindow::settingsDiffer() const
 
 bool WikiManagerWindow::isDirty() const
 {
-    return !m_editedKeys.isEmpty()||settingsDiffer();
+    return !m_editedKeys.isEmpty()||!m_deletedKeys.isEmpty()||settingsDiffer();
 }
 
 QString WikiManagerWindow::currentTag() const
@@ -799,8 +824,11 @@ void WikiManagerWindow::replaceWorkingRecord(const WikiRecord& record)
 
 void WikiManagerWindow::reload()
 {
+    WikiStore::instance().clearPinnedImages();
+    WikiStore::instance().collectGarbage();
     m_records=WikiStore::instance().records();
     m_editedKeys.clear();
+    m_deletedKeys.clear();
     m_settings=wikiSettings;
     fillSettingsUi();
     fillTags();
@@ -835,7 +863,9 @@ void WikiManagerWindow::fillTags()
             if(!filter.isEmpty()&&!record.tag.toLower().contains(filter))
                 continue;
             auto* item=new QListWidgetItem(record.tag,m_tagList);
+            item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable|Qt::ItemIsEditable);
             item->setData(Qt::UserRole,record.tag);
+            item->setData(Qt::UserRole+1,record.tag);
             item->setToolTip(QStringLiteral("%1 aliases · %2 definition characters · %3 images")
                                  .arg(record.aliases.size())
                                  .arg(record.definitionDtext.size())
@@ -866,6 +896,7 @@ void WikiManagerWindow::loadAliases()
             item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable
                            |Qt::ItemIsEditable|Qt::ItemIsUserCheckable);
             item->setCheckState(record->shownAliases.contains(alias)?Qt::Checked:Qt::Unchecked);
+            updateAliasItemColor(item);
         }
         if(record->aliases.isEmpty()){
             auto* item=new QListWidgetItem(QStringLiteral("(no aliases)"),m_aliasList);
@@ -881,11 +912,16 @@ void WikiManagerWindow::loadAliases()
     }else{
         m_status->setText(QStringLiteral("Select a stored tag to edit its aliases."));
     }
-    const bool hasTag=record!=nullptr;
-    m_aliasInput->setEnabled(hasTag);
-    m_addAliasButton->setEnabled(hasTag);
-    m_deleteAliasButton->setEnabled(hasTag&&record&&!record->aliases.isEmpty());
     m_filling=false;
+}
+
+void WikiManagerWindow::updateAliasItemColor(QListWidgetItem* item)
+{
+    if(!item||!(item->flags()&Qt::ItemIsEnabled))
+        return;
+    item->setForeground(item->checkState()==Qt::Checked
+                            ?QBrush(QColor(0x00,0xe0,0x7a))
+                            :QBrush(Qt::white));
 }
 
 void WikiManagerWindow::syncCurrentRecordFromAliases()
@@ -902,6 +938,7 @@ void WikiManagerWindow::syncCurrentRecordFromAliases()
     QStringList shown;
     for(int i=0;i<m_aliasList->count();++i){
         QListWidgetItem* item=m_aliasList->item(i);
+        updateAliasItemColor(item);
         if(!(item->flags()&Qt::ItemIsEnabled))
             continue;
         const QString text=item->text().trimmed();
@@ -916,34 +953,155 @@ void WikiManagerWindow::syncCurrentRecordFromAliases()
     m_editedKeys.insert(wikiKey(tag));
 }
 
-void WikiManagerWindow::addAlias()
+void WikiManagerWindow::setSelectedAliasesChecked(bool checked)
+{
+    const QList<QListWidgetItem*> items=selectedAliasItems();
+    if(items.isEmpty())
+        return;
+    m_filling=true;
+    for(QListWidgetItem* item:items)
+        if(item->flags()&Qt::ItemIsUserCheckable)
+            item->setCheckState(checked?Qt::Checked:Qt::Unchecked);
+    m_filling=false;
+    syncCurrentRecordFromAliases();
+    m_status->setText(QStringLiteral("%1 %2 alias(es).")
+                          .arg(checked?QStringLiteral("Checked"):QStringLiteral("Unchecked"))
+                          .arg(items.size()));
+}
+
+void WikiManagerWindow::addCustomTag()
+{
+    if(!m_filter->text().isEmpty())
+        m_filter->clear();
+    m_filling=true;
+    auto* item=new QListWidgetItem(QString(),m_tagList);
+    item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable|Qt::ItemIsEditable);
+    item->setData(Qt::UserRole,QString());
+    item->setData(Qt::UserRole+1,QString());
+    m_tagList->setCurrentItem(item);
+    m_filling=false;
+    m_tagList->editItem(item);
+    m_status->setText(QStringLiteral("Enter the tag name."));
+}
+
+void WikiManagerWindow::addAliasItem()
 {
     const QString tag=currentTag();
     WikiRecord* record=tag.isEmpty()?nullptr:workingRecord(tag);
     if(!record)
         return;
-    const QString text=m_aliasInput->text().trimmed();
-    if(text.isEmpty())
-        return;
-    if(record->aliases.contains(text)){
-        m_status->setText(QStringLiteral("That alias already exists."));
-        return;
-    }
     if(m_aliasList->count()==1&&m_aliasList->item(0)
        &&!(m_aliasList->item(0)->flags()&Qt::ItemIsEnabled))
         delete m_aliasList->takeItem(0);
     m_filling=true;
-    auto* item=new QListWidgetItem(text,m_aliasList);
+    auto* item=new QListWidgetItem(QString(),m_aliasList);
     item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable
                    |Qt::ItemIsEditable|Qt::ItemIsUserCheckable);
     item->setCheckState(Qt::Checked);
     m_aliasList->setCurrentItem(item);
     m_filling=false;
-    record->aliases.append(text);
-    record->shownAliases.append(text);
-    m_editedKeys.insert(wikiKey(tag));
-    m_aliasInput->clear();
-    m_deleteAliasButton->setEnabled(true);
+    updateAliasItemColor(item);
+    m_aliasList->editItem(item);
+    m_status->setText(QStringLiteral("Enter the alias."));
+}
+
+void WikiManagerWindow::handleTagItemChanged(QListWidgetItem* item)
+{
+    if(!item)
+        return;
+    const QString oldTag=item->data(Qt::UserRole+1).toString();
+    const QString newTag=item->text().trimmed();
+    if(newTag==oldTag)
+        return;
+    if(newTag.isEmpty()){
+        if(!oldTag.isEmpty()){
+            QSignalBlocker blocker(m_tagList);
+            item->setText(oldTag);
+        }
+        return;
+    }
+    for(const WikiRecord& record:m_records){
+        if(wikiKey(record.tag)==wikiKey(newTag)&&wikiKey(record.tag)!=wikiKey(oldTag)){
+            {
+                QSignalBlocker blocker(m_tagList);
+                if(oldTag.isEmpty()){
+                    const int row=m_tagList->row(item);
+                    delete m_tagList->takeItem(row);
+                }else{
+                    item->setText(oldTag);
+                }
+            }
+            m_status->setText(QStringLiteral("A wiki record for \"%1\" already exists.").arg(newTag));
+            return;
+        }
+    }
+    if(oldTag.isEmpty()){
+        WikiRecord record;
+        record.tag=newTag;
+        record.fetchedAt=QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        record.category=QStringLiteral("custom");
+        m_records.append(record);
+        m_editedKeys.insert(wikiKey(newTag));
+        m_deletedKeys.remove(wikiKey(newTag));
+        item->setData(Qt::UserRole,newTag);
+        item->setData(Qt::UserRole+1,newTag);
+        item->setToolTip(QStringLiteral("0 aliases · custom tag"));
+        loadAliases();
+        m_status->setText(QStringLiteral("Added tag \"%1\"; Save and Close to apply.").arg(newTag));
+        return;
+    }
+    WikiRecord* record=workingRecord(oldTag);
+    if(!record)
+        return;
+    if(WikiStore::instance().hasRecord(oldTag))
+        m_deletedKeys.insert(wikiKey(oldTag));
+    m_editedKeys.remove(wikiKey(oldTag));
+    record->tag=newTag;
+    m_editedKeys.insert(wikiKey(newTag));
+    m_deletedKeys.remove(wikiKey(newTag));
+    item->setData(Qt::UserRole,newTag);
+    item->setData(Qt::UserRole+1,newTag);
+    loadAliases();
+    m_status->setText(QStringLiteral("Renamed to \"%1\"; Save and Close to apply.").arg(newTag));
+}
+
+void WikiManagerWindow::cleanupEmptyTagItems()
+{
+    if(m_filling)
+        return;
+    bool changed=false;
+    m_filling=true;
+    for(int i=m_tagList->count()-1;i>=0;--i){
+        QListWidgetItem* item=m_tagList->item(i);
+        if(item->text().trimmed().isEmpty()
+           &&item->data(Qt::UserRole+1).toString().isEmpty()){
+            delete m_tagList->takeItem(i);
+            changed=true;
+        }
+    }
+    m_filling=false;
+    if(changed)
+        loadAliases();
+}
+
+void WikiManagerWindow::cleanupEmptyAliasItems()
+{
+    if(m_filling)
+        return;
+    bool changed=false;
+    m_filling=true;
+    for(int i=m_aliasList->count()-1;i>=0;--i){
+        QListWidgetItem* item=m_aliasList->item(i);
+        if((item->flags()&Qt::ItemIsEnabled)&&item->text().trimmed().isEmpty()){
+            delete m_aliasList->takeItem(i);
+            changed=true;
+        }
+    }
+    m_filling=false;
+    if(changed){
+        syncCurrentRecordFromAliases();
+        loadAliases();
+    }
 }
 
 void WikiManagerWindow::deleteSelectedAliases()
@@ -982,16 +1140,17 @@ void WikiManagerWindow::deleteSelectedTags()
         const QString tag=item->data(Qt::UserRole).toString();
         if(tag.isEmpty())
             continue;
-        WikiStore::instance().removeRecord(tag);
-        m_editedKeys.remove(wikiKey(tag));
+        const QString key=wikiKey(tag);
+        if(WikiStore::instance().hasRecord(tag))
+            m_deletedKeys.insert(key);
+        m_editedKeys.remove(key);
         for(int i=m_records.size()-1;i>=0;--i)
             if(wikiKey(m_records[i].tag)==wikiKey(tag))
                 m_records.removeAt(i);
         ++count;
     }
     fillTags();
-    refreshWikiTagChips();
-    m_status->setText(QStringLiteral("Deleted %1 wiki record(s).").arg(count));
+    m_status->setText(QStringLiteral("Removed %1 tag(s); Save and Close to apply.").arg(count));
 }
 
 void WikiManagerWindow::refetchSelectedTags()
@@ -1009,30 +1168,30 @@ void WikiManagerWindow::refetchSelectedTags()
     for(const QString& tag:tags){
         WikiService::instance().fetch(tag,true,
             [self,tag,remaining,anyOk,lastError,total]
-            (bool ok,const WikiFetchResult&,const QString& error){
+            (bool ok,const WikiFetchResult& result,const QString& error){
             if(!self)
                 return;
             if(ok){
                 *anyOk=true;
-                if(const WikiRecord* stored=WikiStore::instance().record(tag)){
-                    self->replaceWorkingRecord(*stored);
-                    self->m_editedKeys.remove(wikiKey(tag));
-                }
+                // persist=false left the store untouched: the fetched record is
+                // staged in the manager and only written by Save and Close.
+                self->replaceWorkingRecord(result.record);
+                self->m_editedKeys.insert(wikiKey(tag));
+                self->m_deletedKeys.remove(wikiKey(tag));
+                WikiStore::instance().pinImages(result.record.images);
                 if(self->currentTag().compare(tag,Qt::CaseInsensitive)==0)
                     self->loadAliases();
-                refreshWikiTagChips();
             }else{
                 *lastError=error;
                 telog(QStringLiteral("[wiki] refetch failed for %1: %2").arg(tag,error));
             }
             if(--*remaining==0){
                 self->fillTags();
-                refreshWikiTagChips();
                 self->m_status->setText(*anyOk
-                    ?QStringLiteral("Refetched %1 wiki page(s).").arg(total)
+                    ?QStringLiteral("Refetched %1 wiki page(s); Save and Close to apply.").arg(total)
                     :QStringLiteral("Refetch failed: %1").arg(*lastError));
             }
-        });
+        },{},false);
     }
 }
 
@@ -1049,6 +1208,9 @@ void WikiManagerWindow::openCurrentWiki()
 
 bool WikiManagerWindow::commitWorkingCopy()
 {
+    for(const QString& key:m_deletedKeys)
+        WikiStore::instance().removeRecord(key);
+    m_deletedKeys.clear();
     for(const QString& key:m_editedKeys){
         WikiRecord* record=nullptr;
         for(WikiRecord& candidate:m_records)
@@ -1066,6 +1228,7 @@ bool WikiManagerWindow::commitWorkingCopy()
         wikiSettings=m_settings;
         save_config();
     }
+    WikiStore::instance().clearPinnedImages();
     WikiStore::instance().collectGarbage();
     refreshWikiTagChips();
     return true;
@@ -1117,20 +1280,25 @@ void WikiManagerWindow::closeEvent(QCloseEvent* event)
 void WikiManagerWindow::showTagMenu(const QPoint& pos)
 {
     QListWidgetItem* clicked=m_tagList->itemAt(pos);
-    if(!clicked)
-        return;
-    if(!clicked->isSelected())
+    if(clicked&&!clicked->isSelected())
         m_tagList->setCurrentItem(clicked);
     QMenu menu(this);
     menu.setStyleSheet(commonui::menuSheet());
+    QAction* add=menu.addAction(QStringLiteral("Add tag (Ctrl+W/Shift+W)"));
+    menu.addSeparator();
     QAction* open=menu.addAction(QStringLiteral("Open wiki"));
+    open->setEnabled(clicked!=nullptr);
     QAction* refetch=menu.addAction(QStringLiteral("Refetch (F5)"));
+    refetch->setEnabled(!m_tagList->selectedItems().isEmpty());
     menu.addSeparator();
     const int count=m_tagList->selectedItems().size();
     QAction* remove=menu.addAction(count>1?QStringLiteral("Delete %1 wikis").arg(count)
                                          :QStringLiteral("Delete (Del)"));
+    remove->setEnabled(count>0);
     QAction* chosen=menu.exec(m_tagList->viewport()->mapToGlobal(pos));
-    if(chosen==open)
+    if(chosen==add)
+        addCustomTag();
+    else if(chosen==open)
         openCurrentWiki();
     else if(chosen==refetch)
         refetchSelectedTags();
@@ -1141,24 +1309,34 @@ void WikiManagerWindow::showTagMenu(const QPoint& pos)
 void WikiManagerWindow::showAliasMenu(const QPoint& pos)
 {
     QListWidgetItem* clicked=m_aliasList->itemAt(pos);
-    if(clicked&&(clicked->flags()&Qt::ItemIsEnabled)&&!clicked->isSelected())
+    if(clicked&&(clicked->flags()&Qt::ItemIsEnabled)&&!clicked->isSelected()){
+        m_aliasList->clearSelection();
+        clicked->setSelected(true);
         m_aliasList->setCurrentItem(clicked);
+    }
     QMenu menu(this);
     menu.setStyleSheet(commonui::menuSheet());
-    QAction* add=menu.addAction(QStringLiteral("Add alias…"));
+    QAction* add=menu.addAction(QStringLiteral("Add alias (Ctrl+W/Shift+W)"));
     QAction* edit=menu.addAction(QStringLiteral("Edit alias"));
     edit->setEnabled(clicked&&(clicked->flags()&Qt::ItemIsEditable));
-    menu.addSeparator();
+    QAction* check=menu.addAction(QStringLiteral("Check selected"));
+    QAction* uncheck=menu.addAction(QStringLiteral("Uncheck selected"));
     const int count=selectedAliasItems().size();
+    check->setEnabled(count>0);
+    uncheck->setEnabled(count>0);
+    menu.addSeparator();
     QAction* remove=menu.addAction(count>1?QStringLiteral("Delete %1 aliases").arg(count)
                                          :QStringLiteral("Delete alias"));
     remove->setEnabled(count>0);
     QAction* chosen=menu.exec(m_aliasList->viewport()->mapToGlobal(pos));
     if(chosen==add){
-        m_aliasInput->setFocus();
-        m_aliasInput->selectAll();
+        addAliasItem();
     }else if(chosen==edit&&clicked){
         m_aliasList->editItem(clicked);
+    }else if(chosen==check){
+        setSelectedAliasesChecked(true);
+    }else if(chosen==uncheck){
+        setSelectedAliasesChecked(false);
     }else if(chosen==remove){
         deleteSelectedAliases();
     }
@@ -1177,19 +1355,19 @@ void WikiManagerWindow::cacheInput()
             return;
         if(ok){
             self->m_addInput->clear();
-            if(const WikiRecord* stored=WikiStore::instance().record(result.record.tag)){
-                self->replaceWorkingRecord(*stored);
-                self->m_editedKeys.remove(wikiKey(result.record.tag));
-            }
+            self->replaceWorkingRecord(result.record);
+            self->m_editedKeys.insert(wikiKey(result.record.tag));
+            self->m_deletedKeys.remove(wikiKey(result.record.tag));
+            WikiStore::instance().pinImages(result.record.images);
             self->m_filter->clear();
             self->fillTags();
             self->selectTag(result.record.tag);
-            self->m_status->setText(QStringLiteral("Cached \"%1\".").arg(result.record.tag));
-            refreshWikiTagChips();
+            self->m_status->setText(
+                QStringLiteral("Cached \"%1\"; Save and Close to apply.").arg(result.record.tag));
         }else{
             self->m_status->setText(QStringLiteral("Fetch failed: %1").arg(error));
         }
-    });
+    },false);
 }
 
 void WikiManagerWindow::clearCache()

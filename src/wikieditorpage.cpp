@@ -58,10 +58,18 @@ public:
         QFont chipFont(appFontFamily());
         chipFont.setPixelSize(13);
         const QFontMetrics chipMetrics(chipFont);
+        // An alias is what the user asked to see, so do not squeeze it into
+        // "five characters and an ellipsis": reserve the width of eleven Han
+        // characters plus the ellipsis before eliding, so even a truncated alias
+        // still shows eleven characters. The tag text yields to the pills; if it
+        // becomes elided, the tag-list popup preview still opens for it.
+        const int aliasTextWidth=chipMetrics.horizontalAdvance(
+            QStringLiteral("一二三四五六七八九十十"))
+            +chipMetrics.horizontalAdvance(QStringLiteral("…"))+2;
         const int shownCount=std::min(kMaxShown,int(shown.size()));
         for(int i=0;i<shownCount;++i){
             TagIconSpec chip;
-            chip.value=chipMetrics.elidedText(shown[i],Qt::ElideRight,50);
+            chip.value=chipMetrics.elidedText(shown[i],Qt::ElideRight,aliasTextWidth);
             chip.id=QStringLiteral("wiki:alias:%1").arg(i);
             chip.pill=true;
             chip.tooltip=QStringLiteral("Open the wiki for \"%1\"").arg(text);

@@ -4,6 +4,7 @@
 #include "litewidget2.h"
 #include "litewindow.h"
 #include "pch.h"
+#include <QSet>
 
 extern QString destroyButtonStyle, OkButtonStyle, addButtonStyle;
 
@@ -124,6 +125,14 @@ public:
     /// (or to `column` when the widget was built with section columns).
     void addSectionToContent(QLayout* sectionLayout,const QString& heading,int column=-1);
     /**
+     * @brief Adds controls that are not part of the composed tag.
+     *
+     * The hair dialog puts the global multicolored eyes/hair buttons here: they
+     * stay visible in edit and add mode and write to the tag list immediately,
+     * exactly like they did in the editor row they came from.
+     */
+    void addGlobalControls(const QVector<QWidget*>& controls);
+    /**
      * @param objects one entry per button section. A single-element list with
      *        `ifExclusive == true` renders as a fixed word (a label that becomes
      *        part of every composed tag) instead of a button.
@@ -177,6 +186,9 @@ public:
      * values the button texts they may stand for.
      */
     void setWordAliases(const QHash<QString,QStringList>& aliases);
+    /// A colour word used only by the queue (e.g. "blonde" in the hair dialog):
+    /// it is not a button caption, but its swatch still needs a colour.
+    void setColorValue(const QString& word,const QColor& color);
     /**
      * @brief True when two type spellings are the same garment ("halter dress"
      * and "dress"). Used by chooseComposedType(): clicking the button (or the
@@ -204,6 +216,10 @@ private:
     QHash<QString,QColor> m_colorValues;
     QStringList m_multiColorTriggers;
     QStringList m_colorQueue;
+    /// Controls placed in this dialog that are not part of its composition
+    /// (the global multicolored eyes/hair buttons). The palette loops skip them.
+    QSet<QWidget*> m_globalControls;
+    bool isGlobalControl(QWidget* widget) const { return m_globalControls.contains(widget); }
     /// The trigger whose phrase is being built ("striped" / "gradient"); empty
     /// while the colour column behaves the normal way.
     QString m_multiColorTrigger;
@@ -251,6 +267,8 @@ signals:
     void editingTagChanged(const QString& tagText);
     void destroySignal();
     void cancelSignal();
+    /// The colour queue changed (append/remove/reorder/load/edit).
+    void colorQueueChanged();
 };
 
 class teFilteredPictureModel : public QAbstractListModel,public teObject {

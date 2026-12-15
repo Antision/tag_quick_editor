@@ -41,9 +41,9 @@ public:
     /// cached). `knownImages` are images an open tab already holds; unchanged
     /// URLs are reused from there even in no-cache mode.
     void fetch(const QString& tag,bool fullPage,Callback done,
-               const QHash<QString,QImage>& knownImages={});
+               const QHash<QString,QImage>& knownImages={},bool persist=true);
     /// Accepts either a tag or a Danbooru wiki URL (including a numeric page id).
-    void fetchSource(const QString& input,bool fullPage,Callback done);
+    void fetchSource(const QString& input,bool fullPage,Callback done,bool persist=true);
     /// Loads one thumbnail, from cache when available and from Danbooru when not.
     void ensureImage(const QString& token,const QString& url,ImageCallback done);
 
@@ -59,7 +59,7 @@ private:
     };
     WikiService()=default;
     void start(std::shared_ptr<WikiFetchContext> ctx);
-    void startWeb(const QUrl& url,bool fullPage,const QString& pendingKey);
+    void startWeb(const QUrl& url,bool fullPage,const QString& pendingKey,bool persist);
     void fetchAliases(std::shared_ptr<WikiFetchContext> ctx);
     void buildDefinition(std::shared_ptr<WikiFetchContext> ctx);
     void fetchMissingImages(std::shared_ptr<WikiFetchContext> ctx,const WikiRecord& record);
