@@ -282,7 +282,12 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     addRow({{},{},{girls,boys,others}});
 
     // --- the rest of the page ------------------------------------------------
-    auto* loli = new teTagCheckBox({"loli"});
+    auto* loli = [] {
+        auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/loli_menu.ui"), qsl("loli"));
+        button->setObjectName(qsl("loli"));
+        button->setOwnTag(qsl("loli"));
+        return button;
+    }();
     auto* shota = new teTagCheckBox({"shota"});
     auto* chibi = new teTagCheckBox({"chibi"});
     auto* solo = new teTagCheckBox({"solo"});
@@ -313,8 +318,6 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     angle->setObjectName(qsl("angle"));
     addRow({{},{},{framing,angle}});
 
-    addControl(new teTagCheckBox({ "multiple views" }));
-
     auto* facing = new SecondaryButton(QStringLiteral(":/secondarymenu/facing_menu.ui"),QStringLiteral("(facing)"));
     facing->setObjectName(qsl("facing"));
     auto* posture = new SecondaryButton(QStringLiteral(":/secondarymenu/posture_menu.ui"),QStringLiteral("(posture)"));
@@ -335,6 +338,16 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     faces->setObjectName(qsl("faces"));
     faces->setMaxCaptionLines(2);
     addControl(faces);
+
+    // blush came out of (face): it is its own activatable button now, with the
+    // two blush spellings in its menu (2026-12-15).
+    {
+        auto* blush = new SecondaryButton(QStringLiteral(":/secondarymenu/blush_menu.ui"),
+                                          qsl("(blush)"));
+        blush->setObjectName(qsl("blush"));
+        blush->setOwnTag(qsl("blush"));
+        addRow({{},{},{blush}});
+    }
 
     addControl(new mouth_buttongroup);
     addControl(new Breast_Buttongroup);
@@ -365,7 +378,13 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     addControl(eyeEffects);
 
     auto* multicoloredEyes = new teTagCheckBox({ "eyes","multicolored eyes" });
-    auto* multicoloredHair = new teTagCheckBox({ "hair","multicolored hair" });
+    auto* multicoloredHair = [] {
+        auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/multicolored_hair_menu.ui"),
+                                           qsl("multicolored hair"));
+        button->setObjectName(qsl("multicolored_hair"));
+        button->setOwnTag(qsl("multicolored hair"));
+        return button;
+    }();
     addRow({{},QStringLiteral("multicolored"),{multicoloredEyes,multicoloredHair}});
 
     addControl(new ponytail_buttongroup);
@@ -374,7 +393,7 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     addControl(new BangsList(
         new colorsWidget({
                           {{qsl("long"),qsl("short")},true},
-                          {{qsl("asymmetrical"),qsl("double-parted"),qsl("crossed"),qsl("blunt"),qsl("parted"),qsl("choppy"),qsl("swept"),qsl("braided"),qsl("diagonal"),qsl("center-flap"),qsl("wispy"),qsl("arched"),qsl("dyed"),qsl("curtained"),qsl("fanged"),qsl("flipped"),qsl("sideless"),qsl("loosely tucked")},false},
+                          {{qsl("arched"),qsl("asymmetrical"),qsl("blunt"),qsl("braided"),qsl("center-flap"),qsl("choppy"),qsl("crossed"),qsl("curtained"),qsl("diagonal"),qsl("double-parted"),qsl("dyed"),qsl("fanged"),qsl("flipped"),qsl("loosely tucked"),qsl("parted"),qsl("side part"),qsl("sideless"),qsl("swept"),qsl("wispy")},false},
                           {{qsl("bangs")},true}
                          },
                          nullptr,-1,
@@ -426,7 +445,7 @@ void applyEmojiFont(QWidget* widget)
  * The tag builder is what keeps a multi-word type together ("school uniform" is
  * one word, §1.2), so a tag written from the menu reads back as the same type.
  */
-SecondaryButton* clothesMenuButton(const QString& tag,char kind,QWidget* parent)
+SecondaryButton* clothesMenuButton(const QString& tag,char kind,QWidget* parent,const char* display=nullptr)
 {
     auto* button = new SecondaryButton(clothesMenuPath(tag), clothesLabel(tag), parent);
     button->setObjectName(clothesMenuId(tag));
@@ -436,7 +455,7 @@ SecondaryButton* clothesMenuButton(const QString& tag,char kind,QWidget* parent)
     // P has no tag of its own and only opens its menu, which is also the style
     // difference the sheet draws (solid vs dashed).
     button->setOwnTag(kind=='T' ? tag : QString());
-    button->setDisplayName(clothesLabel(tag));
+    button->setDisplayName(clothesLabel(display?QString::fromUtf8(display):tag));
     applyEmojiFont(button);
     // The name is the point here: let the layout ask for the width the caption
     // actually needs (with the font the sheet paints) instead of the old
@@ -447,9 +466,9 @@ SecondaryButton* clothesMenuButton(const QString& tag,char kind,QWidget* parent)
 }
 
 /// A `B` button: an ordinary toggle that writes its own word, caption with emoji.
-QPushButton* clothesPlainButton(const QString& tag,QWidget* parent,QButtonGroup* group)
+QPushButton* clothesPlainButton(const QString& tag,QWidget* parent,QButtonGroup* group,const char* display=nullptr)
 {
-    auto* button = new QPushButton(clothesLabel(tag),parent);
+    auto* button = new QPushButton(clothesLabel(display?QString::fromUtf8(display):tag),parent);
     button->setCheckable(true);
     // The caption carries the emoji, the tag does not: sendString() reads this.
     button->setProperty("tag",tag);
@@ -841,10 +860,10 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
         {
             // The two pattern words sit next to each other (they are the two
             // triggers of the colour queue), the rest around them.
-            {{qsl("torn"),qsl("frilled"),qsl("striped"),qsl("gradient"),qsl("fishnet")},false},
+            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("striped"),qsl("gradient"),qsl("fishnet")},false},
             {{qsl("naked"),qsl("open"),qsl("unworn")},false},
-            {{qsl("see-through"),qsl("wet"),qsl("backless")},false},
-            {{qsl("crotchless"),qsl("double-breasted")},false},
+            {{qsl("see-through"),qsl("wet"),qsl("backless"),qsl("sleeveless")},false},
+            {{qsl("crotchless"),qsl("double-breasted"),qsl("side slit")},false},
             {{qsl("fur-trimmed"),qsl("lace-trimmed")},false},
             {{qsl("ribbon-trimmed"),qsl("gold-trimmed")},false},
         },
@@ -857,7 +876,20 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     // turn the colour column into a queue: "blue and white striped panties",
     // "white to blue gradient pants".
     widget->setMultiColorTriggers({qsl("striped"),qsl("gradient")});
+    // The modifier column is a little wider than the bare captions ask for: the
+    // two-column sections (naked / open / unworn, crotchless / double-breasted /
+    // side slit) and the long trims must not squeeze the labels (2026-12-15).
+    for (QPushButton* button : widget->findChildren<QPushButton*>())
+        if (button->text() == qsl("torn") || button->text() == qsl("naked")
+            || button->text() == qsl("see-through") || button->text() == qsl("crotchless")
+            || button->text() == qsl("fur-trimmed") || button->text() == qsl("ribbon-trimmed"))
+            button->setMinimumWidth(126);
 
+    // A type and its children are one garment here: the menu writes "halter
+    // dress", so the dress button lights up, and a click on it must clear it.
+    // (current, requested): only a child spelling that is already composed makes
+    // the parent a toggle-off; picking a child of the composed parent switches.
+    widget->setTypeFamily([](const QString& current,const QString& requested){ return clothesTypeIsA(current,requested); });
     // The type list reads tags before the buttons do, exactly as it did when it
     // was the only control here.
     auto* clothesList = new ClothesList(widget,taglistwidget);
@@ -893,9 +925,9 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
             const QString tag = QString::fromUtf8(entry.tag);
             QWidget* control = nullptr;
             if(entry.kind == 'B'){
-                control = clothesPlainButton(tag,widget,typeGroup);
+                control = clothesPlainButton(tag,widget,typeGroup,entry.display);
             }else{
-                auto* button = clothesMenuButton(tag,entry.kind,widget);
+                auto* button = clothesMenuButton(tag,entry.kind,widget,entry.display);
                 menuButtons.push_back(button);
                 // A control of the page (it writes tags itself), not of the dialog.
                 registerControl(button);
@@ -1100,18 +1132,22 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     // orgasm / moaning and the worked-up expressions live in the faces menu now
     // (`orgasm face` is not a danbooru tag - it is `orgasm`).
 
-    addRow({{qsl("comic elements")},{},{new teTagCheckBox({ "trembling" }),
-                                              new teTagCheckBox({ "spch bubble","speech bubble" }),
-                                              new teTagCheckBox({ "sd effects" , "sound effects" })}});
-    addRow({{},{},{new teTagCheckBox({ "text" }),
-                    new teTagCheckBox({ "x-ray" }),
-                    new teTagCheckBox({ "emphasis lines" })}});
-
-    addRow({{},{},{new teTagCheckBox({ "internal cumshot" }),
-                    new teTagCheckBox({ "cross-section" })}});
-
-    addRow({{},{},{new teTagCheckBox({ "impregnation" }),
-                    new teTagCheckBox({ "fertilization" })}});
+    addRow({{qsl("comic elements")},{},{new teTagCheckBox({ "trembling" })}});
+    addRow({{},{},{new teTagCheckBox({ "twitching" }),
+                    new teTagCheckBox({ "speech bubble" }),
+                    new teTagCheckBox({ "sound effects" })}});
+    // "text" is not a danbooru tag: the button only opens the menu of the tags
+    // that say what kind of text it is (2026-12-15).
+    {
+        auto* textMenu = new SecondaryButton(QStringLiteral(":/secondarymenu/text_menu.ui"),
+                                             qsl("(text)"));
+        textMenu->setObjectName(qsl("text"));
+        auto* cutaway = new SecondaryButton(QStringLiteral(":/secondarymenu/cutaway_menu.ui"),
+                                            qsl("(x-ray / cross-section)"));
+        cutaway->setObjectName(qsl("cutaway"));
+        addRow({{},{},{textMenu, cutaway}});
+    }
+    addRow({{},{},{new teTagCheckBox({ "emphasis lines" })}});
 
     addRow({{qsl("physical traits")},{},{new teTagCheckBox({ "(female)", "female pubic hair" }),
                                              new teTagCheckBox({  "(male)","male pubic hair" }),

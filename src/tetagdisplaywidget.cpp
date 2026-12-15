@@ -572,6 +572,12 @@ void teTagDisplayWidget::finishEditing(bool accept)
 
     if (accept && core && m_owner && text != static_cast<QString>(*core) && isCoreStillListed())
         m_owner->tagEdit(core,text);        // dedupe + undo + editors, all in one place
+    // The edit signal normally rebuilds the words (edit_with_layout -> load), but
+    // the popup that is being edited must show the new text even when that signal
+    // is suppressed or the tag was rewritten in place - the list already shows it
+    // (2026-12-15).
+    if (accept && core)
+        load();
 }
 
 int teTagDisplayWidget::wordOffsetInText(int index) const

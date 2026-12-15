@@ -91,6 +91,14 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/clothes_detached_sleeves_menu.ui</string></property>
     </widget>
    </item>
+  <item row="6" column="0">
+    <widget class="QPushButton" name="chk_sleeves_past_wrists">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sleeves past wrists</string></property>
+     <property name="tags" stdset="0"><string>sleeves past wrists</string></property>
+     <property name="group" stdset="0"><string>sleeves</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

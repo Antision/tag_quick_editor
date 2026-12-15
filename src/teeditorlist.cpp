@@ -430,7 +430,6 @@ void teEditorList::installEditorDrag()
             continue;
         standard->editor_switch->setProperty("tqEditorDrag",true);
         standard->editor_switch->installEventFilter(this);
-        standard->editor_switch->setToolTip(QStringLiteral("Drag to another column"));
     }
     for(QScrollArea* page:editorLayout->pages){
         page->setAcceptDrops(true);

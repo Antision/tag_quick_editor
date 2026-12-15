@@ -87,6 +87,13 @@
      <property name="tags" stdset="0"><string>profile</string></property>
     </widget>
    </item>
+  <item row="6" column="0">
+    <widget class="QPushButton" name="chk_multiple_views">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>multiple views</string></property>
+     <property name="tags" stdset="0"><string>multiple views</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

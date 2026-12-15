@@ -83,6 +83,8 @@ public:
     QString otherWords;
     /// See setWordAliases(): matched before the tag word has to equal a button.
     QHash<QString,QStringList> wordAliases;
+    /// See setTypeFamily().
+    std::function<bool(const QString&,const QString&)> sameType;
     /// The type word(s) chosen through a SecondaryButton / its menu.
     QString m_composedType;
     void uncheckAllButtons();
@@ -175,6 +177,13 @@ public:
      * values the button texts they may stand for.
      */
     void setWordAliases(const QHash<QString,QStringList>& aliases);
+    /**
+     * @brief True when two type spellings are the same garment ("halter dress"
+     * and "dress"). Used by chooseComposedType(): clicking the button (or the
+     * menu entry) that is lit through a child spelling turns the choice off
+     * instead of replacing it with the button's own word (2026-12-15).
+     */
+    void setTypeFamily(std::function<bool(const QString&,const QString&)> same);
 
     /// When section `index` has no checked button but something else was
     /// chosen, `+` composes the tag with `word` instead of leaving the

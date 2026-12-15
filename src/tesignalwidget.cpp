@@ -159,7 +159,14 @@ void colorsWidget::uncheckAllButtons(){
 void colorsWidget::chooseComposedType(const QString& tagText, bool toggle)
 {
     QString next = tagText;
-    if (toggle && next == m_composedType)
+    // Clicking the choice that is already in force turns it off. "Already in
+    // force" includes a child spelling: with "halter dress" composed, the dress
+    // button and the dress entry are lit, and clicking either must clear the
+    // type instead of degrading it to "dress" (2026-12-15). A menu entry is
+    // passed with toggle=false, so the test is the composition, not the gesture.
+    const bool sameChoice = next == m_composedType
+        || (sameType && !m_composedType.isEmpty() && sameType(m_composedType, next));
+    if (sameChoice)
         next.clear();
     m_composedType = next;
     // One garment has one type: a menu choice replaces the plain type buttons,
@@ -253,6 +260,22 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
         if(stringlist.size()>4){
             object_layout=new QGridLayout;
             addButtonsToGridLayout((QGridLayout*)object_layout,object_buttongroup,stringlist,&buttonCaptions);
+        }
+        else if(stringlist.size()>=2&&!ifExclusive){
+            // Independent toggles (the clothes modifiers) read better in two
+            // columns than as a tall single column (2026-12-15).
+            auto* grid=new QGridLayout;
+            for(int i=0;i<stringlist.size();++i){
+                QString&str=stringlist[i];
+                const QString caption=buttonCaptions.value(str,str);
+                QPushButton*objbtn=new QPushButton(caption,this);
+                if(caption!=str)
+                    objbtn->setProperty("tag",str);
+                object_buttongroup->addButton(objbtn);
+                objbtn->setCheckable(true);
+                grid->addWidget(objbtn,i/2,i%2);
+            }
+            object_layout=grid;
         }
         else{
             object_layout=new QVBoxLayout;
@@ -465,6 +488,11 @@ QPushButton *colorsWidget::getColorButton(const QString &colorText, int r, int g
 void colorsWidget::setWordAliases(const QHash<QString,QStringList>& aliases)
 {
     wordAliases=aliases;
+}
+
+void colorsWidget::setTypeFamily(std::function<bool(const QString&,const QString&)> same)
+{
+    sameType=std::move(same);
 }
 
 void colorsWidget::showNearCursor()

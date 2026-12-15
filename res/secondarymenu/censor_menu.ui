@@ -72,6 +72,22 @@
      <property name="tags" stdset="0"><string>censored</string></property>
     </widget>
    </item>
+  <item row="8" column="0">
+    <widget class="QPushButton" name="chk_uncensored">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>uncensored</string></property>
+     <property name="tags" stdset="0"><string>uncensored</string></property>
+     <property name="group" stdset="0"><string>censor</string></property>
+    </widget>
+  </item>
+  <item row="9" column="0">
+    <widget class="QPushButton" name="chk_censored_identity">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>censored identity</string></property>
+     <property name="tags" stdset="0"><string>censored identity</string></property>
+     <property name="group" stdset="0"><string>censor</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

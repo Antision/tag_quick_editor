@@ -187,5 +187,19 @@
         <file alias="sexual_positions_spitroast_menu.ui">../res/secondarymenu/sexual_positions_spitroast_menu.ui</file>
         <file alias="sexual_positions_spooning_menu.ui">../res/secondarymenu/sexual_positions_spooning_menu.ui</file>
         <file alias="trap_menu.ui">../res/secondarymenu/trap_menu.ui</file>
-    </qresource>
+      <file alias="posture_arms_poses_menu.ui">../res/secondarymenu/posture_arms_poses_menu.ui</file>
+  <file alias="posture_gestures_menu.ui">../res/secondarymenu/posture_gestures_menu.ui</file>
+  <file alias="faces_eyes_menu.ui">../res/secondarymenu/faces_eyes_menu.ui</file>
+  <file alias="faces_mouth_menu.ui">../res/secondarymenu/faces_mouth_menu.ui</file>
+  <file alias="faces_eyebrows_menu.ui">../res/secondarymenu/faces_eyebrows_menu.ui</file>
+  <file alias="mouth_drool_menu.ui">../res/secondarymenu/mouth_drool_menu.ui</file>
+  <file alias="blush_menu.ui">../res/secondarymenu/blush_menu.ui</file>
+  <file alias="multicolored_hair_menu.ui">../res/secondarymenu/multicolored_hair_menu.ui</file>
+  <file alias="text_menu.ui">../res/secondarymenu/text_menu.ui</file>
+  <file alias="cutaway_menu.ui">../res/secondarymenu/cutaway_menu.ui</file>
+  <file alias="fertilization_menu.ui">../res/secondarymenu/fertilization_menu.ui</file>
+  <file alias="clothes_thighhighs_menu.ui">../res/secondarymenu/clothes_thighhighs_menu.ui</file>
+  <file alias="clothes_tassel_menu.ui">../res/secondarymenu/clothes_tassel_menu.ui</file>
+  <file alias="loli_menu.ui">../res/secondarymenu/loli_menu.ui</file>
+</qresource>
 </RCC>

@@ -774,11 +774,49 @@ struct hair_and_eyes_color_list : public teTagListControl{
         }
         void extraWidgetPushBack(std::shared_ptr<teTag>in_tag,teTagWidgetBase*widget){
             const HairKind kind = classify_tag(in_tag);
+            // Inner hair classifies as None (it is a category of its own and must
+            // not merge), but it still gets the [n] toggle (2026-12-15).
+            const bool innerHair = in_tag->contains(qsl("inner"));
             if(kind!=HairKind::BaseHair&&kind!=HairKind::RawStreakHair
-                &&kind!=HairKind::RawGradientHair)
+                &&kind!=HairKind::RawGradientHair&&!innerHair)
                 return;
             const bool eyes=isEyesTag(*in_tag);
             const int wordcount = in_tag->words.size();
+
+            // [n]: "inner" in front of the hair word ("pink inner hair").
+            if(!eyes){
+                QPushButton*inner_btn = new QPushButton("n",widget);
+                inner_btn->setStyleSheet(qsl(R"(font:8pt "Sonsolas")"));
+                inner_btn->setCheckable(true);
+                inner_btn->setFixedSize(15,15);
+                inner_btn->setChecked(in_tag->contains(qsl("inner")));
+                connect(inner_btn,&QPushButton::clicked,widget,[in_tag, this](bool ifchecked){
+                    in_tag->mergeSuppressed=false;
+                    if(ifchecked){
+                        if(in_tag->contains(qsl("inner")))
+                            return;
+                        QStringList words;
+                        for(teWord* word:in_tag->words)
+                            words << word->text;
+                        int at=words.indexOf(qsl("hair"));
+                        if(at<0)
+                            at=std::max(0,int(words.size())-1);
+                        words.insert(at,qsl("inner"));
+                        taglistwidget->tagEdit(in_tag,words.join(QLatin1Char(' ')));
+                    }else{
+                        if(!in_tag->contains(qsl("inner")))
+                            return;
+                        QStringList words;
+                        for(teWord* word:in_tag->words)
+                            if(word->text!=qsl("inner"))
+                                words << word->text;
+                        taglistwidget->tagEdit(in_tag,words.join(QLatin1Char(' ')));
+                    }
+                    if(in_tag->retired)
+                        taglistwidget->tagErase(in_tag);
+                },Qt::DirectConnection);
+                widget->insertExtraWidgets(this,inner_btn);
+            }
 
             // No [s] for eyes: danbooru has no "[colour] streaks" for them.
             if(!eyes){
@@ -883,6 +921,7 @@ struct BangsList : public teTagListControl{
         QString tagtext = *in_tag;
         QString&&lastword=*in_tag->words.back();
         if(lastword==qsl("bangs")
+            ||tagtext==qsl("side part")
             ||tagtext==qsl("curtained hair")
             ||tagtext==qsl("hair between eyes")
             ||tagtext==qsl("hair over one eye")

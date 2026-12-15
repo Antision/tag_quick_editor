@@ -113,6 +113,7 @@ inline QStringList legwearClothesTypes{
     qsl("socks"),qsl("tabi"),qsl("loose socks"),qsl("bobby socks"),qsl("ankle socks"),
     qsl("pantyhose"),qsl("fishnet pantyhose"),qsl("thighband pantyhose"),
     qsl("pantyhose under shorts"),
+    qsl("hiphighs"),
     qsl("legwear"),qsl("leggings"),qsl("leg warmers")
 };
 inline QStringList feetClothesTypes{
@@ -135,6 +136,7 @@ inline QStringList feetClothesTypes{
 inline QStringList fullBodyClothesTypes{
     qsl("dress"),qsl("sailor dress"),qsl("pinafore dress"),qsl("wedding dress"),
     qsl("sundress"),qsl("halter dress"),qsl("sweater dress"),qsl("nightgown"),
+    qsl("pleated dress"),
     qsl("evening gown"),
     qsl("serafuku"),
     qsl("school uniform"),qsl("gakuran"),qsl("gym uniform"),
@@ -174,6 +176,12 @@ inline QStringList accessoryClothesTypes{
     qsl("long sleeves"),qsl("short sleeves"),qsl("puffy sleeves"),qsl("wide sleeves"),
     qsl("frilled sleeves"),qsl("juliet sleeves"),qsl("sleeves rolled up"),
     qsl("layered sleeves"),qsl("sleeve cuffs"),
+    // a spelling of its own (not a "sleeves" variant): the tag ends with its own
+    // name, so the clothes list has to know it as a type to capture it (2026-12-15)
+    qsl("sleeves past wrists"),
+    // accessories added with their menus (2026-12-15)
+    qsl("tassel"),qsl("tassel hair ornament"),qsl("neck tassel"),qsl("hat tassel"),
+    qsl("fringe trim"),qsl("pom pom (clothes)"),
     qsl("detached sleeves"),qsl("arm warmers"),qsl("single detached sleeve"),
     qsl("raglan sleeves"),
     // hands and arms (§2.12)
@@ -533,8 +541,73 @@ inline QString clothesTypeSuffix(const teTag& tag)
  * The per-word rule is clothesRoleAt(), so this is the whole-tag form of the
  * classification the control makes while it walks the words.
  */
+/** @brief Word sequences that are one token of a clothes tag.
+ *
+ * "pom pom" is the pom-pom and "side slit" is one cut; read as two words the
+ * canonical rewrite (which drops a word already present) turns "pom pom hair
+ * ornament" into "pom hair ornament" (2026-12-15). */
+inline QStringList clothesFusedWords(const QStringList& words)
+{
+    // Each token is the *word sequence* it is made of; the fused word is built
+    // with teTag's spacing rule (no space inside parentheses).
+    static const QVector<QStringList> tokens{
+        {qsl("pom"), qsl("pom"), qsl("("), qsl("clothes"), qsl(")")},
+        {qsl("pom"), qsl("pom")},
+        {qsl("side"), qsl("slit")}
+    };
+    QStringList out;
+    out.reserve(words.size());
+    for (int i = 0; i < words.size(); ) {
+        bool merged = false;
+        for (const QStringList& token : tokens) {
+            if (i + token.size() > words.size())
+                continue;
+            bool match = true;
+            for (int k = 0; k < token.size(); ++k) {
+                if (words[i + k].compare(token[k], Qt::CaseInsensitive) != 0) {
+                    match = false;
+                    break;
+                }
+            }
+            if (!match)
+                continue;
+            QString fused;
+            for (int k = 0; k < token.size(); ++k) {
+                if (k > 0 && token[k] != qsl(")") && token[k - 1] != qsl("("))
+                    fused += QLatin1Char(' ');
+                fused += words[i + k];
+            }
+            out.append(fused);
+            i += token.size();
+            merged = true;
+            break;
+        }
+        if (!merged) {
+            out.append(words[i]);
+            ++i;
+        }
+    }
+    return out;
+}
+
 inline ClothesParts clothesParse(const teTag& tag)
 {
+    // Read the fused tokens before anything looks at the words: the canonical
+    // rewrite drops duplicate words, and two "pom" words would become one.
+    QStringList raw;
+    raw.reserve(tag.words.size());
+    for (teWord* word : tag.words)
+        raw.append(word->text);
+    const QStringList fused = clothesFusedWords(raw);
+    if (fused != raw) {
+        teTag copy = tag;
+        for (teWord* word : copy.words)
+            delete word;
+        copy.words.clear();
+        for (const QString& text : fused)
+            copy.words.append(new teWord{text});
+        return clothesParse(copy);
+    }
     ClothesParts parts;
     if (tag.words.isEmpty())
         return parts;
@@ -983,6 +1056,18 @@ struct ClothesList : public teTagListControl {
      * tag - stays the base class's business.
      */
     void reciveWidgetSignal(QString data,bool ifadd)override{
+        // The dialog composes in its own section order ("sleeveless short apron");
+        // a clothes tag has one canonical word order ("short sleeveless apron"),
+        // which is what the list reads back (2026-12-15).
+        {
+            const std::shared_ptr<teTag> composed=clothesTagFromText(data);
+            const ClothesParts parts=clothesParse(*composed);
+            if(!parts.type.isEmpty()){
+                const QString canonical=clothesCanonicalWords(parts).join(QLatin1Char(' '));
+                if(!canonical.isEmpty())
+                    data=canonical;
+            }
+        }
         if(ifedit||!taglistwidget){
             teTagListControl::reciveWidgetSignal(data,ifadd);
             return;

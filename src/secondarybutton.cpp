@@ -1,4 +1,6 @@
 #include "secondarybutton.h"
+#include <QTimer>
+extern bool autoMerge;
 
 #include "clothesemoji.h"
 #include "tetag.h"
@@ -170,6 +172,12 @@ void SecondaryButton::setOwnTag(const QString& tag)
 {
     m_ownTag = tag;
     m_familyDirty = true;
+    // The button writes this tag itself, so it must also claim it: filter() is
+    // what makes the list show the tag under this button. A button whose menu
+    // does not repeat its own tag (blush used to, loli still does) otherwise
+    // claims nothing and a click looks like it did nothing (2026-12-15).
+    if (!tag.isEmpty())
+        captureList.insert(tag);
     setKind(tag.isEmpty() ? QStringLiteral("pure") : QStringLiteral("activatable"));
 }
 
@@ -223,8 +231,9 @@ void SecondaryButton::setCaptureFromTag(const QString& tagText)
         if (m_palette)
             on = !m_paletteTag.isEmpty();
         else {
-            // Non-palette callers (older dialogs) keep the exact-tag rule.
-            on = captureList.contains(tagText);
+            // Non-palette callers (older dialogs) keep the exact-tag rule, with
+            // the emoticon case folding (see canonicalTag).
+            on = captureList.contains(tagText) || !canonicalTag(tagText).isEmpty();
             if (!on && !m_ownTag.isEmpty())
                 on = tagText == m_ownTag || tagText.endsWith(QLatin1Char(' ') + m_ownTag);
         }
@@ -1088,9 +1097,46 @@ void SecondaryButton::mergePureSecondaryParents()
         edited();
 }
 
+/// The menu's spelling of a tag that matches only by letter case. The emoticon
+/// tags are stored in the menu with their readable case (:D, XD, T_T) while the
+/// tagger writes them lowercase (:d, xd, t_t). Only entries that really carry an
+/// upper-case letter match this way: "smile" must not capture "Smile".
+QString SecondaryButton::canonicalTag(const QString& text) const
+{
+    if (text.isEmpty() || captureList.contains(text))
+        return QString();
+    const QString lower = text.toLower();
+    for (const QString& tag : captureList)
+        if (tag != tag.toLower() && tag.toLower() == lower)
+            return tag;
+    return QString();
+}
+
 bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
 {
-    return captureList.find(static_cast<QString>(*tag)) != captureList.end();
+    const QString text = static_cast<QString>(*tag);
+    if (captureList.find(text) != captureList.end())
+        return true;
+    const QString canonical = canonicalTag(text);
+    if (canonical.isEmpty())
+        return false;
+    // Auto merge normalises the spelling as soon as the tag is captured, so the
+    // list ends up with the menu's :D while the tagger wrote :d.
+    if (autoMerge && taglistwidget && taglistwidget->showing_list) {
+        QTimer::singleShot(0, const_cast<SecondaryButton*>(this),
+                           [this, text, canonical] {
+            if (!taglistwidget || !taglistwidget->showing_list)
+                return;
+            for (const std::shared_ptr<teTag>& linked :
+                 taglistwidget->showing_list->getTags()) {
+                if (static_cast<QString>(*linked) == text) {
+                    taglistwidget->tagEdit(linked, canonical);
+                    return;
+                }
+            }
+        });
+    }
+    return true;
 }
 
 void SecondaryButton::clear()
@@ -1155,10 +1201,18 @@ void SecondaryButton::applyAction(const QString& id, const QString& menuPath)
             if (sibling.menuPath == action->menuPath)
                 scope += sibling.tags;
     }
+    for (const std::shared_ptr<teTag>& tag : linked_tags) {
+        const QString text = static_cast<QString>(*tag);
+        const QString canonical = canonicalTag(text);
+        if (!canonical.isEmpty() && scope.contains(canonical))
+            taglistwidget->tagEdit(tag, canonical);
+    }
     const std::set<std::shared_ptr<teTag>> linked = linked_tags;
     for (const std::shared_ptr<teTag>& tag : linked) {
         const QString text = static_cast<QString>(*tag);
-        if (scopedNone ? scope.contains(text) : !scope.contains(text))
+        const QString canonical = canonicalTag(text);
+        const QString key = canonical.isEmpty() ? text : canonical;
+        if (scopedNone ? scope.contains(key) : !scope.contains(key))
             taglistwidget->retire(tag);
     }
     for (const QString& text : action->tags) {

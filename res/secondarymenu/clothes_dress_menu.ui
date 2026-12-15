@@ -84,6 +84,14 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
+  <item row="5" column="0">
+    <widget class="QPushButton" name="chk_pleated_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>pleated dress</string></property>
+     <property name="tags" stdset="0"><string>pleated dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

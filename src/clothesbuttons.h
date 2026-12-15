@@ -15,6 +15,9 @@
 struct clothesAddButton {
     const char* tag;
     char kind;
+    /// What the button shows when that differs from the tag: "pom pom (clothes)"
+    /// is the tag, "pom pom" the button text (2026-12-15).
+    const char* display = nullptr;
 };
 
 /// One body area of the dialog: its caption and its buttons in table order.
@@ -94,7 +97,8 @@ inline QVector<clothesAddArea> clothesAddAreas()
             { "panties", 'T' },
         } },
         { "legwear", {
-            { "thighhighs", 'B' },
+            { "thighhighs", 'T' },
+            { "hiphighs", 'B' },
             { "kneehighs", 'B' },
             { "socks", 'T' },
             { "pantyhose", 'T' },
@@ -138,6 +142,8 @@ inline QVector<clothesAddArea> clothesAddAreas()
             { "halo", 'T' },
             { "tail", 'T' },
             { "ears", 'T' },
+            { "tassel", 'T' },
+            { "pom pom (clothes)", 'B', "pom pom" },
             { "bow", 'T' },
             { "ribbon", 'T' },
         } },

@@ -87,6 +87,13 @@
      <property name="tags" stdset="0"><string>looking at object</string></property>
     </widget>
    </item>
+  <item row="6" column="0">
+    <widget class="QPushButton" name="chk_turning_head">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>turning head</string></property>
+     <property name="tags" stdset="0"><string>turning head</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

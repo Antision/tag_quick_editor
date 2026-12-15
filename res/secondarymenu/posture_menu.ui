@@ -25,8 +25,9 @@
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
-   </item>
-   <item row="0" column="1">
+ 
+  </item>
+  <item row="0" column="1">
     <widget class="QPushButton" name="chk_sitting">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sitting</string></property>
@@ -34,8 +35,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_sitting_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="0" column="2">
+ 
+  </item>
+  <item row="0" column="2">
     <widget class="QPushButton" name="chk_standing">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>standing</string></property>
@@ -43,8 +45,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_standing_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="1" column="0">
+ 
+  </item>
+  <item row="0" column="3">
     <widget class="QPushButton" name="chk_lying">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>lying</string></property>
@@ -52,8 +55,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_lying_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="1" column="1">
+ 
+  </item>
+  <item row="1" column="0">
     <widget class="QPushButton" name="chk_kneeling">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>kneeling</string></property>
@@ -61,91 +65,111 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_kneeling_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="1" column="2">
+ 
+  </item>
+  <item row="1" column="1">
     <widget class="QPushButton" name="chk_all_fours">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>all fours</string></property>
      <property name="tags" stdset="0"><string>all fours</string></property>
     </widget>
-   </item>
-   <item row="2" column="0">
+ 
+  </item>
+  <item row="1" column="2">
     <widget class="QPushButton" name="chk_squatting">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>squatting</string></property>
      <property name="tags" stdset="0"><string>squatting</string></property>
     </widget>
-   </item>
-   <item row="3" column="0">
+ 
+  </item>
+  <item row="1" column="3">
     <widget class="QPushButton" name="btn_movement">
      <property name="text"><string>(movement)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_movement_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="3" column="1">
+ 
+  </item>
+  <item row="2" column="0">
     <widget class="QPushButton" name="btn_torso">
      <property name="text"><string>(torso)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_torso_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="3" column="2">
+ 
+  </item>
+  <item row="2" column="1">
     <widget class="QPushButton" name="btn_arms">
      <property name="text"><string>(arms / hands)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_arms_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="4" column="0">
+ 
+  </item>
+  <item row="2" column="2">
     <widget class="QPushButton" name="btn_legs">
      <property name="text"><string>(legs / knees)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_legs_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="4" column="1">
+ 
+  </item>
+  <item row="2" column="3">
     <widget class="QPushButton" name="btn_together">
      <property name="text"><string>(two or more)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/posture_together_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="4" column="2">
+ 
+  </item>
+  <item row="3" column="0">
     <widget class="QPushButton" name="chk_stretching">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>stretching</string></property>
      <property name="tags" stdset="0"><string>stretching</string></property>
     </widget>
-   </item>
-   <item row="5" column="2">
+ 
+  </item>
+  <item row="3" column="1">
     <widget class="QPushButton" name="chk_top_down_bottom_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>top-down bottom-up</string></property>
      <property name="tags" stdset="0"><string>top-down bottom-up</string></property>
     </widget>
-   </item>
-   <item row="5" column="0">
+ 
+  </item>
+  <item row="3" column="2">
     <widget class="QPushButton" name="chk_fighting_stance">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>fighting stance</string></property>
      <property name="tags" stdset="0"><string>fighting stance</string></property>
     </widget>
-   </item>
-   <item row="5" column="1">
+ 
+  </item>
+  <item row="3" column="3">
     <widget class="QPushButton" name="chk_upside_down">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>upside-down</string></property>
      <property name="tags" stdset="0"><string>upside-down</string></property>
     </widget>
-   </item>
-   <item row="2" column="1">
+ 
+  </item>
+  <item row="4" column="0">
     <widget class="QPushButton" name="chk_pose">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pose</string></property>
      <property name="tags" stdset="0"><string>pose</string></property>
     </widget>
-   </item>
+ 
+  </item>
+  <item row="4" column="1">
+    <widget class="QPushButton" name="chk_rubbing_eyes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>rubbing eyes</string></property>
+     <property name="tags" stdset="0"><string>rubbing eyes</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

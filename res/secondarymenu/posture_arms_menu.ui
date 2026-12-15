@@ -21,119 +21,126 @@
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
-   </item>
-   <item row="0" column="1">
+ 
+  </item>
+  <item row="0" column="1">
     <widget class="QPushButton" name="chk_hand_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>hand up</string></property>
      <property name="tags" stdset="0"><string>hand up</string></property>
     </widget>
-   </item>
-   <item row="0" column="2">
+ 
+  </item>
+  <item row="0" column="2">
     <widget class="QPushButton" name="chk_hands_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>hands up</string></property>
      <property name="tags" stdset="0"><string>hands up</string></property>
     </widget>
-   </item>
-   <item row="1" column="0">
+ 
+  </item>
+  <item row="0" column="3">
     <widget class="QPushButton" name="chk_arm_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arm up</string></property>
      <property name="tags" stdset="0"><string>arm up</string></property>
     </widget>
-   </item>
-   <item row="1" column="1">
+ 
+  </item>
+  <item row="1" column="0">
     <widget class="QPushButton" name="chk_arms_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arms up</string></property>
      <property name="tags" stdset="0"><string>arms up</string></property>
     </widget>
-   </item>
-   <item row="1" column="2">
+ 
+  </item>
+  <item row="1" column="1">
     <widget class="QPushButton" name="chk_arm_behind_back">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arm behind back</string></property>
      <property name="tags" stdset="0"><string>arm behind back</string></property>
     </widget>
-   </item>
-   <item row="2" column="0">
+ 
+  </item>
+  <item row="1" column="2">
     <widget class="QPushButton" name="chk_arm_behind_head">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arm behind head</string></property>
      <property name="tags" stdset="0"><string>arm behind head</string></property>
     </widget>
-   </item>
-   <item row="2" column="1">
+ 
+  </item>
+  <item row="1" column="3">
     <widget class="QPushButton" name="chk_arms_behind_head">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arms behind head</string></property>
      <property name="tags" stdset="0"><string>arms behind head</string></property>
     </widget>
-   </item>
-   <item row="2" column="2">
+ 
+  </item>
+  <item row="2" column="0">
     <widget class="QPushButton" name="chk_outstretched_arm">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>outstretched arm</string></property>
      <property name="tags" stdset="0"><string>outstretched arm</string></property>
     </widget>
-   </item>
-   <item row="3" column="0">
+ 
+  </item>
+  <item row="2" column="1">
     <widget class="QPushButton" name="chk_spread_arms">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>spread arms</string></property>
      <property name="tags" stdset="0"><string>spread arms</string></property>
     </widget>
-   </item>
-   <item row="3" column="1">
+ 
+  </item>
+  <item row="2" column="2">
     <widget class="QPushButton" name="chk_arm_at_side">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arm at side</string></property>
      <property name="tags" stdset="0"><string>arm at side</string></property>
     </widget>
-   </item>
-   <item row="3" column="2">
-    <widget class="QPushButton" name="chk_crossed_arms">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>crossed arms</string></property>
-     <property name="tags" stdset="0"><string>crossed arms</string></property>
-    </widget>
-   </item>
-   <item row="4" column="0">
+ 
+  </item>
+  <item row="2" column="3">
     <widget class="QPushButton" name="chk_reaching">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>reaching</string></property>
      <property name="tags" stdset="0"><string>reaching</string></property>
     </widget>
-   </item>
-   <item row="4" column="1">
-    <widget class="QPushButton" name="chk_v_arms">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>V arms</string></property>
-     <property name="tags" stdset="0"><string>V arms</string></property>
-    </widget>
-   </item>
-   <item row="4" column="2">
-    <widget class="QPushButton" name="chk_w_arms">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>W arms</string></property>
-     <property name="tags" stdset="0"><string>W arms</string></property>
-    </widget>
-   </item>
-   <item row="5" column="0">
+ 
+  </item>
+  <item row="3" column="0">
     <widget class="QPushButton" name="chk_outstretched_hand">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>outstretched hand</string></property>
      <property name="tags" stdset="0"><string>outstretched hand</string></property>
     </widget>
-   </item>
-   <item row="5" column="1">
+ 
+  </item>
+  <item row="3" column="1">
     <widget class="QPushButton" name="btn_hands">
-     <property name="text"><string>(hands together)</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/posture_hands_menu.ui</string></property>
+     <property name="text"><string>(gesture)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/posture_gestures_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
+ 
+  </item>
+  <item row="3" column="2">
+    <widget class="QPushButton" name="btn_arms_poses">
+     <property name="text"><string>(arms poses)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/posture_arms_poses_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+  </item>
+  <item row="3" column="3">
+    <widget class="QPushButton" name="chk_hand_to_own_mouth">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hand to own mouth</string></property>
+     <property name="tags" stdset="0"><string>hand to own mouth</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>

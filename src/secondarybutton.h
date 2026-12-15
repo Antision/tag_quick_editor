@@ -187,6 +187,9 @@ public:
     QString menuPath() const { return m_menuPath; }
 
     bool filter(std::shared_ptr<teTag> tag) const override;
+    /// The menu's spelling when `text` matches a capture tag only by case
+    /// (:d <-> :D), empty otherwise.
+    QString canonicalTag(const QString& text) const;
     void clear() override;
     void reset() override;
     void refreshState() override;

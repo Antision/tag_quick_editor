@@ -493,11 +493,17 @@ MainWindow::MainWindow(QWidget *parent)
         liteRaiseOnTop(imageWidget, false);
     }, Qt::DirectConnection);
 
-    connect(imageWidget, &teImageWidget::prevImage,
-            picturefileListView, &tePictureListView::selectPrevious, Qt::DirectConnection);
+    // The preview's own arrows go through the same text-editing guard: while a
+    // text box of the program has the keyboard, they belong to the text.
+    connect(imageWidget, &teImageWidget::prevImage, this, [this] {
+        if (!focusIsTextEditing())
+            picturefileListView->selectPrevious();
+    }, Qt::DirectConnection);
 
-    connect(imageWidget, &teImageWidget::nextImage,
-            picturefileListView, &tePictureListView::selectNext, Qt::DirectConnection);
+    connect(imageWidget, &teImageWidget::nextImage, this, [this] {
+        if (!focusIsTextEditing())
+            picturefileListView->selectNext();
+    }, Qt::DirectConnection);
     // Unified keyboard (2026-12-13): Up/Down from the preview window move the
     // cursor of the tag list that is on screen, Ctrl+C copies its selection -
     // they do not switch the picture anymore. The cursor moves through a direct
@@ -1661,9 +1667,12 @@ void MainWindow::updateKeyboardTarget(QWidget* from)
 
 bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
 {
-    // The widget the key was addressed to decides whether the user is typing; the
-    // focus widget is the same thing for a real key press.
-    if (source ? editsText(source) : focusIsTextEditing())
+    // Text editing owns the arrows: not only when the key was addressed to the
+    // editor itself, but also when the application's focus sits in a text box
+    // (an inline editor, the sentence window, the popup's editor). A key that
+    // arrives through another widget (the preview's canvas, the window itself)
+    // must not switch the picture while the user is typing (2026-12-15).
+    if (source ? editsText(source) || focusIsTextEditing() : focusIsTextEditing())
         return false;
     const int key = event->key();
     const Qt::KeyboardModifiers mods = event->modifiers();

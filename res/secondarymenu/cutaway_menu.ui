@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>cutaway_menu</class>
+ <widget class="QWidget" name="cutaway_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_1">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>x-ray</string></property>
+     <property name="tags" stdset="0"><string>x-ray</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_2">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cross-section</string></property>
+     <property name="tags" stdset="0"><string>cross-section</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_3">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>internal cumshot</string></property>
+     <property name="tags" stdset="0"><string>internal cumshot</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_4">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>impregnation</string></property>
+     <property name="tags" stdset="0"><string>impregnation</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="btn_5">
+     <property name="text"><string>fertilization</string></property>
+     <property name="tags" stdset="0"><string>fertilization</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/fertilization_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

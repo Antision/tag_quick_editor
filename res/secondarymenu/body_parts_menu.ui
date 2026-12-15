@@ -12,27 +12,30 @@
    <property name="bottomMargin"><number>4</number></property>
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
-   <item row="0" column="0" colspan="4">
+   <item row="0" column="0" colspan="5">
     <widget class="QLabel" name="lbl_group_0">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Upper torso</string></property>
     </widget>
-   </item>
-   <item row="1" column="0">
+ 
+  </item>
+  <item row="1" column="0">
     <widget class="QPushButton" name="chk_areolae">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>areolae</string></property>
      <property name="tags" stdset="0"><string>areolae</string></property>
     </widget>
-   </item>
-   <item row="2" column="0">
+ 
+  </item>
+  <item row="1" column="1">
     <widget class="QPushButton" name="chk_armpits">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>armpits</string></property>
      <property name="tags" stdset="0"><string>armpits</string></property>
     </widget>
-   </item>
-   <item row="1" column="1">
+ 
+  </item>
+  <item row="1" column="2">
     <widget class="QPushButton" name="chk_back">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>back</string></property>
@@ -40,8 +43,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_back_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="2" column="1">
+ 
+  </item>
+  <item row="1" column="3">
     <widget class="QPushButton" name="chk_nipples">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nipples</string></property>
@@ -49,84 +53,96 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_nipples_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="1" column="2">
+ 
+  </item>
+  <item row="1" column="4">
     <widget class="QPushButton" name="chk_collarbone">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>collarbone</string></property>
      <property name="tags" stdset="0"><string>collarbone</string></property>
     </widget>
-   </item>
-   <item row="2" column="2">
+ 
+  </item>
+  <item row="2" column="0">
     <widget class="QPushButton" name="chk_ribs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>ribs</string></property>
      <property name="tags" stdset="0"><string>ribs</string></property>
     </widget>
-   </item>
-   <item row="1" column="3">
+ 
+  </item>
+  <item row="2" column="1">
     <widget class="QPushButton" name="chk_pectorals">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pectorals</string></property>
      <property name="tags" stdset="0"><string>pectorals</string></property>
     </widget>
-   </item>
-   <item row="3" column="0" colspan="4">
+ 
+  </item>
+  <item row="2" column="0" colspan="5">
     <widget class="QLabel" name="lbl_group_3">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Lower torso</string></property>
     </widget>
-   </item>
-   <item row="4" column="0">
+ 
+  </item>
+  <item row="3" column="0">
     <widget class="QPushButton" name="chk_anus">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>anus</string></property>
      <property name="tags" stdset="0"><string>anus</string></property>
     </widget>
-   </item>
-   <item row="5" column="0">
+ 
+  </item>
+  <item row="3" column="1">
     <widget class="QPushButton" name="chk_ass">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>ass</string></property>
      <property name="tags" stdset="0"><string>ass</string></property>
     </widget>
-   </item>
-   <item row="6" column="0">
+ 
+  </item>
+  <item row="3" column="2">
     <widget class="QPushButton" name="chk_perineum">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>perineum</string></property>
      <property name="tags" stdset="0"><string>perineum</string></property>
     </widget>
-   </item>
-   <item row="4" column="1">
+ 
+  </item>
+  <item row="3" column="3">
     <widget class="QPushButton" name="chk_groin">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>groin</string></property>
      <property name="tags" stdset="0"><string>groin</string></property>
     </widget>
-   </item>
-   <item row="5" column="1">
+ 
+  </item>
+  <item row="3" column="4">
     <widget class="QPushButton" name="chk_prostate">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>prostate</string></property>
      <property name="tags" stdset="0"><string>prostate</string></property>
     </widget>
-   </item>
-   <item row="6" column="1">
+ 
+  </item>
+  <item row="4" column="0">
     <widget class="QPushButton" name="chk_narrow_waist">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>narrow waist</string></property>
      <property name="tags" stdset="0"><string>narrow waist</string></property>
     </widget>
-   </item>
-   <item row="4" column="2">
+ 
+  </item>
+  <item row="4" column="1">
     <widget class="QPushButton" name="chk_linea_alba">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>linea alba</string></property>
      <property name="tags" stdset="0"><string>linea alba</string></property>
     </widget>
-   </item>
-   <item row="5" column="2">
+ 
+  </item>
+  <item row="4" column="2">
     <widget class="QPushButton" name="chk_pussy">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pussy</string></property>
@@ -134,8 +150,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_pussy_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="6" column="2">
+ 
+  </item>
+  <item row="4" column="3">
     <widget class="QPushButton" name="chk_penis">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>penis</string></property>
@@ -143,8 +160,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_penis_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="4" column="3">
+ 
+  </item>
+  <item row="4" column="4">
     <widget class="QPushButton" name="chk_stomach">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>stomach</string></property>
@@ -152,8 +170,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_stomach_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="5" column="3">
+ 
+  </item>
+  <item row="5" column="0">
     <widget class="QPushButton" name="chk_testicles">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>testicles</string></property>
@@ -161,8 +180,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_testicles_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="6" column="3">
+ 
+  </item>
+  <item row="5" column="1">
     <widget class="QPushButton" name="chk_uterus">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>uterus</string></property>
@@ -170,21 +190,24 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_uterus_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="7" column="0" colspan="4">
+ 
+  </item>
+  <item row="5" column="0" colspan="5">
     <widget class="QLabel" name="lbl_group_7">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Appendages</string></property>
     </widget>
-   </item>
-   <item row="8" column="0">
+ 
+  </item>
+  <item row="6" column="0">
     <widget class="QPushButton" name="chk_biceps">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>biceps</string></property>
      <property name="tags" stdset="0"><string>biceps</string></property>
     </widget>
-   </item>
-   <item row="9" column="0">
+ 
+  </item>
+  <item row="6" column="1">
     <widget class="QPushButton" name="chk_feet">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>feet</string></property>
@@ -192,8 +215,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_feet_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="8" column="1">
+ 
+  </item>
+  <item row="6" column="2">
     <widget class="QPushButton" name="chk_knees">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>knees</string></property>
@@ -201,8 +225,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_knees_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="9" column="1">
+ 
+  </item>
+  <item row="6" column="3">
     <widget class="QPushButton" name="chk_arms">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arms</string></property>
@@ -210,15 +235,17 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_arms_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="8" column="2">
+ 
+  </item>
+  <item row="6" column="4">
     <widget class="QPushButton" name="chk_palms">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>palms</string></property>
      <property name="tags" stdset="0"><string>palms</string></property>
     </widget>
-   </item>
-   <item row="9" column="2">
+ 
+  </item>
+  <item row="7" column="0">
     <widget class="QPushButton" name="chk_legs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>legs</string></property>
@@ -226,8 +253,9 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_legs_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
-   <item row="8" column="3">
+ 
+  </item>
+  <item row="7" column="1">
     <widget class="QPushButton" name="chk_thighs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>thighs</string></property>
@@ -235,7 +263,15 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/body_parts_thighs_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-   </item>
+ 
+  </item>
+  <item row="7" column="2">
+    <widget class="QPushButton" name="chk_midriff">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>midriff</string></property>
+     <property name="tags" stdset="0"><string>midriff</string></property>
+    </widget>
+  </item>
   </layout>
  </widget>
  <resources/>
