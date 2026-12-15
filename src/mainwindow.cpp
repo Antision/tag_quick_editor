@@ -5,6 +5,11 @@
 #include "picturefilecaptionsource.h"
 #include "tagviewhost.h"
 #include "decorationeditorpage.h"
+#include "wikieditorpage.h"
+#include "wikistore.h"
+#include "wikiservice.h"
+#include "wikiwindow.h"
+#include "wikitext.h"
 #include "settingsdialog.h"
 #include "connectivityoverlay.h"
 #include "teselectiontaglist.h"
@@ -44,6 +49,8 @@
 #include <QResizeEvent>
 #include <QScreen>
 #include <QGuiApplication>
+
+#include <memory>
 
 QWidget* global_window;
 namespace {
@@ -99,6 +106,7 @@ public:
         case VK_RIGHT: key = Qt::Key_Right; break;
         case 'C':      if (ctrl) key = Qt::Key_C; break;
         case 'V':      if (ctrl) key = Qt::Key_V; break;
+        case 'F':      if (shift) key = Qt::Key_F; break;
         default: break;
         }
         if (!key)
@@ -201,11 +209,29 @@ bool editTagDecorations(QWidget* parent,const QString& seedTag)
     return true;
 }
 
+void openTagWikiManager(QWidget* parent,const QString& seedTag)
+{
+    Q_UNUSED(parent);
+    if(auto* window=dynamic_cast<MainWindow*>(global_window))
+        window->openWikiManager(seedTag);
+}
+
+void refreshWikiTagChips()
+{
+    if(auto* window=dynamic_cast<MainWindow*>(global_window))
+        window->refreshWikiChips();
+}
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    // The persistent wiki records live next to tag.tag; load them before the
+    // editor list reads its first picture.
+    WikiStore::instance().load();
+    connect(&WikiService::instance(),&WikiService::busyChanged,
+            this,&MainWindow::setWikiEditorFetching);
 
     // The log window is created first so that everything logged from here on
     // (including the tag list loading) is visible to the user.
@@ -309,6 +335,20 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(ui->taglist,&TagListView::mergeActivateRequested,
             this,&MainWindow::onMergeActivateRequested);
+    connect(ui->taglist,&TagListView::wikiFetchRequested,this,
+            [this](bool full){
+        fetchWikiForTags(ui->taglist->selectedTagTexts(),full);
+    });
+    connect(ui->taglist,&TagListView::wikiChipClicked,this,
+            [this](teTag* core,const QString& chipId){
+        if(!core)
+            return;
+        const QString tag=static_cast<QString>(*core);
+        if(chipId==QStringLiteral("wiki:more"))
+            openWikiManager(tag);
+        else
+            openWikiForTag(tag);
+    });
     // A merge the user triggers after computeStates() (an edit, a Tab merge)
     // writes a record but no chip; reclassify the rows it touched.
     if (auto* model = ui->taglist->tagModel()) {
@@ -379,6 +419,9 @@ MainWindow::MainWindow(QWidget *parent)
         // usual reason to open this dialog is "this tag needs an icon".
         const std::shared_ptr<teTag> current=ui->taglist->currentCore();
         editTagDecorations(this,current?static_cast<QString>(*current):QString());
+    });
+    connect(ui->actionTag_Wiki,&QAction::triggered,this,[this]{
+        openWikiManager(QString());
     });
     connect(ui->actionAbout_Qt,&QAction::triggered,this,[this]{
         // 不用 QMessageBox::aboutQt():它是静态的,套不上单独的样式,而主窗口的
@@ -669,6 +712,8 @@ MainWindow::MainWindow(QWidget *parent)
         // Last on purpose (MARK-07): it has no tag controls, it only explains
         // where the painting-time decoration rules come from.
         ,new DecorationEditorPage{ui->taglist,QStringLiteral("decorations")}
+        // WIKI-01: the alias pills on the tag rows; its title opens the manager.
+        ,new WikiEditorPage{ui->taglist,QStringLiteral("wiki")}
     };
     extern int nsfwMode;
     ui->editorlist->loadEditors(allEditors,&editorlistlayout);
@@ -691,6 +736,7 @@ MainWindow::MainWindow(QWidget *parent)
     // 小三角,深色主题下看不见。只给它滚动条那一份(箭头 + 滑块),列表本身的
     // 边框/字号不动。
     ui->taglist->setStyleSheet(teStyle::scrollbar());
+    ui->taglist->setWikiActionsVisible(true);
     ui->editorlist->connectTaglistWidget(ui->taglist);
     // The pool gets the view as its parking parent (the view is the widget; the
     // controller is a plain QObject now). It no longer needs a layout: pooled
@@ -777,6 +823,106 @@ void MainWindow::onTagEditPopupToggled(bool on)
     for(TagListView* view: findChildren<TagListView*>())
         view->setEditPopupAlways(on);
     save_config();
+}
+
+void MainWindow::fetchWikiForTags(const QStringList& tags,bool fullPage)
+{
+    QStringList unique;
+    for(const QString& raw:tags){
+        const QString tag=raw.trimmed();
+        if(tag.isEmpty())
+            continue;
+        bool seen=false;
+        for(const QString& existing:unique)
+            if(existing.compare(tag,Qt::CaseInsensitive)==0){
+                seen=true;
+                break;
+            }
+        if(!seen)
+            unique.append(tag);
+    }
+    if(unique.isEmpty())
+        return;
+    const bool single=unique.size()==1;
+    // Cached page mode: "fetch wiki" is also the way to reopen it, so a page
+    // that is already on disk / in memory is shown without another request.
+    if(fullPage&&single&&wikiSettings.cacheMode!=WikiCacheMode::Off
+       &&WikiStore::instance().hasCachedPage(unique.first())){
+        openWikiForTag(unique.first());
+        return;
+    }
+    const auto remaining=std::make_shared<int>(int(unique.size()));
+    const auto anyOk=std::make_shared<bool>(false);
+    for(const QString& tag:unique){
+        WikiService::instance().fetch(tag,fullPage,
+            [this,tag,fullPage,single,remaining,anyOk]
+            (bool ok,const WikiFetchResult&,const QString& error){
+            if(ok){
+                *anyOk=true;
+                telog(QStringLiteral("[wiki] %1: %2")
+                          .arg(fullPage?QStringLiteral("fetched"):QStringLiteral("fetched aliases"),tag));
+                refreshWikiChips();
+                if(wikiManager&&wikiManager->isVisible()&&!wikiManager->isDirty())
+                    wikiManager->reload();
+                if(single){
+                    if(fullPage)
+                        openWikiForTag(tag);
+                    else
+                        openWikiManager(tag);
+                }
+            }else{
+                telog(QStringLiteral("[wiki] fetch failed for %1: %2").arg(tag,error));
+                if(global_window)
+                    createFloatingLabel(global_window,
+                                        QStringLiteral("Wiki fetch failed: %1").arg(error));
+            }
+            if(--*remaining==0&&!single&&*anyOk)
+                openWikiManager(QString());
+        });
+    }
+}
+
+void MainWindow::openWikiForTag(const QString& tag,bool forceRefresh)
+{
+    if(!wikiBrowser)
+        wikiBrowser=new WikiBrowserWindow(this);
+    wikiBrowser->openTag(tag,forceRefresh);
+    wikiBrowser->raiseWindow();
+}
+
+void MainWindow::openWikiManager(const QString& seedTag)
+{
+    if(!wikiManager){
+        wikiManager=new WikiManagerWindow(this,seedTag);
+    }else{
+        if(!wikiManager->isDirty())
+            wikiManager->reload();
+        if(!seedTag.trimmed().isEmpty())
+            wikiManager->selectTag(seedTag);
+    }
+    wikiManager->show();
+    wikiManager->raise();
+    wikiManager->activateWindow();
+}
+
+void MainWindow::refreshWikiChips()
+{
+    if(!ui||!ui->editorlist)
+        return;
+    for(teEditor* editor:ui->editorlist->editorlist){
+        if(auto* page=dynamic_cast<WikiEditorPage*>(editor))
+            page->refreshChips();
+    }
+}
+
+void MainWindow::setWikiEditorFetching(bool busy)
+{
+    if(!ui||!ui->editorlist)
+        return;
+    for(teEditor* editor:ui->editorlist->editorlist){
+        if(auto* page=dynamic_cast<WikiEditorPage*>(editor))
+            page->setFetching(busy);
+    }
 }
 
 // 窗口没有真正的非矩形形状(无 mask),menubar 的 border-radius 只作用于
@@ -1684,6 +1830,24 @@ bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
         return false;
     const int key = event->key();
     const Qt::KeyboardModifiers mods = event->modifiers();
+    if(key==Qt::Key_F&&mods==Qt::ShiftModifier){
+        if(auto* single=qobject_cast<TagListView*>(keyboardTargetList())){
+            fetchWikiForTags(single->selectedTagTexts(),true);
+            return true;
+        }
+        return false;
+    }
+    if((key==Qt::Key_W||key==Qt::Key_D)
+       &&(mods==Qt::ControlModifier||mods==Qt::ShiftModifier)){
+        if(auto* single=qobject_cast<TagListView*>(keyboardTargetList())){
+            if(key==Qt::Key_W)
+                single->tagInsertAbove();
+            else
+                single->tagErase();
+            return true;
+        }
+        return false;
+    }
     if (key == Qt::Key_Left || key == Qt::Key_Right) {
         // Plain arrows only: Ctrl+Left and friends stay with whoever wants them.
         if (mods & ~Qt::KeypadModifier)
@@ -2139,6 +2303,9 @@ MainWindow::~MainWindow()
     teSetLogTarget({});
 
     save_config();
+    WikiStore::instance().save();
+    if(wikiSettings.clearCacheOnExit)
+        WikiStore::instance().clearDiskCache();
     // The overlay watches the splitter and the page columns: it has to go before
     // the ui does, or its timer and its application wide filter would reach freed
     // widgets.

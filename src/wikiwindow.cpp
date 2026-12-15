@@ -1,0 +1,1203 @@
+#include "wikiwindow.h"
+#include "animations.h"
+#include "danbooruclient.h"
+#include "fonts.h"
+#include "func.h"
+#include "litemessage.h"
+#include "log.h"
+#include "mainwindow.h"
+#include "menustyle.h"
+#include "svgicon.h"
+#include "wikiservice.h"
+#include "wikitext.h"
+
+#include <QAction>
+#include <QCheckBox>
+#include <QCloseEvent>
+#include <QComboBox>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileDialog>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
+#include <QMenu>
+#include <QPushButton>
+#include <QScrollBar>
+#include <QShortcut>
+#include <QSignalBlocker>
+#include <QSplitter>
+#include <QTabWidget>
+#include <QTextDocument>
+#include <QUrl>
+#include <QVBoxLayout>
+
+#include <algorithm>
+#include <memory>
+
+// ---------------------------------------------------------------- render view
+
+WikiRenderView::WikiRenderView(QWidget* parent)
+    :QTextBrowser(parent)
+{
+    setOpenLinks(false);
+    setOpenExternalLinks(false);
+    setFrameShape(QFrame::NoFrame);
+    setStyleSheet(QStringLiteral(
+        "QTextBrowser{background-color:rgb(14,14,14);color:#f0f0f0;"
+        "border:none;padding:6px;}"));
+    QPalette pal=palette();
+    pal.setColor(QPalette::Base,QColor(14,14,14));
+    pal.setColor(QPalette::Text,QColor(240,240,240));
+    pal.setColor(QPalette::Link,QColor(125,220,159));
+    setPalette(pal);
+    setFont(QFont(appFontFamily(),12));
+    connect(this,&QTextBrowser::anchorClicked,this,[this](const QUrl& url){
+        if(m_linkHandler)
+            m_linkHandler(url);
+    });
+}
+
+void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
+{
+    const int scroll=verticalScrollBar()->value();
+    m_images=page.images;
+    QString header;
+    if(!page.title.isEmpty()){
+        header+=QStringLiteral("<h1 style=\"color:#56c8ff;\">%1</h1>")
+                    .arg(page.title.toHtmlEscaped());
+        if(!page.aliases.isEmpty()){
+            header+=QStringLiteral("<p>");
+            for(const QString& alias:page.aliases){
+                header+=QStringLiteral(
+                    "<span style=\"background-color:#173d3e;color:#9dfda7;\">"
+                    "&nbsp;%1&nbsp;</span>&nbsp;").arg(alias.toHtmlEscaped());
+            }
+            header+=QStringLiteral("</p>");
+        }
+    }
+    setHtml(wikitools::wrapPageHtml(header+page.html));
+    document()->setBaseUrl(QUrl(page.baseUrl.isEmpty()
+                                    ?QStringLiteral("https://danbooru.donmai.us/")
+                                    :page.baseUrl));
+    verticalScrollBar()->setValue(keepScroll?scroll:0);
+}
+
+void WikiRenderView::setMessage(const QString& message)
+{
+    m_images.clear();
+    setHtml(wikitools::wrapPageHtml(
+        QStringLiteral("<p>%1</p>").arg(message.toHtmlEscaped())));
+}
+
+void WikiRenderView::setLinkHandler(std::function<void(const QUrl&)> handler)
+{
+    m_linkHandler=std::move(handler);
+}
+
+QVariant WikiRenderView::loadResource(int type,const QUrl& name)
+{
+    if(type==QTextDocument::ImageResource&&name.scheme()==QStringLiteral("wikiimg")){
+        QString file=name.path();
+        if(file.startsWith(QLatin1Char('/')))
+            file.remove(0,1);
+        if(file.isEmpty())
+            file=name.host();
+        if(file.isEmpty())
+            return QVariant();
+        const QImage image=m_images.value(file);
+        if(image.isNull())
+            return QVariant();
+        constexpr int maxWidth=560;
+        if(image.width()>maxWidth)
+            return QVariant(image.scaledToWidth(maxWidth,Qt::SmoothTransformation));
+        return QVariant(image);
+    }
+    return QTextBrowser::loadResource(type,name);
+}
+
+// ---------------------------------------------------------------- browser
+
+WikiBrowserWindow::WikiBrowserWindow(QWidget* parent)
+    :LiteWindow(parent)
+{
+    setWindowTitle(QStringLiteral("Tag Wiki"));
+    setGeometryKey(QStringLiteral("wikiBrowser"));
+    resize(680,760);
+    auto* content=new QWidget;
+    content->setObjectName(QStringLiteral("litewindowContent"));
+    auto* layout=new QVBoxLayout(content);
+    layout->setContentsMargins(4,4,4,4);
+    layout->setSpacing(3);
+
+    auto* toolbar=new QHBoxLayout;
+    toolbar->setContentsMargins(0,0,0,0);
+    m_refreshButton=new QPushButton(QStringLiteral("Refresh"),content);
+    m_refreshButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/refresh-cw.svg"),QSize(14,14)));
+    m_refreshButton->setToolTip(QStringLiteral("Fetch this tag's wiki page from Danbooru again"));
+    toolbar->addWidget(m_refreshButton);
+    toolbar->addStretch();
+    layout->addLayout(toolbar);
+
+    m_tabs=new QTabWidget(content);
+    m_tabs->setTabsClosable(true);
+    m_tabs->setMovable(true);
+    m_tabs->setDocumentMode(true);
+    m_tabs->setStyleSheet(QStringLiteral(
+        "QTabWidget::pane{border:1px solid #3a3a3a;background:rgb(14,14,14);}"
+        "QTabBar{background:rgb(18,18,18);}"
+        "QTabBar::tab{background:rgb(28,28,28);color:#d0d0d0;padding:5px 14px;"
+        "border:1px solid #3a3a3a;border-bottom:none;margin-right:1px;}"
+        "QTabBar::tab:selected{background:rgb(14,14,14);color:white;"
+        "border-top:1px solid #00b059;}"
+        "QTabBar::tab:hover{color:white;}"));
+    layout->addWidget(m_tabs,1);
+    setContentWidget(content);
+    setStyleSheet(QStringLiteral(
+        "QWidget#litewindowContent{background-color:rgb(14,14,14);}"
+        "QPushButton{color:white;border:1px solid #4c399e;background:transparent;"
+        "padding:3px 12px;border-radius:3px;}"
+        "QPushButton:hover{background:rgba(177,100,255,60);}"
+        "QToolTip{background-color:rgb(27,27,27);color:white;border:1px solid #4c399e;}"));
+
+    connect(m_refreshButton,&QPushButton::clicked,this,&WikiBrowserWindow::refreshCurrent);
+    connect(m_tabs,&QTabWidget::tabCloseRequested,this,[this](int index){
+        QWidget* page=m_tabs->widget(index);
+        m_tabs->removeTab(index);
+        if(page)
+            page->deleteLater();
+        if(m_tabs->count()==0)
+            close();
+    });
+    connect(m_tabs,&QTabWidget::currentChanged,this,[this](int index){
+        QWidget* page=m_tabs->widget(index);
+        const QString tag=page?page->property("wikiTagName").toString():QString();
+        setWindowTitle(tag.isEmpty()?QStringLiteral("Tag Wiki")
+                                    :QStringLiteral("Tag Wiki - ")+tag);
+    });
+    connect(this,&LiteWindow::closed,this,&WikiBrowserWindow::clearTabs);
+}
+
+void WikiBrowserWindow::clearTabs()
+{
+    while(m_tabs->count()>0){
+        QWidget* page=m_tabs->widget(0);
+        m_tabs->removeTab(0);
+        if(page)
+            page->deleteLater();
+    }
+}
+
+int WikiBrowserWindow::tabForTag(const QString& tag) const
+{
+    const QString key=wikiKey(tag);
+    for(int i=0;i<m_tabs->count();++i)
+        if(m_tabs->widget(i)&&m_tabs->widget(i)->property("wikiTagKey").toString()==key)
+            return i;
+    return -1;
+}
+
+int WikiBrowserWindow::addTab(const QString& label,QWidget* page,const QString& tag)
+{
+    if(page){
+        page->setProperty("wikiTagKey",wikiKey(tag));
+        page->setProperty("wikiTagName",tag);
+    }
+    const int index=m_tabs->addTab(page,label);
+    m_tabs->setCurrentIndex(index);
+    return index;
+}
+
+void WikiBrowserWindow::raiseWindow()
+{
+    show();
+    raise();
+    activateWindow();
+}
+
+void WikiBrowserWindow::openTag(const QString& tag,bool forceFetch)
+{
+    const QString clean=tag.trimmed();
+    if(clean.isEmpty())
+        return;
+    const int existing=tabForTag(clean);
+    if(existing>=0){
+        m_tabs->setCurrentIndex(existing);
+        raiseWindow();
+        if(forceFetch)
+            refreshCurrent();
+        return;
+    }
+    auto* view=new WikiRenderView;
+    view->setLinkHandler([this](const QUrl& url){ openUrl(url); });
+    if(!forceFetch&&WikiStore::instance().hasCachedPage(clean)){
+        WikiCachedPage page;
+        if(WikiStore::instance().loadCachedPage(clean,&page)){
+            addTab(clean,view,clean);
+            showPage(view,page);
+            raiseWindow();
+            return;
+        }
+    }
+    view->setMessage(QStringLiteral("Loading the wiki page for \"%1\"...").arg(clean));
+    addTab(clean,view,clean);
+    raiseWindow();
+    fetchForView(clean,view,{},false);
+}
+
+void WikiBrowserWindow::fetchForView(const QString& tag,QPointer<WikiRenderView> view,
+                                     const QHash<QString,QImage>& knownImages,bool keepOnError)
+{
+    QPointer<WikiBrowserWindow> self(this);
+    WikiService::instance().fetch(tag,true,
+        [self,view,tag,keepOnError](bool ok,const WikiFetchResult& result,const QString& error){
+        if(!self||!view)
+            return;
+        if(ok){
+            if(result.hasPage)
+                self->showPage(view,result.page);
+            else if(!result.record.pageHtml.isEmpty()){
+                WikiCachedPage page=WikiStore::instance().makePage(result.record);
+                if(page.isValid())
+                    self->showPage(view,page);
+                else
+                    view->setMessage(QStringLiteral("Danbooru has no wiki page for \"%1\".").arg(tag));
+            }else{
+                view->setMessage(QStringLiteral("Danbooru has no wiki page for \"%1\".").arg(tag));
+            }
+            refreshWikiTagChips();
+        }else if(!keepOnError){
+            view->setMessage(QStringLiteral("Could not load the wiki page for \"%1\":\n%2")
+                                 .arg(tag,error));
+        }else if(global_window){
+            createFloatingLabel(global_window,
+                                QStringLiteral("Wiki refresh failed: %1").arg(error));
+            telog(QStringLiteral("[wiki] refresh failed for %1: %2").arg(tag,error));
+        }
+    },knownImages);
+}
+
+void WikiBrowserWindow::showPage(QPointer<WikiRenderView> view,const WikiCachedPage& page)
+{
+    if(!view)
+        return;
+    view->setPage(page);
+    loadMissingImages(view,page);
+}
+
+void WikiBrowserWindow::loadMissingImages(QPointer<WikiRenderView> view,WikiCachedPage page)
+{
+    if(!view||!wikiSettings.fetchImages)
+        return;
+    QStringList missing;
+    for(auto it=page.tokenUrls.constBegin();it!=page.tokenUrls.constEnd();++it)
+        if(!page.images.contains(it.key()))
+            missing.append(it.key());
+    if(missing.isEmpty())
+        return;
+    struct State {
+        int remaining=0;
+        WikiCachedPage page;
+    };
+    auto state=std::make_shared<State>();
+    state->page=page;
+    state->remaining=int(missing.size());
+    QPointer<WikiBrowserWindow> self(this);
+    for(const QString& token:missing){
+        WikiService::instance().ensureImage(token,page.tokenUrls.value(token),
+            [self,view,state,token](const QImage& image){
+            if(!image.isNull())
+                state->page.images.insert(token,image);
+            if(--state->remaining==0&&self&&view)
+                view->setPage(state->page,true);
+        });
+    }
+}
+
+void WikiBrowserWindow::refreshCurrent()
+{
+    const int index=m_tabs->currentIndex();
+    if(index<0)
+        return;
+    QWidget* page=m_tabs->widget(index);
+    if(!page)
+        return;
+    const QString tag=page->property("wikiTagName").toString();
+    if(tag.isEmpty()){
+        const QString webUrl=page->property("wikiWebUrl").toString();
+        if(!webUrl.isEmpty())
+            if(auto* webView=qobject_cast<WikiRenderView*>(page))
+                loadWebTab(webView,QUrl(webUrl),true);
+        return;
+    }
+    auto* view=qobject_cast<WikiRenderView*>(page);
+    if(!view)
+        return;
+    const QHash<QString,QImage> known=view->images();
+    fetchForView(tag,view,known,true);
+}
+
+void WikiBrowserWindow::openUrl(const QUrl& url)
+{
+    if(!url.isValid())
+        return;
+    if(url.scheme()==QStringLiteral("wikiimg"))
+        return;
+    const QString tag=wikitools::wikiTagFromUrl(url);
+    if(!tag.isEmpty()){
+        openWikiUrl(tag);
+        return;
+    }
+    addWebTab(url);
+}
+
+void WikiBrowserWindow::openWikiUrl(const QString& title)
+{
+    bool numeric=false;
+    title.toLongLong(&numeric);
+    if(!numeric){
+        openTag(title);
+        return;
+    }
+    const QUrl url=DanbooruClient::instance().apiUrl(
+        QStringLiteral("/wiki_pages/%1.json").arg(title));
+    QPointer<WikiBrowserWindow> self(this);
+    DanbooruClient::instance().get(url,
+        [self,title](bool ok,const QByteArray& body,const QString&){
+        if(!self)
+            return;
+        if(ok){
+            const QJsonDocument doc=QJsonDocument::fromJson(body);
+            const QString resolved=doc.object().value(QStringLiteral("title")).toString();
+            if(!resolved.isEmpty()){
+                self->openTag(resolved);
+                return;
+            }
+        }
+        self->openTag(title);
+    });
+}
+
+void WikiBrowserWindow::addWebTab(const QUrl& url)
+{
+    auto* view=new WikiRenderView;
+    view->setLinkHandler([this](const QUrl& next){ openUrl(next); });
+    const QString label=url.host().isEmpty()?url.toString():url.host();
+    addTab(label,view,QString());
+    view->setProperty("wikiWebUrl",url.toString());
+    raiseWindow();
+    loadWebTab(view,url,false);
+}
+
+void WikiBrowserWindow::loadWebTab(QPointer<WikiRenderView> view,const QUrl& url,
+                                   bool keepOnError)
+{
+    if(!view)
+        return;
+    if(!url.isValid()||url.scheme().isEmpty()){
+        view->setMessage(QStringLiteral("Cannot open link: %1").arg(url.toString()));
+        return;
+    }
+    if(url.scheme()!=QStringLiteral("http")&&url.scheme()!=QStringLiteral("https")){
+        QDesktopServices::openUrl(url);
+        return;
+    }
+    if(!keepOnError)
+        view->setMessage(QStringLiteral("Loading %1...").arg(url.toString()));
+    QPointer<WikiBrowserWindow> self(this);
+    DanbooruClient::instance().get(url,
+        [self,view,url,keepOnError](bool ok,const QByteArray& body,const QString& error){
+        if(!self||!view)
+            return;
+        if(!ok){
+            if(!keepOnError)
+                view->setMessage(QStringLiteral("Could not load %1:\n%2")
+                                     .arg(url.toString(),error));
+            else if(global_window)
+                createFloatingLabel(global_window,
+                                    QStringLiteral("Page refresh failed: %1").arg(error));
+            return;
+        }
+        QString html=QString::fromUtf8(body);
+        if(html.contains(QStringLiteral("<body"),Qt::CaseInsensitive))
+            html=wikitools::bodyInnerHtml(html);
+        html=wikitools::sanitizeHtml(html);
+        WikiCachedPage page;
+        page.html=html;
+        page.baseUrl=url.toString();
+        view->setPage(page);
+    });
+}
+
+// ---------------------------------------------------------------- manager
+
+WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
+    :LiteWindow(parent)
+{
+    setWindowTitle(QStringLiteral("Tag Wiki"));
+    setGeometryKey(QStringLiteral("wikiManager"));
+    resize(940,760);
+    auto* content=new QWidget;
+    content->setObjectName(QStringLiteral("wikiManagerContent"));
+    auto* layout=new QVBoxLayout(content);
+    layout->setContentsMargins(10,10,10,10);
+    layout->setSpacing(8);
+
+    auto* cacheGroup=new QGroupBox(QStringLiteral("Thumbnail cache"),content);
+    auto* cacheForm=new QFormLayout(cacheGroup);
+    auto* hint=new QLabel(
+        QStringLiteral("Only thumbnails are stored here (under <folder>/wiki/thumbs). "
+                       "Aliases, definitions and the full page HTML always live in wiki.json "
+                       "next to tag.tag."),cacheGroup);
+    hint->setWordWrap(true);
+    cacheForm->addRow(hint);
+    m_cacheMode=new QComboBox(cacheGroup);
+    m_cacheMode->addItem(QStringLiteral("Save thumbnails to disk"));
+    m_cacheMode->addItem(QStringLiteral("Keep thumbnails in memory only"));
+    m_cacheMode->addItem(QStringLiteral("Fetch thumbnails every time"));
+    cacheForm->addRow(QStringLiteral("Thumbnails"),m_cacheMode);
+    auto* dirRow=new QHBoxLayout;
+    m_cacheDir=new QLineEdit(cacheGroup);
+    m_browse=new QPushButton(QStringLiteral("Browse…"),cacheGroup);
+    dirRow->addWidget(m_cacheDir,1);
+    dirRow->addWidget(m_browse);
+    cacheForm->addRow(QStringLiteral("Thumbnail cache folder"),dirRow);
+    m_fetchImages=new QCheckBox(QStringLiteral("Download thumbnails for example images"),cacheGroup);
+    m_clearOnExit=new QCheckBox(QStringLiteral("Clear the disk thumbnail cache on exit"),cacheGroup);
+    cacheForm->addRow(m_fetchImages);
+    cacheForm->addRow(m_clearOnExit);
+    auto* danbooruRow=new QHBoxLayout;
+    m_userId=new QLineEdit(cacheGroup);
+    m_userId->setPlaceholderText(QStringLiteral("Danbooru user id"));
+    m_apiKey=new QLineEdit(cacheGroup);
+    m_apiKey->setPlaceholderText(QStringLiteral("API key (optional)"));
+    m_apiKey->setEchoMode(QLineEdit::Password);
+    danbooruRow->addWidget(new QLabel(QStringLiteral("User id"),cacheGroup));
+    danbooruRow->addWidget(m_userId,1);
+    danbooruRow->addWidget(new QLabel(QStringLiteral("API key"),cacheGroup));
+    danbooruRow->addWidget(m_apiKey,2);
+    cacheForm->addRow(danbooruRow);
+    m_proxy=new QLineEdit(cacheGroup);
+    m_proxy->setPlaceholderText(QStringLiteral("http://host:port  (empty = system proxy)"));
+    cacheForm->addRow(QStringLiteral("Proxy"),m_proxy);
+    auto* authHint=new QLabel(
+        QStringLiteral("No login or browser cookies are needed for public Danbooru reads. "
+                       "The user id is only part of the required User-Agent; the API key is optional."),
+        cacheGroup);
+    authHint->setWordWrap(true);
+    cacheForm->addRow(authHint);
+    auto* clearButton=new QPushButton(QStringLiteral("Clear cached thumbnails"),cacheGroup);
+    cacheForm->addRow(clearButton);
+    layout->addWidget(cacheGroup);
+
+    auto* addRow=new QHBoxLayout;
+    m_addInput=new QLineEdit(content);
+    m_addInput->setPlaceholderText(QStringLiteral("Tag, Danbooru wiki URL or web page URL to cache…"));
+    m_addButton=new QPushButton(QStringLiteral("Cache wiki"),content);
+    addRow->addWidget(m_addInput,1);
+    addRow->addWidget(m_addButton);
+    layout->addLayout(addRow);
+
+    m_filter=new QLineEdit(content);
+    m_filter->setPlaceholderText(QStringLiteral("Filter stored tags…"));
+    layout->addWidget(m_filter);
+
+    auto* splitter=new QSplitter(Qt::Horizontal,content);
+    auto* tagPanel=new QWidget(splitter);
+    auto* tagLayout=new QVBoxLayout(tagPanel);
+    tagLayout->setContentsMargins(0,0,0,0);
+    tagLayout->addWidget(new QLabel(QStringLiteral("Stored wiki tags (Del delete, F5 refetch, "
+                                                   "Ctrl+A select all)"),tagPanel));
+    m_tagList=new QListWidget(tagPanel);
+    m_tagList->setObjectName(QStringLiteral("wikiTagList"));
+    tagLayout->addWidget(m_tagList,1);
+
+    auto* aliasPanel=new QWidget(splitter);
+    auto* aliasLayout=new QVBoxLayout(aliasPanel);
+    aliasLayout->setContentsMargins(0,0,0,0);
+    aliasLayout->addWidget(new QLabel(QStringLiteral("Aliases shown after this tag "
+                                                     "(double-click to edit)"),aliasPanel));
+    m_aliasList=new QListWidget(aliasPanel);
+    m_aliasList->setObjectName(QStringLiteral("wikiAliasList"));
+    aliasLayout->addWidget(m_aliasList,1);
+    auto* aliasAddRow=new QHBoxLayout;
+    m_aliasInput=new QLineEdit(aliasPanel);
+    m_aliasInput->setPlaceholderText(QStringLiteral("Add an alias…"));
+    m_addAliasButton=new QPushButton(QStringLiteral("Add alias"),aliasPanel);
+    m_deleteAliasButton=new QPushButton(QStringLiteral("Delete alias"),aliasPanel);
+    aliasAddRow->addWidget(m_aliasInput,1);
+    aliasAddRow->addWidget(m_addAliasButton);
+    aliasAddRow->addWidget(m_deleteAliasButton);
+    aliasLayout->addLayout(aliasAddRow);
+
+    splitter->addWidget(tagPanel);
+    splitter->addWidget(aliasPanel);
+    splitter->setStretchFactor(0,1);
+    splitter->setStretchFactor(1,1);
+    splitter->setSizes({300,520});
+    layout->addWidget(splitter,1);
+
+    auto* bottom=new QHBoxLayout;
+    m_status=new QLabel(content);
+    m_status->setWordWrap(true);
+    bottom->addWidget(m_status,1);
+    m_saveCloseButton=new QPushButton(QStringLiteral("Save and Close"),content);
+    m_closeButton=new QPushButton(QStringLiteral("Close"),content);
+    m_saveCloseButton->setToolTip(QStringLiteral("Save alias and cache changes, then close"));
+    m_closeButton->setToolTip(QStringLiteral("Close without saving"));
+    bottom->addWidget(m_saveCloseButton);
+    bottom->addWidget(m_closeButton);
+    layout->addLayout(bottom);
+    setContentWidget(content);
+
+    setStyleSheet(QStringLiteral(
+        "QWidget#wikiManagerContent{background-color:rgb(14,14,14);}"
+        "QWidget{color:#f0f0f0;}"
+        "QLabel{color:#f0f0f0;background:transparent;}"
+        "QGroupBox{color:white;border:1px solid #4c399e;border-radius:4px;"
+        "margin-top:9px;padding-top:6px;}"
+        "QGroupBox::title{subcontrol-origin:margin;left:8px;padding:0 4px;}"
+        "QLineEdit{background-color:rgb(35,35,35);color:white;"
+        "border:1px solid #4c399e;border-radius:3px;padding:3px 6px;}"
+        "QComboBox{background-color:rgb(35,35,35);color:white;"
+        "border:1px solid #4c399e;border-radius:3px;padding:3px 6px;}"
+        "QComboBox QAbstractItemView{background-color:rgb(35,35,35);color:white;"
+        "selection-background-color:#3d258f;}"
+        "QPushButton{color:white;border:1px solid #4c399e;background:transparent;"
+        "padding:4px 14px;border-radius:3px;}"
+        "QPushButton:hover{background:rgba(177,100,255,60);}"
+        "QPushButton:disabled{color:#777;border-color:#555;}"
+        "QListWidget#wikiTagList{background-color:#000;color:white;"
+        "border:1px solid #4c399e;outline:none;}"
+        "QListWidget#wikiTagList::item{background-color:#000;color:white;"
+        "border:1px solid #43367b;padding:3px 5px;margin:0px;}"
+        "QListWidget#wikiTagList::item:hover{border:1px solid #b288ff;}"
+        "QListWidget#wikiTagList::item:selected{background-color:#1a5759;"
+        "border:1px solid #109452;color:white;}"
+        "QListWidget#wikiTagList::item:selected:!active{background-color:#173d3e;"
+        "border:1px solid #2a6b45;color:white;}"
+        "QListWidget#wikiAliasList{background-color:rgb(16,16,16);color:white;"
+        "border:1px solid #4c399e;outline:none;alternate-background-color:rgb(21,21,21);}"
+        "QListWidget#wikiAliasList::item{padding:4px 6px;border-bottom:1px solid #252525;}"
+        "QListWidget#wikiAliasList::item:hover{background-color:#173d3e;}"
+        "QListWidget#wikiAliasList::item:selected{background-color:#1a5759;"
+        "border:1px solid #109452;color:white;}"
+        "QCheckBox{color:#f0f0f0;}"));
+
+    m_tagList->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_tagList->setEditTriggers(QAbstractItemView::NoEditTriggers);
+    m_tagList->setMouseTracking(true);
+    m_tagList->viewport()->setMouseTracking(true);
+    m_tagList->setContextMenuPolicy(Qt::CustomContextMenu);
+    m_aliasList->setSelectionMode(QAbstractItemView::ExtendedSelection);
+    m_aliasList->setEditTriggers(QAbstractItemView::DoubleClicked|QAbstractItemView::EditKeyPressed);
+    m_aliasList->setMouseTracking(true);
+    m_aliasList->viewport()->setMouseTracking(true);
+    m_aliasList->setContextMenuPolicy(Qt::CustomContextMenu);
+
+    m_settings=wikiSettings;
+    fillSettingsUi();
+    m_records=WikiStore::instance().records();
+    m_editedKeys.clear();
+    fillTags();
+    if(!seedTag.trimmed().isEmpty())
+        selectTag(seedTag);
+
+    connect(m_filter,&QLineEdit::textChanged,this,[this]{ fillTags(); });
+    connect(m_tagList,&QListWidget::currentRowChanged,this,[this](int){ loadAliases(); });
+    connect(m_tagList,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem*){ openCurrentWiki(); });
+    connect(m_aliasList,&QListWidget::itemChanged,this,[this](QListWidgetItem*){
+        if(m_filling)
+            return;
+        syncCurrentRecordFromAliases();
+    });
+    connect(m_aliasInput,&QLineEdit::returnPressed,this,&WikiManagerWindow::addAlias);
+    connect(m_addAliasButton,&QPushButton::clicked,this,&WikiManagerWindow::addAlias);
+    connect(m_deleteAliasButton,&QPushButton::clicked,this,&WikiManagerWindow::deleteSelectedAliases);
+    connect(m_addButton,&QPushButton::clicked,this,&WikiManagerWindow::cacheInput);
+    connect(m_addInput,&QLineEdit::returnPressed,this,&WikiManagerWindow::cacheInput);
+    connect(m_saveCloseButton,&QPushButton::clicked,this,&WikiManagerWindow::saveAndClose);
+    connect(m_closeButton,&QPushButton::clicked,this,&QWidget::close);
+    connect(this,&LiteWindow::closed,this,&WikiManagerWindow::handleClosed);
+
+    connect(m_tagList,&QWidget::customContextMenuRequested,this,&WikiManagerWindow::showTagMenu);
+    connect(m_aliasList,&QWidget::customContextMenuRequested,this,&WikiManagerWindow::showAliasMenu);
+
+    auto* delTags=new QShortcut(QKeySequence::Delete,m_tagList);
+    delTags->setContext(Qt::WidgetShortcut);
+    connect(delTags,&QShortcut::activated,this,&WikiManagerWindow::deleteSelectedTags);
+    auto* allTags=new QShortcut(QKeySequence::SelectAll,m_tagList);
+    allTags->setContext(Qt::WidgetShortcut);
+    connect(allTags,&QShortcut::activated,m_tagList,&QListWidget::selectAll);
+    auto* refetch=new QShortcut(QKeySequence(Qt::Key_F5),this);
+    connect(refetch,&QShortcut::activated,this,&WikiManagerWindow::refetchSelectedTags);
+    auto* delAliases=new QShortcut(QKeySequence::Delete,m_aliasList);
+    delAliases->setContext(Qt::WidgetShortcut);
+    connect(delAliases,&QShortcut::activated,this,&WikiManagerWindow::deleteSelectedAliases);
+    auto* allAliases=new QShortcut(QKeySequence::SelectAll,m_aliasList);
+    allAliases->setContext(Qt::WidgetShortcut);
+    connect(allAliases,&QShortcut::activated,m_aliasList,&QListWidget::selectAll);
+
+    connect(m_cacheMode,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){
+        if(m_filling)
+            return;
+        m_settings.cacheMode=static_cast<WikiCacheMode>(m_cacheMode->currentIndex());
+        updateSettingsEnabled();
+    });
+    connect(m_cacheDir,&QLineEdit::textEdited,this,[this](const QString& text){
+        if(m_filling)
+            return;
+        m_settings.cacheDir=text.trimmed().isEmpty()?QString():QDir::cleanPath(text.trimmed());
+    });
+    connect(m_browse,&QPushButton::clicked,this,[this]{
+        const QString start=m_cacheDir->text().trimmed().isEmpty()
+            ?effectiveWikiCacheDir():m_cacheDir->text().trimmed();
+        const QString dir=QFileDialog::getExistingDirectory(
+            this,QStringLiteral("Thumbnail cache folder"),start);
+        if(dir.isEmpty())
+            return;
+        m_cacheDir->setText(QDir::cleanPath(dir));
+        m_settings.cacheDir=QDir::cleanPath(dir);
+    });
+    connect(m_fetchImages,&QCheckBox::toggled,this,[this](bool on){
+        if(!m_filling)
+            m_settings.fetchImages=on;
+    });
+    connect(m_clearOnExit,&QCheckBox::toggled,this,[this](bool on){
+        if(!m_filling)
+            m_settings.clearCacheOnExit=on;
+    });
+    connect(m_userId,&QLineEdit::textEdited,this,[this](const QString& text){
+        if(!m_filling)
+            m_settings.userId=text.trimmed();
+    });
+    connect(m_apiKey,&QLineEdit::textEdited,this,[this](const QString& text){
+        if(!m_filling)
+            m_settings.apiKey=text.trimmed();
+    });
+    connect(m_proxy,&QLineEdit::textEdited,this,[this](const QString& text){
+        if(!m_filling)
+            m_settings.proxy=text.trimmed();
+    });
+    connect(clearButton,&QPushButton::clicked,this,&WikiManagerWindow::clearCache);
+}
+
+void WikiManagerWindow::fillSettingsUi()
+{
+    m_filling=true;
+    m_cacheMode->setCurrentIndex(int(m_settings.cacheMode));
+    m_cacheDir->setText(m_settings.cacheDir.trimmed().isEmpty()
+                            ?effectiveWikiCacheDir():m_settings.cacheDir.trimmed());
+    m_fetchImages->setChecked(m_settings.fetchImages);
+    m_clearOnExit->setChecked(m_settings.clearCacheOnExit);
+    m_userId->setText(m_settings.userId);
+    m_apiKey->setText(m_settings.apiKey);
+    m_proxy->setText(m_settings.proxy);
+    m_filling=false;
+    updateSettingsEnabled();
+}
+
+void WikiManagerWindow::updateSettingsEnabled()
+{
+    const bool disk=static_cast<WikiCacheMode>(m_cacheMode->currentIndex())==WikiCacheMode::Disk;
+    m_cacheDir->setEnabled(disk);
+    m_browse->setEnabled(disk);
+    m_clearOnExit->setEnabled(disk);
+}
+
+bool WikiManagerWindow::settingsDiffer() const
+{
+    const QString cacheDir=m_settings.cacheDir.trimmed().isEmpty()
+        ?effectiveWikiCacheDir():QDir::cleanPath(m_settings.cacheDir.trimmed());
+    const QString storedCacheDir=wikiSettings.cacheDir.trimmed().isEmpty()
+        ?effectiveWikiCacheDir():QDir::cleanPath(wikiSettings.cacheDir.trimmed());
+    return m_settings.cacheMode!=wikiSettings.cacheMode
+        || cacheDir!=storedCacheDir
+        || m_settings.fetchImages!=wikiSettings.fetchImages
+        || m_settings.clearCacheOnExit!=wikiSettings.clearCacheOnExit
+        || m_settings.userId!=wikiSettings.userId
+        || m_settings.apiKey!=wikiSettings.apiKey
+        || m_settings.proxy!=wikiSettings.proxy;
+}
+
+bool WikiManagerWindow::isDirty() const
+{
+    return !m_editedKeys.isEmpty()||settingsDiffer();
+}
+
+QString WikiManagerWindow::currentTag() const
+{
+    const QListWidgetItem* item=m_tagList->currentItem();
+    return item?item->data(Qt::UserRole).toString():QString();
+}
+
+QStringList WikiManagerWindow::selectedTags() const
+{
+    QStringList tags;
+    for(QListWidgetItem* item:selectedTagItems()){
+        const QString tag=item->data(Qt::UserRole).toString();
+        if(!tag.isEmpty()&&!tags.contains(tag))
+            tags.append(tag);
+    }
+    return tags;
+}
+
+QList<QListWidgetItem*> WikiManagerWindow::selectedTagItems() const
+{
+    QList<QListWidgetItem*> items=m_tagList->selectedItems();
+    if(items.isEmpty()&&m_tagList->currentItem())
+        items.append(m_tagList->currentItem());
+    return items;
+}
+
+QList<QListWidgetItem*> WikiManagerWindow::selectedAliasItems() const
+{
+    QList<QListWidgetItem*> out;
+    for(QListWidgetItem* item:m_aliasList->selectedItems())
+        if(item&&(item->flags()&Qt::ItemIsEnabled))
+            out.append(item);
+    if(out.isEmpty()&&m_aliasList->currentItem()
+       &&(m_aliasList->currentItem()->flags()&Qt::ItemIsEnabled))
+        out.append(m_aliasList->currentItem());
+    return out;
+}
+
+WikiRecord* WikiManagerWindow::workingRecord(const QString& tag)
+{
+    const QString key=wikiKey(tag);
+    for(WikiRecord& record:m_records)
+        if(wikiKey(record.tag)==key)
+            return &record;
+    return nullptr;
+}
+
+const WikiRecord* WikiManagerWindow::workingRecord(const QString& tag) const
+{
+    const QString key=wikiKey(tag);
+    for(const WikiRecord& record:m_records)
+        if(wikiKey(record.tag)==key)
+            return &record;
+    return nullptr;
+}
+
+void WikiManagerWindow::replaceWorkingRecord(const WikiRecord& record)
+{
+    const QString key=wikiKey(record.tag);
+    for(WikiRecord& existing:m_records){
+        if(wikiKey(existing.tag)==key){
+            existing=record;
+            return;
+        }
+    }
+    m_records.append(record);
+}
+
+void WikiManagerWindow::reload()
+{
+    m_records=WikiStore::instance().records();
+    m_editedKeys.clear();
+    m_settings=wikiSettings;
+    fillSettingsUi();
+    fillTags();
+}
+
+void WikiManagerWindow::selectTag(const QString& tag)
+{
+    for(int i=0;i<m_tagList->count();++i){
+        if(m_tagList->item(i)->data(Qt::UserRole).toString().compare(tag,Qt::CaseInsensitive)==0){
+            m_tagList->setCurrentRow(i);
+            return;
+        }
+    }
+    m_filter->clear();
+    for(int i=0;i<m_tagList->count();++i){
+        if(m_tagList->item(i)->data(Qt::UserRole).toString().compare(tag,Qt::CaseInsensitive)==0){
+            m_tagList->setCurrentRow(i);
+            return;
+        }
+    }
+}
+
+void WikiManagerWindow::fillTags()
+{
+    const QString current=currentTag();
+    const QString filter=m_filter->text().trimmed().toLower();
+    int selectRow=-1;
+    {
+        QSignalBlocker blocker(m_tagList);
+        m_tagList->clear();
+        for(const WikiRecord& record:m_records){
+            if(!filter.isEmpty()&&!record.tag.toLower().contains(filter))
+                continue;
+            auto* item=new QListWidgetItem(record.tag,m_tagList);
+            item->setData(Qt::UserRole,record.tag);
+            item->setToolTip(QStringLiteral("%1 aliases · %2 definition characters · %3 images")
+                                 .arg(record.aliases.size())
+                                 .arg(record.definitionDtext.size())
+                                 .arg(record.images.size()));
+        }
+        if(!current.isEmpty()){
+            for(int i=0;i<m_tagList->count();++i)
+                if(m_tagList->item(i)->data(Qt::UserRole).toString()
+                       .compare(current,Qt::CaseInsensitive)==0){
+                    selectRow=i;
+                    break;
+                }
+        }
+        m_tagList->setCurrentRow(selectRow>=0?selectRow:(m_tagList->count()>0?0:-1));
+    }
+    loadAliases();
+}
+
+void WikiManagerWindow::loadAliases()
+{
+    m_filling=true;
+    m_aliasList->clear();
+    const QString tag=currentTag();
+    WikiRecord* record=tag.isEmpty()?nullptr:workingRecord(tag);
+    if(record){
+        for(const QString& alias:record->aliases){
+            auto* item=new QListWidgetItem(alias,m_aliasList);
+            item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable
+                           |Qt::ItemIsEditable|Qt::ItemIsUserCheckable);
+            item->setCheckState(record->shownAliases.contains(alias)?Qt::Checked:Qt::Unchecked);
+        }
+        if(record->aliases.isEmpty()){
+            auto* item=new QListWidgetItem(QStringLiteral("(no aliases)"),m_aliasList);
+            item->setFlags(Qt::NoItemFlags);
+        }
+        m_status->setText(QStringLiteral("%1  ·  %2 aliases  ·  definition %3 chars  ·  "
+                                         "%4 images  ·  fetched %5")
+                              .arg(record->tag)
+                              .arg(record->aliases.size())
+                              .arg(record->definitionDtext.size())
+                              .arg(record->images.size())
+                              .arg(record->fetchedAt));
+    }else{
+        m_status->setText(QStringLiteral("Select a stored tag to edit its aliases."));
+    }
+    const bool hasTag=record!=nullptr;
+    m_aliasInput->setEnabled(hasTag);
+    m_addAliasButton->setEnabled(hasTag);
+    m_deleteAliasButton->setEnabled(hasTag&&record&&!record->aliases.isEmpty());
+    m_filling=false;
+}
+
+void WikiManagerWindow::syncCurrentRecordFromAliases()
+{
+    if(m_filling)
+        return;
+    const QString tag=currentTag();
+    if(tag.isEmpty())
+        return;
+    WikiRecord* record=workingRecord(tag);
+    if(!record)
+        return;
+    QStringList aliases;
+    QStringList shown;
+    for(int i=0;i<m_aliasList->count();++i){
+        QListWidgetItem* item=m_aliasList->item(i);
+        if(!(item->flags()&Qt::ItemIsEnabled))
+            continue;
+        const QString text=item->text().trimmed();
+        if(text.isEmpty()||aliases.contains(text))
+            continue;
+        aliases.append(text);
+        if(item->checkState()==Qt::Checked)
+            shown.append(text);
+    }
+    record->aliases=aliases;
+    record->shownAliases=shown;
+    m_editedKeys.insert(wikiKey(tag));
+}
+
+void WikiManagerWindow::addAlias()
+{
+    const QString tag=currentTag();
+    WikiRecord* record=tag.isEmpty()?nullptr:workingRecord(tag);
+    if(!record)
+        return;
+    const QString text=m_aliasInput->text().trimmed();
+    if(text.isEmpty())
+        return;
+    if(record->aliases.contains(text)){
+        m_status->setText(QStringLiteral("That alias already exists."));
+        return;
+    }
+    if(m_aliasList->count()==1&&m_aliasList->item(0)
+       &&!(m_aliasList->item(0)->flags()&Qt::ItemIsEnabled))
+        delete m_aliasList->takeItem(0);
+    m_filling=true;
+    auto* item=new QListWidgetItem(text,m_aliasList);
+    item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable
+                   |Qt::ItemIsEditable|Qt::ItemIsUserCheckable);
+    item->setCheckState(Qt::Checked);
+    m_aliasList->setCurrentItem(item);
+    m_filling=false;
+    record->aliases.append(text);
+    record->shownAliases.append(text);
+    m_editedKeys.insert(wikiKey(tag));
+    m_aliasInput->clear();
+    m_deleteAliasButton->setEnabled(true);
+}
+
+void WikiManagerWindow::deleteSelectedAliases()
+{
+    QList<QListWidgetItem*> items=selectedAliasItems();
+    if(items.isEmpty())
+        return;
+    m_filling=true;
+    QList<int> rows;
+    rows.reserve(items.size());
+    for(QListWidgetItem* item:items)
+        rows.append(m_aliasList->row(item));
+    std::sort(rows.begin(),rows.end(),std::greater<int>());
+    rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
+    for(int row:rows)
+        delete m_aliasList->takeItem(row);
+    m_filling=false;
+    syncCurrentRecordFromAliases();
+    loadAliases();
+}
+
+void WikiManagerWindow::deleteSelectedTags()
+{
+    const QList<QListWidgetItem*> items=selectedTagItems();
+    if(items.isEmpty())
+        return;
+    if(items.size()>1){
+        if(!liteConfirm(this,QStringLiteral("Tag wiki"),
+                        QStringLiteral("Delete %1 stored wiki records? Their unreferenced "
+                                       "thumbnails are removed too.").arg(items.size()),
+                        QStringLiteral("Delete"),QStringLiteral("Cancel")))
+            return;
+    }
+    int count=0;
+    for(QListWidgetItem* item:items){
+        const QString tag=item->data(Qt::UserRole).toString();
+        if(tag.isEmpty())
+            continue;
+        WikiStore::instance().removeRecord(tag);
+        m_editedKeys.remove(wikiKey(tag));
+        for(int i=m_records.size()-1;i>=0;--i)
+            if(wikiKey(m_records[i].tag)==wikiKey(tag))
+                m_records.removeAt(i);
+        ++count;
+    }
+    fillTags();
+    refreshWikiTagChips();
+    m_status->setText(QStringLiteral("Deleted %1 wiki record(s).").arg(count));
+}
+
+void WikiManagerWindow::refetchSelectedTags()
+{
+    const QStringList tags=selectedTags();
+    if(tags.isEmpty())
+        return;
+    m_status->setText(QStringLiteral("Refetching %1 wiki page(s) from Danbooru…")
+                          .arg(tags.size()));
+    auto remaining=std::make_shared<int>(int(tags.size()));
+    auto anyOk=std::make_shared<bool>(false);
+    auto lastError=std::make_shared<QString>();
+    const int total=int(tags.size());
+    QPointer<WikiManagerWindow> self(this);
+    for(const QString& tag:tags){
+        WikiService::instance().fetch(tag,true,
+            [self,tag,remaining,anyOk,lastError,total]
+            (bool ok,const WikiFetchResult&,const QString& error){
+            if(!self)
+                return;
+            if(ok){
+                *anyOk=true;
+                if(const WikiRecord* stored=WikiStore::instance().record(tag)){
+                    self->replaceWorkingRecord(*stored);
+                    self->m_editedKeys.remove(wikiKey(tag));
+                }
+                if(self->currentTag().compare(tag,Qt::CaseInsensitive)==0)
+                    self->loadAliases();
+                refreshWikiTagChips();
+            }else{
+                *lastError=error;
+                telog(QStringLiteral("[wiki] refetch failed for %1: %2").arg(tag,error));
+            }
+            if(--*remaining==0){
+                self->fillTags();
+                refreshWikiTagChips();
+                self->m_status->setText(*anyOk
+                    ?QStringLiteral("Refetched %1 wiki page(s).").arg(total)
+                    :QStringLiteral("Refetch failed: %1").arg(*lastError));
+            }
+        });
+    }
+}
+
+void WikiManagerWindow::openCurrentWiki()
+{
+    const QString tag=currentTag();
+    if(tag.isEmpty())
+        return;
+    if(auto* window=dynamic_cast<MainWindow*>(global_window)){
+        window->openWikiForTag(tag);
+        window->raise();
+    }
+}
+
+bool WikiManagerWindow::commitWorkingCopy()
+{
+    for(const QString& key:m_editedKeys){
+        WikiRecord* record=nullptr;
+        for(WikiRecord& candidate:m_records)
+            if(wikiKey(candidate.tag)==key){
+                record=&candidate;
+                break;
+            }
+        if(record)
+            WikiStore::instance().storeRecord(*record);
+        else
+            WikiStore::instance().removeRecord(key);
+    }
+    m_editedKeys.clear();
+    if(settingsDiffer()){
+        wikiSettings=m_settings;
+        save_config();
+    }
+    WikiStore::instance().collectGarbage();
+    refreshWikiTagChips();
+    return true;
+}
+
+void WikiManagerWindow::saveAndClose()
+{
+    if(!commitWorkingCopy())
+        return;
+    close();
+}
+
+bool WikiManagerWindow::confirmDiscardIfDirty()
+{
+    if(!isDirty())
+        return true;
+    show();
+    raise();
+    activateWindow();
+    return liteConfirm(this,QStringLiteral("Tag Wiki"),
+                       QStringLiteral("You have unsaved changes. Close without saving?"),
+                       QStringLiteral("Close without saving"),QStringLiteral("Cancel"));
+}
+
+void WikiManagerWindow::handleClosed()
+{
+    if(!isDirty())
+        return;
+    if(confirmDiscardIfDirty()){
+        reload();
+        hide();
+    }
+}
+
+void WikiManagerWindow::closeEvent(QCloseEvent* event)
+{
+    if(isDirty()){
+        event->ignore();
+        if(confirmDiscardIfDirty()){
+            reload();
+            hide();
+        }
+        return;
+    }
+    event->accept();
+    emit closed();
+}
+
+void WikiManagerWindow::showTagMenu(const QPoint& pos)
+{
+    QListWidgetItem* clicked=m_tagList->itemAt(pos);
+    if(!clicked)
+        return;
+    if(!clicked->isSelected())
+        m_tagList->setCurrentItem(clicked);
+    QMenu menu(this);
+    menu.setStyleSheet(commonui::menuSheet());
+    QAction* open=menu.addAction(QStringLiteral("Open wiki"));
+    QAction* refetch=menu.addAction(QStringLiteral("Refetch (F5)"));
+    menu.addSeparator();
+    const int count=m_tagList->selectedItems().size();
+    QAction* remove=menu.addAction(count>1?QStringLiteral("Delete %1 wikis").arg(count)
+                                         :QStringLiteral("Delete (Del)"));
+    QAction* chosen=menu.exec(m_tagList->viewport()->mapToGlobal(pos));
+    if(chosen==open)
+        openCurrentWiki();
+    else if(chosen==refetch)
+        refetchSelectedTags();
+    else if(chosen==remove)
+        deleteSelectedTags();
+}
+
+void WikiManagerWindow::showAliasMenu(const QPoint& pos)
+{
+    QListWidgetItem* clicked=m_aliasList->itemAt(pos);
+    if(clicked&&(clicked->flags()&Qt::ItemIsEnabled)&&!clicked->isSelected())
+        m_aliasList->setCurrentItem(clicked);
+    QMenu menu(this);
+    menu.setStyleSheet(commonui::menuSheet());
+    QAction* add=menu.addAction(QStringLiteral("Add alias…"));
+    QAction* edit=menu.addAction(QStringLiteral("Edit alias"));
+    edit->setEnabled(clicked&&(clicked->flags()&Qt::ItemIsEditable));
+    menu.addSeparator();
+    const int count=selectedAliasItems().size();
+    QAction* remove=menu.addAction(count>1?QStringLiteral("Delete %1 aliases").arg(count)
+                                         :QStringLiteral("Delete alias"));
+    remove->setEnabled(count>0);
+    QAction* chosen=menu.exec(m_aliasList->viewport()->mapToGlobal(pos));
+    if(chosen==add){
+        m_aliasInput->setFocus();
+        m_aliasInput->selectAll();
+    }else if(chosen==edit&&clicked){
+        m_aliasList->editItem(clicked);
+    }else if(chosen==remove){
+        deleteSelectedAliases();
+    }
+}
+
+void WikiManagerWindow::cacheInput()
+{
+    const QString input=m_addInput->text().trimmed();
+    if(input.isEmpty())
+        return;
+    m_status->setText(QStringLiteral("Fetching \"%1\" from Danbooru…").arg(input));
+    QPointer<WikiManagerWindow> self(this);
+    WikiService::instance().fetchSource(input,true,
+        [self](bool ok,const WikiFetchResult& result,const QString& error){
+        if(!self)
+            return;
+        if(ok){
+            self->m_addInput->clear();
+            if(const WikiRecord* stored=WikiStore::instance().record(result.record.tag)){
+                self->replaceWorkingRecord(*stored);
+                self->m_editedKeys.remove(wikiKey(result.record.tag));
+            }
+            self->m_filter->clear();
+            self->fillTags();
+            self->selectTag(result.record.tag);
+            self->m_status->setText(QStringLiteral("Cached \"%1\".").arg(result.record.tag));
+            refreshWikiTagChips();
+        }else{
+            self->m_status->setText(QStringLiteral("Fetch failed: %1").arg(error));
+        }
+    });
+}
+
+void WikiManagerWindow::clearCache()
+{
+    if(!liteConfirm(this,QStringLiteral("Tag wiki"),
+                    QStringLiteral("Delete every cached wiki thumbnail?"),
+                    QStringLiteral("Delete"),QStringLiteral("Cancel")))
+        return;
+    WikiStore::instance().clearPageCache();
+    m_status->setText(QStringLiteral("Thumbnail cache cleared."));
+}

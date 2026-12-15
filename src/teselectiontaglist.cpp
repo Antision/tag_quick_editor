@@ -895,12 +895,14 @@ void teSelectionTagListView::paste(const QModelIndex &index){
 }
 
 void teSelectionTagListView::keyPressEvent(QKeyEvent *event) {
-    if (event->key() == Qt::Key_W && event->modifiers() == Qt::ControlModifier) {
+    if (event->key() == Qt::Key_W && (event->modifiers() == Qt::ControlModifier
+                                      || event->modifiers() == Qt::ShiftModifier)) {
         if(!selectionModel()->selectedRows().empty())
             startNewTag(selectionModel()->selectedRows()[0].row());
         else
             startNewTag(0);
-    } else if (event->key() == Qt::Key_D && event->modifiers() == Qt::ControlModifier) {
+    } else if (event->key() == Qt::Key_D && (event->modifiers() == Qt::ControlModifier
+                                             || event->modifiers() == Qt::ShiftModifier)) {
         model->tagDestroy();
     } else if (event->key() == Qt::Key_Delete) {
         model->tagDestroy();

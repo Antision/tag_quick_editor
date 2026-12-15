@@ -61,6 +61,10 @@ void applyAboutQtStyle(QMessageBox& box);
  * @return true when the user pressed Save.
  */
 bool editTagDecorations(QWidget* parent,const QString& seedTag);
+/// Opens the local tag wiki manager (alias visibility + cache settings).
+void openTagWikiManager(QWidget* parent,const QString& seedTag=QString());
+/// Recomputes the alias pills of every shown tag (after wiki data changed).
+void refreshWikiTagChips();
 
 class tePictureFileModel;
 class PictureFileCaptionSource;
@@ -73,6 +77,8 @@ class ImageDeduplicateWindow;
 class MergePairWindow;
 class MergeSession;
 class ProvenancePopup;
+class WikiBrowserWindow;
+class WikiManagerWindow;
 class QLabel;
 class QFrame;
 
@@ -306,6 +312,17 @@ public slots:
     void showDedupWindow();
     /// Tools → Dataset manager…: the shared dataset browser (DS-11).
     void showDatasetManager();
+    /// Fetches wiki data for `tags` (Shift+F / context menu). Multi selection
+    /// stores the records and opens the alias manager instead of the browser.
+    void fetchWikiForTags(const QStringList& tags,bool fullPage);
+    /// Opens (or raises) the tabbed wiki browser on `tag`.
+    void openWikiForTag(const QString& tag,bool forceRefresh=false);
+    /// Opens (or raises) the local wiki manager.
+    void openWikiManager(const QString& seedTag=QString());
+    /// Recomputes the alias pills of every row shown in the tag list.
+    void refreshWikiChips();
+    /// Blue breathing effect on the wiki editor title while a fetch is running.
+    void setWikiEditorFetching(bool busy);
 private slots:
     void on_sortByLexButton_clicked();
     void on_sortByOccurrenceButton_clicked();
@@ -382,6 +399,10 @@ private:
     QAbstractNativeEventFilter* m_navNativeFilter = nullptr;
     /// The shared dataset browser, opened by Tools → Dataset manager….
     QPointer<datasetkit::DatasetBrowserWindow> datasetBrowser;
+    /// The tabbed wiki browser (created on first use, owned by this window).
+    QPointer<WikiBrowserWindow> wikiBrowser;
+    /// The local wiki manager (created on first use, owned by this window).
+    QPointer<WikiManagerWindow> wikiManager;
 };
 
 #endif // MAINWINDOW_H
