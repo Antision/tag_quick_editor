@@ -297,6 +297,18 @@ bool teTagDisplayWidget::eventFilter(QObject* watched,QEvent* event)
             finishEditing(false);
             return true;
         }
+        // One line of text: the arrows are the editor's own begin/end keys
+        // (there is no suggestion list here) - 2026-12-15.
+        if (key==Qt::Key_Up||key==Qt::Key_Down){
+            auto* plain = static_cast<QPlainTextEdit*>(m_editor);
+            QTextCursor cursor = plain->textCursor();
+            if (key==Qt::Key_Up)
+                cursor.movePosition(QTextCursor::StartOfBlock);
+            else
+                cursor.movePosition(QTextCursor::EndOfBlock);
+            plain->setTextCursor(cursor);
+            return true;
+        }
         return QWidget::eventFilter(watched,event);
     }
     if (event->type()!=QEvent::MouseButtonPress&&event->type()!=QEvent::Wheel)

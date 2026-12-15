@@ -63,6 +63,14 @@ private:
     /// The unified mapping. True when the key was one of the four.
     bool handleNavKey(QKeyEvent *event)
     {
+        // Only the window the user is actually working in owns the arrows. The
+        // preview tool window can receive key events while the main window is
+        // still the active one (the serialised key log: native pass with the
+        // inline editor focused, yet the tag list moved - the keys reached this
+        // canvas). Never drive the tag list / picture switch from an inactive
+        // preview - 2026-12-15.
+        if (!isActiveWindow())
+            return false;
         switch (event->key()) {
         case Qt::Key_Left:
             event->accept();

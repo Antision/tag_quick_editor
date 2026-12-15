@@ -1,4 +1,5 @@
 #include "mainwindow.h"
+#include "taglistmodel.h"
 #include "litewidget2.h"
 #include "windowglyphbutton.h"
 #include "picturefilecaptionsource.h"
@@ -34,6 +35,7 @@
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QFile>
+#include <QTextStream>
 #include <QAbstractNativeEventFilter>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -491,6 +493,12 @@ MainWindow::MainWindow(QWidget *parent)
         // focus, so ↑/↓ keep working on the tag list (the preview takes it only
         // when the user clicks into it).
         liteRaiseOnTop(imageWidget, false);
+        // The preview is a viewer, not an editor: hand the focus back to the
+        // list the double click came from. The canvas is ClickFocus, so the
+        // preview only takes the keyboard when the user clicks into it; the
+        // inline tag editor then keeps the arrows - 2026-12-15.
+        if (picturefileListView)
+            picturefileListView->setFocus(Qt::OtherFocusReason);
     }, Qt::DirectConnection);
 
     // The preview's own arrows go through the same text-editing guard: while a

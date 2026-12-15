@@ -61,29 +61,6 @@
      <property name="tags" stdset="0"><string>tongue out</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
-    <widget class="QPushButton" name="chk_8">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>saliva</string></property>
-     <property name="tags" stdset="0"><string>saliva</string></property>
-    </widget>
-   </item>
-   <item row="4" column="0">
-    <widget class="QPushButton" name="chk_9">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>drooling</string></property>
-     <property name="tags" stdset="0"><string>drooling</string></property>
-    </widget>
-   </item>
-   <item row="4" column="1">
-    <widget class="QPushButton" name="chk_10">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>saliva trail</string></property>
-     <property name="tags" stdset="0"><string>saliva trail</string></property>
-    </widget>
-   </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
 </ui>

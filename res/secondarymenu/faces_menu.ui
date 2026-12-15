@@ -3,7 +3,7 @@
  <class>faces_menu</class>
  <widget class="QWidget" name="faces_menu">
   <property name="geometry">
-   <rect><x>0</x><y>0</y><width>240</width><height>700</height></rect>
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
   <layout class="QGridLayout" name="grid">
    <property name="leftMargin"><number>4</number></property>
@@ -13,1110 +13,977 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_helper">
+    <widget class="QLabel" name="lbl_1">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Helper</string></property>
     </widget>
-
-  </item>
-  <item row="1" column="0">
-    <widget class="QPushButton" name="btn_helper_eyes">
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="btn_2">
      <property name="text"><string>(eyes)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/faces_eyes_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-  </item>
-  <item row="1" column="1">
-    <widget class="QPushButton" name="btn_helper_mouth">
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="btn_3">
      <property name="text"><string>(mouth)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/faces_mouth_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-  </item>
-  <item row="1" column="2">
-    <widget class="QPushButton" name="btn_helper_eyebrows">
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="btn_4">
      <property name="text"><string>(eyebrows)</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/faces_eyebrows_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-  </item>
-  <item row="2" column="0">
-    <widget class="QPushButton" name="chk_anger_vein_top">
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="chk_5">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>anger vein</string></property>
      <property name="tags" stdset="0"><string>anger vein</string></property>
     </widget>
-  </item>
-  <item row="2" column="1">
-    <widget class="QPushButton" name="chk_sweatdrop_top">
+   </item>
+   <item row="1" column="4">
+    <widget class="QPushButton" name="chk_6">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sweatdrop</string></property>
      <property name="tags" stdset="0"><string>sweatdrop</string></property>
     </widget>
-  </item>
-  <item row="2" column="2">
-    <widget class="QPushButton" name="chk_faceless_top">
+   </item>
+   <item row="1" column="5">
+    <widget class="QPushButton" name="chk_7">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>faceless</string></property>
      <property name="tags" stdset="0"><string>faceless</string></property>
     </widget>
-  </item>
-  <item row="2" column="3">
-    <widget class="QPushButton" name="btn_mouth_drool">
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_8">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>mouth drool</string></property>
      <property name="tags" stdset="0"><string>saliva</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/mouth_drool_menu.ui</string></property>
      <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
-  </item>
-  <item row="2" column="4">
-    <widget class="QPushButton" name="chk_tongue_out">
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_9">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>tongue out</string></property>
      <property name="tags" stdset="0"><string>tongue out</string></property>
     </widget>
-  </item>
-  <item row="2" column="5">
-    <widget class="QPushButton" name="chk_tearing_up">
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_10">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>tearing up</string></property>
      <property name="tags" stdset="0"><string>tearing up</string></property>
     </widget>
-  </item>
-                           <item row="2" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_4">
+   </item>
+   <item row="3" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_11">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Happy</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="0">
-    <widget class="QPushButton" name="chk_smile">
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_12">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>smile</string></property>
      <property name="tags" stdset="0"><string>smile</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="1">
-    <widget class="QPushButton" name="chk_light_smile">
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_13">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>light smile</string></property>
      <property name="tags" stdset="0"><string>light smile</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="2">
-    <widget class="QPushButton" name="chk_grin">
+   </item>
+   <item row="4" column="2">
+    <widget class="QPushButton" name="chk_14">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>grin</string></property>
      <property name="tags" stdset="0"><string>grin</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="3">
-    <widget class="QPushButton" name="chk_excited">
+   </item>
+   <item row="4" column="3">
+    <widget class="QPushButton" name="chk_15">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>excited</string></property>
      <property name="tags" stdset="0"><string>excited</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="4">
-    <widget class="QPushButton" name="chk_happy">
+   </item>
+   <item row="4" column="4">
+    <widget class="QPushButton" name="chk_16">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>happy</string></property>
      <property name="tags" stdset="0"><string>happy</string></property>
     </widget>
- 
-  </item>
-  <item row="3" column="5">
-    <widget class="QPushButton" name="chk_laughing">
+   </item>
+   <item row="4" column="5">
+    <widget class="QPushButton" name="chk_17">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>laughing</string></property>
      <property name="tags" stdset="0"><string>laughing</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="0">
-    <widget class="QPushButton" name="chk_smirk">
+   </item>
+   <item row="5" column="0">
+    <widget class="QPushButton" name="chk_18">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>smirk</string></property>
      <property name="tags" stdset="0"><string>smirk</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="1">
-    <widget class="QPushButton" name="chk_smug">
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_19">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>smug</string></property>
      <property name="tags" stdset="0"><string>smug</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="2">
-    <widget class="QPushButton" name="chk_evil_smile">
+   </item>
+   <item row="5" column="2">
+    <widget class="QPushButton" name="chk_20">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>evil smile</string></property>
      <property name="tags" stdset="0"><string>evil smile</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="3">
-    <widget class="QPushButton" name="chk_stifled_laugh">
+   </item>
+   <item row="5" column="3">
+    <widget class="QPushButton" name="chk_21">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>stifled laugh</string></property>
      <property name="tags" stdset="0"><string>stifled laugh</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="4">
-    <widget class="QPushButton" name="chk_curious">
+   </item>
+   <item row="5" column="4">
+    <widget class="QPushButton" name="chk_22">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>curious</string></property>
      <property name="tags" stdset="0"><string>curious</string></property>
     </widget>
- 
-  </item>
-  <item row="4" column="5">
-    <widget class="QPushButton" name="chk_doyagao">
+   </item>
+   <item row="5" column="5">
+    <widget class="QPushButton" name="chk_23">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>doyagao</string></property>
      <property name="tags" stdset="0"><string>doyagao</string></property>
     </widget>
- 
-  </item>
-  <item row="5" column="0">
-    <widget class="QPushButton" name="chk_seductive_smile">
+   </item>
+   <item row="6" column="0">
+    <widget class="QPushButton" name="chk_24">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>seductive smile</string></property>
      <property name="tags" stdset="0"><string>seductive smile</string></property>
     </widget>
- 
-  </item>
-  <item row="5" column="1">
-    <widget class="QPushButton" name="chk_naughty_face">
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_25">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>naughty face</string></property>
      <property name="tags" stdset="0"><string>naughty face</string></property>
     </widget>
- 
-  </item>
-  <item row="5" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_7">
+   </item>
+   <item row="7" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_26">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Calm</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="0">
-    <widget class="QPushButton" name="chk_bored">
+   </item>
+   <item row="8" column="0">
+    <widget class="QPushButton" name="chk_27">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>bored</string></property>
      <property name="tags" stdset="0"><string>bored</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="1">
-    <widget class="QPushButton" name="chk_expressionless">
+   </item>
+   <item row="8" column="1">
+    <widget class="QPushButton" name="chk_28">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>expressionless</string></property>
      <property name="tags" stdset="0"><string>expressionless</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="2">
-    <widget class="QPushButton" name="chk_sleepy">
+   </item>
+   <item row="8" column="2">
+    <widget class="QPushButton" name="chk_29">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sleepy</string></property>
      <property name="tags" stdset="0"><string>sleepy</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="3">
-    <widget class="QPushButton" name="chk_confused">
+   </item>
+   <item row="8" column="3">
+    <widget class="QPushButton" name="chk_30">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>confused</string></property>
      <property name="tags" stdset="0"><string>confused</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="4">
-    <widget class="QPushButton" name="chk_thinking">
+   </item>
+   <item row="8" column="4">
+    <widget class="QPushButton" name="chk_31">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>thinking</string></property>
      <property name="tags" stdset="0"><string>thinking</string></property>
     </widget>
- 
-  </item>
-  <item row="6" column="5">
-    <widget class="QPushButton" name="chk_unamused">
+   </item>
+   <item row="8" column="5">
+    <widget class="QPushButton" name="chk_32">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>unamused</string></property>
      <property name="tags" stdset="0"><string>unamused</string></property>
     </widget>
- 
-  </item>
-  <item row="7" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_9">
+   </item>
+   <item row="9" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_33">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Nervous / scared</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="0">
-    <widget class="QPushButton" name="chk_struggling">
+   </item>
+   <item row="10" column="0">
+    <widget class="QPushButton" name="chk_34">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>struggling</string></property>
      <property name="tags" stdset="0"><string>struggling</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="1">
-    <widget class="QPushButton" name="chk_surprised">
+   </item>
+   <item row="10" column="1">
+    <widget class="QPushButton" name="chk_35">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>surprised</string></property>
      <property name="tags" stdset="0"><string>surprised</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="2">
-    <widget class="QPushButton" name="chk_scared">
+   </item>
+   <item row="10" column="2">
+    <widget class="QPushButton" name="chk_36">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>scared</string></property>
      <property name="tags" stdset="0"><string>scared</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="3">
-    <widget class="QPushButton" name="chk_nervous">
+   </item>
+   <item row="10" column="3">
+    <widget class="QPushButton" name="chk_37">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nervous</string></property>
      <property name="tags" stdset="0"><string>nervous</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="4">
-    <widget class="QPushButton" name="chk_flustered">
+   </item>
+   <item row="10" column="4">
+    <widget class="QPushButton" name="chk_38">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>flustered</string></property>
      <property name="tags" stdset="0"><string>flustered</string></property>
     </widget>
- 
-  </item>
-  <item row="8" column="5">
-    <widget class="QPushButton" name="chk_nervous_smile">
+   </item>
+   <item row="10" column="5">
+    <widget class="QPushButton" name="chk_39">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nervous smile</string></property>
      <property name="tags" stdset="0"><string>nervous smile</string></property>
     </widget>
- 
-  </item>
-  <item row="9" column="0">
-    <widget class="QPushButton" name="chk_serious">
+   </item>
+   <item row="11" column="0">
+    <widget class="QPushButton" name="chk_40">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>serious</string></property>
      <property name="tags" stdset="0"><string>serious</string></property>
     </widget>
- 
-  </item>
-  <item row="9" column="1">
-    <widget class="QPushButton" name="chk_screaming">
+   </item>
+   <item row="11" column="1">
+    <widget class="QPushButton" name="chk_41">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>screaming</string></property>
      <property name="tags" stdset="0"><string>screaming</string></property>
     </widget>
- 
-  </item>
-  <item row="9" column="2">
-    <widget class="QPushButton" name="chk_panicking">
+   </item>
+   <item row="11" column="2">
+    <widget class="QPushButton" name="chk_42">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>panicking</string></property>
      <property name="tags" stdset="0"><string>panicking</string></property>
     </widget>
- 
-  </item>
-  <item row="9" column="3">
-    <widget class="QPushButton" name="chk_turn_pale">
+   </item>
+   <item row="11" column="3">
+    <widget class="QPushButton" name="chk_43">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>turn pale</string></property>
      <property name="tags" stdset="0"><string>turn pale</string></property>
     </widget>
- 
-  </item>
-  <item row="9" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_11">
+   </item>
+   <item row="12" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_44">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Shy / embarrassed / love</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="0">
-    <widget class="QPushButton" name="chk_shy">
+   </item>
+   <item row="13" column="0">
+    <widget class="QPushButton" name="chk_45">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>shy</string></property>
      <property name="tags" stdset="0"><string>shy</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="1">
-    <widget class="QPushButton" name="chk_nose_blush">
+   </item>
+   <item row="13" column="1">
+    <widget class="QPushButton" name="chk_46">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nose blush</string></property>
      <property name="tags" stdset="0"><string>nose blush</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="2">
-    <widget class="QPushButton" name="chk_full_face_blush">
+   </item>
+   <item row="13" column="2">
+    <widget class="QPushButton" name="chk_47">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>full-face blush</string></property>
      <property name="tags" stdset="0"><string>full-face blush</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="3">
-    <widget class="QPushButton" name="chk_embarrassed">
+   </item>
+   <item row="13" column="3">
+    <widget class="QPushButton" name="chk_48">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>embarrassed</string></property>
      <property name="tags" stdset="0"><string>embarrassed</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="4">
-    <widget class="QPushButton" name="chk_false_smile">
+   </item>
+   <item row="13" column="4">
+    <widget class="QPushButton" name="chk_49">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>false smile</string></property>
      <property name="tags" stdset="0"><string>false smile</string></property>
     </widget>
- 
-  </item>
-  <item row="10" column="5">
-    <widget class="QPushButton" name="chk_forced_smile">
+   </item>
+   <item row="13" column="5">
+    <widget class="QPushButton" name="chk_50">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>forced smile</string></property>
      <property name="tags" stdset="0"><string>forced smile</string></property>
     </widget>
- 
-  </item>
-  <item row="11" column="0">
-    <widget class="QPushButton" name="chk_lovestruck">
+   </item>
+   <item row="14" column="0">
+    <widget class="QPushButton" name="chk_51">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>lovestruck</string></property>
      <property name="tags" stdset="0"><string>lovestruck</string></property>
     </widget>
- 
-  </item>
-  <item row="11" column="1">
-    <widget class="QPushButton" name="chk_envy">
+   </item>
+   <item row="14" column="1">
+    <widget class="QPushButton" name="chk_52">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>envy</string></property>
      <property name="tags" stdset="0"><string>envy</string></property>
     </widget>
- 
-  </item>
-  <item row="11" column="2">
-    <widget class="QPushButton" name="chk_staring">
+   </item>
+   <item row="14" column="2">
+    <widget class="QPushButton" name="chk_53">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>staring</string></property>
      <property name="tags" stdset="0"><string>staring</string></property>
     </widget>
- 
-  </item>
-  <item row="11" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_13">
+   </item>
+   <item row="15" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_54">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Down / hurt</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="0">
-    <widget class="QPushButton" name="chk_worried">
+   </item>
+   <item row="16" column="0">
+    <widget class="QPushButton" name="chk_55">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>worried</string></property>
      <property name="tags" stdset="0"><string>worried</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="1">
-    <widget class="QPushButton" name="chk_sad">
+   </item>
+   <item row="16" column="1">
+    <widget class="QPushButton" name="chk_56">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sad</string></property>
      <property name="tags" stdset="0"><string>sad</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="2">
-    <widget class="QPushButton" name="chk_disappointed">
+   </item>
+   <item row="16" column="2">
+    <widget class="QPushButton" name="chk_57">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>disappointed</string></property>
      <property name="tags" stdset="0"><string>disappointed</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="3">
-    <widget class="QPushButton" name="chk_despair">
+   </item>
+   <item row="16" column="3">
+    <widget class="QPushButton" name="chk_58">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>despair</string></property>
      <property name="tags" stdset="0"><string>despair</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="4">
-    <widget class="QPushButton" name="chk_pain">
+   </item>
+   <item row="16" column="4">
+    <widget class="QPushButton" name="chk_59">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pain</string></property>
      <property name="tags" stdset="0"><string>pain</string></property>
     </widget>
- 
-  </item>
-  <item row="12" column="5">
-    <widget class="QPushButton" name="chk_crying">
+   </item>
+   <item row="16" column="5">
+    <widget class="QPushButton" name="chk_60">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>crying</string></property>
      <property name="tags" stdset="0"><string>crying</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="0">
-    <widget class="QPushButton" name="chk_tears">
+   </item>
+   <item row="17" column="0">
+    <widget class="QPushButton" name="chk_61">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>tears</string></property>
      <property name="tags" stdset="0"><string>tears</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="1">
-    <widget class="QPushButton" name="chk_sigh">
+   </item>
+   <item row="17" column="1">
+    <widget class="QPushButton" name="chk_62">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sigh</string></property>
      <property name="tags" stdset="0"><string>sigh</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="2">
-    <widget class="QPushButton" name="chk_frown">
+   </item>
+   <item row="17" column="2">
+    <widget class="QPushButton" name="chk_63">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>frown</string></property>
      <property name="tags" stdset="0"><string>frown</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="3">
-    <widget class="QPushButton" name="chk_gloom_expression">
+   </item>
+   <item row="17" column="3">
+    <widget class="QPushButton" name="chk_64">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>gloom (expression)</string></property>
      <property name="tags" stdset="0"><string>gloom (expression)</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="4">
-    <widget class="QPushButton" name="chk_traumatized">
+   </item>
+   <item row="17" column="4">
+    <widget class="QPushButton" name="chk_65">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>traumatized</string></property>
      <property name="tags" stdset="0"><string>traumatized</string></property>
     </widget>
- 
-  </item>
-  <item row="13" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_16">
+   </item>
+   <item row="18" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_66">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Angry / displeased</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="0">
-    <widget class="QPushButton" name="chk_pout">
+   </item>
+   <item row="19" column="0">
+    <widget class="QPushButton" name="chk_67">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pout</string></property>
      <property name="tags" stdset="0"><string>pout</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="1">
-    <widget class="QPushButton" name="chk_puffy_cheeks">
+   </item>
+   <item row="19" column="1">
+    <widget class="QPushButton" name="chk_68">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>puffy cheeks</string></property>
      <property name="tags" stdset="0"><string>puffy cheeks</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="2">
-    <widget class="QPushButton" name="chk_angry">
+   </item>
+   <item row="19" column="2">
+    <widget class="QPushButton" name="chk_69">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>angry</string></property>
      <property name="tags" stdset="0"><string>angry</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="3">
-    <widget class="QPushButton" name="chk_annoyed">
+   </item>
+   <item row="19" column="3">
+    <widget class="QPushButton" name="chk_70">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>annoyed</string></property>
      <property name="tags" stdset="0"><string>annoyed</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="4">
-    <widget class="QPushButton" name="chk_glaring">
+   </item>
+   <item row="19" column="4">
+    <widget class="QPushButton" name="chk_71">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>glaring</string></property>
      <property name="tags" stdset="0"><string>glaring</string></property>
     </widget>
- 
-  </item>
-  <item row="14" column="5">
-    <widget class="QPushButton" name="chk_disgust">
+   </item>
+   <item row="19" column="5">
+    <widget class="QPushButton" name="chk_72">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>disgust</string></property>
      <property name="tags" stdset="0"><string>disgust</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="0">
-    <widget class="QPushButton" name="chk_grimace">
+   </item>
+   <item row="20" column="0">
+    <widget class="QPushButton" name="chk_73">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>grimace</string></property>
      <property name="tags" stdset="0"><string>grimace</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="1">
-    <widget class="QPushButton" name="chk_sulking">
+   </item>
+   <item row="20" column="1">
+    <widget class="QPushButton" name="chk_74">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sulking</string></property>
      <property name="tags" stdset="0"><string>sulking</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="2">
-    <widget class="QPushButton" name="chk_scowl">
+   </item>
+   <item row="20" column="2">
+    <widget class="QPushButton" name="chk_75">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>scowl</string></property>
      <property name="tags" stdset="0"><string>scowl</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="3">
-    <widget class="QPushButton" name="chk_wince">
+   </item>
+   <item row="20" column="3">
+    <widget class="QPushButton" name="chk_76">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>wince</string></property>
      <property name="tags" stdset="0"><string>wince</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="4">
-    <widget class="QPushButton" name="chk_disdain">
+   </item>
+   <item row="20" column="4">
+    <widget class="QPushButton" name="chk_77">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>disdain</string></property>
      <property name="tags" stdset="0"><string>disdain</string></property>
     </widget>
- 
-  </item>
-  <item row="15" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_19">
+   </item>
+   <item row="21" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_78">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Effects</string></property>
     </widget>
- 
-  </item>
-  <item row="16" column="0">
-    <widget class="QPushButton" name="chk_emote">
+   </item>
+   <item row="22" column="0">
+    <widget class="QPushButton" name="chk_79">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>^^^</string></property>
      <property name="tags" stdset="0"><string>^^^</string></property>
     </widget>
- 
-  </item>
-  <item row="16" column="1">
-    <widget class="QPushButton" name="chk_color_drain">
+   </item>
+   <item row="22" column="1">
+    <widget class="QPushButton" name="chk_80">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>color drain</string></property>
      <property name="tags" stdset="0"><string>color drain</string></property>
     </widget>
- 
-  </item>
-  <item row="16" column="2">
-    <widget class="QPushButton" name="chk_nosebleed">
+   </item>
+   <item row="22" column="2">
+    <widget class="QPushButton" name="chk_81">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nosebleed</string></property>
      <property name="tags" stdset="0"><string>nosebleed</string></property>
     </widget>
- 
-  </item>
-  <item row="16" column="3">
-    <widget class="QPushButton" name="chk_heart_shaped_eyes">
+   </item>
+   <item row="22" column="3">
+    <widget class="QPushButton" name="chk_82">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>heart-shaped eyes</string></property>
      <property name="tags" stdset="0"><string>heart-shaped eyes</string></property>
     </widget>
- 
-  </item>
-  <item row="16" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_21">
+   </item>
+   <item row="23" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_83">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Sexual</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="0">
-    <widget class="QPushButton" name="chk_exhausted">
+   </item>
+   <item row="24" column="0">
+    <widget class="QPushButton" name="chk_84">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>exhausted</string></property>
      <property name="tags" stdset="0"><string>exhausted</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="1">
-    <widget class="QPushButton" name="chk_afterglow">
+   </item>
+   <item row="24" column="1">
+    <widget class="QPushButton" name="chk_85">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>afterglow</string></property>
      <property name="tags" stdset="0"><string>afterglow</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="2">
-    <widget class="QPushButton" name="chk_ahegao">
+   </item>
+   <item row="24" column="2">
+    <widget class="QPushButton" name="chk_86">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>ahegao</string></property>
      <property name="tags" stdset="0"><string>ahegao</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="3">
-    <widget class="QPushButton" name="chk_fucked_silly">
+   </item>
+   <item row="24" column="3">
+    <widget class="QPushButton" name="chk_87">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>fucked silly</string></property>
      <property name="tags" stdset="0"><string>fucked silly</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="4">
-    <widget class="QPushButton" name="chk_aroused">
+   </item>
+   <item row="24" column="4">
+    <widget class="QPushButton" name="chk_88">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>aroused</string></property>
      <property name="tags" stdset="0"><string>aroused</string></property>
     </widget>
- 
-  </item>
-  <item row="17" column="5">
-    <widget class="QPushButton" name="chk_penis_awe">
+   </item>
+   <item row="24" column="5">
+    <widget class="QPushButton" name="chk_89">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>penis awe</string></property>
      <property name="tags" stdset="0"><string>penis awe</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="0">
-    <widget class="QPushButton" name="chk_ohhoai">
+   </item>
+   <item row="25" column="0">
+    <widget class="QPushButton" name="chk_90">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>ohhoai</string></property>
      <property name="tags" stdset="0"><string>ohhoai</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="1">
-    <widget class="QPushButton" name="chk_ohogao">
+   </item>
+   <item row="25" column="1">
+    <widget class="QPushButton" name="chk_91">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>ohogao</string></property>
      <property name="tags" stdset="0"><string>ohogao</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="2">
-    <widget class="QPushButton" name="chk_torogao">
+   </item>
+   <item row="25" column="2">
+    <widget class="QPushButton" name="chk_92">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>torogao</string></property>
      <property name="tags" stdset="0"><string>torogao</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="3">
-    <widget class="QPushButton" name="chk_orgasm">
+   </item>
+   <item row="25" column="3">
+    <widget class="QPushButton" name="chk_93">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>orgasm</string></property>
      <property name="tags" stdset="0"><string>orgasm</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="4">
-    <widget class="QPushButton" name="chk_moaning">
+   </item>
+   <item row="25" column="4">
+    <widget class="QPushButton" name="chk_94">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>moaning</string></property>
      <property name="tags" stdset="0"><string>moaning</string></property>
     </widget>
- 
-  </item>
-  <item row="18" column="0" colspan="6">
-    <widget class="QLabel" name="lbl_group_24">
+   </item>
+   <item row="26" column="0" colspan="6">
+    <widget class="QLabel" name="lbl_95">
      <property name="type" stdset="0"><string>menuGroup</string></property>
      <property name="text"><string>Emotes</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="0">
-    <widget class="QPushButton" name="chk_emote_2">
+   </item>
+   <item row="27" column="0">
+    <widget class="QPushButton" name="chk_96">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;)</string></property>
      <property name="tags" stdset="0"><string>;)</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="1">
-    <widget class="QPushButton" name="chk_d">
+   </item>
+   <item row="27" column="1">
+    <widget class="QPushButton" name="chk_97">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:D</string></property>
      <property name="tags" stdset="0"><string>:D</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="2">
-    <widget class="QPushButton" name="chk_d_2">
+   </item>
+   <item row="27" column="2">
+    <widget class="QPushButton" name="chk_98">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;D</string></property>
      <property name="tags" stdset="0"><string>;D</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="3">
-    <widget class="QPushButton" name="chk_xd">
+   </item>
+   <item row="27" column="3">
+    <widget class="QPushButton" name="chk_99">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>XD</string></property>
      <property name="tags" stdset="0"><string>XD</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="4">
-    <widget class="QPushButton" name="chk_d_3">
+   </item>
+   <item row="27" column="4">
+    <widget class="QPushButton" name="chk_100">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>D:</string></property>
      <property name="tags" stdset="0"><string>D:</string></property>
     </widget>
- 
-  </item>
-  <item row="19" column="5">
-    <widget class="QPushButton" name="chk_3">
+   </item>
+   <item row="27" column="5">
+    <widget class="QPushButton" name="chk_101">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:3</string></property>
      <property name="tags" stdset="0"><string>:3</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="0">
-    <widget class="QPushButton" name="chk_3_2">
+   </item>
+   <item row="28" column="0">
+    <widget class="QPushButton" name="chk_102">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;3</string></property>
      <property name="tags" stdset="0"><string>;3</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="1">
-    <widget class="QPushButton" name="chk_x3">
+   </item>
+   <item row="28" column="1">
+    <widget class="QPushButton" name="chk_103">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>x3</string></property>
      <property name="tags" stdset="0"><string>x3</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="2">
-    <widget class="QPushButton" name="chk_3_3">
+   </item>
+   <item row="28" column="2">
+    <widget class="QPushButton" name="chk_104">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>3:</string></property>
      <property name="tags" stdset="0"><string>3:</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="3">
-    <widget class="QPushButton" name="chk_0w0">
+   </item>
+   <item row="28" column="3">
+    <widget class="QPushButton" name="chk_105">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>0w0</string></property>
      <property name="tags" stdset="0"><string>0w0</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="4">
-    <widget class="QPushButton" name="chk_uwu">
+   </item>
+   <item row="28" column="4">
+    <widget class="QPushButton" name="chk_106">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>uwu</string></property>
      <property name="tags" stdset="0"><string>uwu</string></property>
     </widget>
- 
-  </item>
-  <item row="20" column="5">
-    <widget class="QPushButton" name="chk_p">
+   </item>
+   <item row="28" column="5">
+    <widget class="QPushButton" name="chk_107">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:p</string></property>
      <property name="tags" stdset="0"><string>:p</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="0">
-    <widget class="QPushButton" name="chk_p_2">
+   </item>
+   <item row="29" column="0">
+    <widget class="QPushButton" name="chk_108">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;p</string></property>
      <property name="tags" stdset="0"><string>;p</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="1">
-    <widget class="QPushButton" name="chk_q">
+   </item>
+   <item row="29" column="1">
+    <widget class="QPushButton" name="chk_109">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:q</string></property>
      <property name="tags" stdset="0"><string>:q</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="2">
-    <widget class="QPushButton" name="chk_q_2">
+   </item>
+   <item row="29" column="2">
+    <widget class="QPushButton" name="chk_110">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;q</string></property>
      <property name="tags" stdset="0"><string>;q</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="3">
-    <widget class="QPushButton" name="chk_emote_3">
+   </item>
+   <item row="29" column="3">
+    <widget class="QPushButton" name="chk_111">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;:)</string></property>
      <property name="tags" stdset="0"><string>&gt;:)</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="4">
-    <widget class="QPushButton" name="chk_emote_4">
+   </item>
+   <item row="29" column="4">
+    <widget class="QPushButton" name="chk_112">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;:(</string></property>
      <property name="tags" stdset="0"><string>&gt;:(</string></property>
     </widget>
- 
-  </item>
-  <item row="21" column="5">
-    <widget class="QPushButton" name="chk_t">
+   </item>
+   <item row="29" column="5">
+    <widget class="QPushButton" name="chk_113">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:T</string></property>
      <property name="tags" stdset="0"><string>:T</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="0">
-    <widget class="QPushButton" name="chk_emote_5">
+   </item>
+   <item row="30" column="0">
+    <widget class="QPushButton" name="chk_114">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:/</string></property>
      <property name="tags" stdset="0"><string>:/</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="1">
-    <widget class="QPushButton" name="chk_emote_6">
+   </item>
+   <item row="30" column="1">
+    <widget class="QPushButton" name="chk_115">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:|</string></property>
      <property name="tags" stdset="0"><string>:|</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="2">
-    <widget class="QPushButton" name="chk_x_mouth">
+   </item>
+   <item row="30" column="2">
+    <widget class="QPushButton" name="chk_116">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>x mouth</string></property>
      <property name="tags" stdset="0"><string>x mouth</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="3">
-    <widget class="QPushButton" name="chk_c">
+   </item>
+   <item row="30" column="3">
+    <widget class="QPushButton" name="chk_117">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:c</string></property>
      <property name="tags" stdset="0"><string>:c</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="4">
-    <widget class="QPushButton" name="chk_c_2">
+   </item>
+   <item row="30" column="4">
+    <widget class="QPushButton" name="chk_118">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>c:</string></property>
      <property name="tags" stdset="0"><string>c:</string></property>
     </widget>
- 
-  </item>
-  <item row="22" column="5">
-    <widget class="QPushButton" name="chk_emote_7">
+   </item>
+   <item row="30" column="5">
+    <widget class="QPushButton" name="chk_119">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:&lt;</string></property>
      <property name="tags" stdset="0"><string>:&lt;</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="0">
-    <widget class="QPushButton" name="chk_emote_8">
+   </item>
+   <item row="31" column="0">
+    <widget class="QPushButton" name="chk_120">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;&lt;</string></property>
      <property name="tags" stdset="0"><string>;&lt;</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="1">
-    <widget class="QPushButton" name="chk_emote_9">
+   </item>
+   <item row="31" column="1">
+    <widget class="QPushButton" name="chk_121">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:&gt;</string></property>
      <property name="tags" stdset="0"><string>:&gt;</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="2">
-    <widget class="QPushButton" name="chk_o">
+   </item>
+   <item row="31" column="2">
+    <widget class="QPushButton" name="chk_122">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>:o</string></property>
      <property name="tags" stdset="0"><string>:o</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="3">
-    <widget class="QPushButton" name="chk_o_2">
+   </item>
+   <item row="31" column="3">
+    <widget class="QPushButton" name="chk_123">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>;o</string></property>
      <property name="tags" stdset="0"><string>;o</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="4">
-    <widget class="QPushButton" name="chk_o3o">
+   </item>
+   <item row="31" column="4">
+    <widget class="QPushButton" name="chk_124">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>o3o</string></property>
      <property name="tags" stdset="0"><string>o3o</string></property>
     </widget>
- 
-  </item>
-  <item row="23" column="5">
-    <widget class="QPushButton" name="chk_3_4">
+   </item>
+   <item row="31" column="5">
+    <widget class="QPushButton" name="chk_125">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;3&lt;</string></property>
      <property name="tags" stdset="0"><string>&gt;3&lt;</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="0">
-    <widget class="QPushButton" name="chk_o_o">
+   </item>
+   <item row="32" column="0">
+    <widget class="QPushButton" name="chk_126">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>o_o</string></property>
      <property name="tags" stdset="0"><string>o_o</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="1">
-    <widget class="QPushButton" name="chk_0_0">
+   </item>
+   <item row="32" column="1">
+    <widget class="QPushButton" name="chk_127">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>0_0</string></property>
      <property name="tags" stdset="0"><string>0_0</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="2">
-    <widget class="QPushButton" name="chk_emote_10">
+   </item>
+   <item row="32" column="2">
+    <widget class="QPushButton" name="chk_128">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>|_|</string></property>
      <property name="tags" stdset="0"><string>|_|</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="3">
-    <widget class="QPushButton" name="chk_emote_11">
+   </item>
+   <item row="32" column="3">
+    <widget class="QPushButton" name="chk_129">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>._.</string></property>
      <property name="tags" stdset="0"><string>._.</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="4">
-    <widget class="QPushButton" name="chk_emote_12">
+   </item>
+   <item row="32" column="4">
+    <widget class="QPushButton" name="chk_130">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>^_^</string></property>
      <property name="tags" stdset="0"><string>^_^</string></property>
     </widget>
- 
-  </item>
-  <item row="24" column="5">
-    <widget class="QPushButton" name="chk_o_3">
+   </item>
+   <item row="32" column="5">
+    <widget class="QPushButton" name="chk_131">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>\(^o^)/</string></property>
      <property name="tags" stdset="0"><string>\(^o^)/</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="0">
-    <widget class="QPushButton" name="chk_q_3">
+   </item>
+   <item row="33" column="0">
+    <widget class="QPushButton" name="chk_132">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>^q^</string></property>
      <property name="tags" stdset="0"><string>^q^</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="1">
-    <widget class="QPushButton" name="chk_emote_13">
+   </item>
+   <item row="33" column="1">
+    <widget class="QPushButton" name="chk_133">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;_&lt;</string></property>
      <property name="tags" stdset="0"><string>&gt;_&lt;</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="2">
-    <widget class="QPushButton" name="chk_o_4">
+   </item>
+   <item row="33" column="2">
+    <widget class="QPushButton" name="chk_134">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;o&lt;</string></property>
      <property name="tags" stdset="0"><string>&gt;o&lt;</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="3">
-    <widget class="QPushButton" name="chk_emote_14">
+   </item>
+   <item row="33" column="3">
+    <widget class="QPushButton" name="chk_135">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>@_@</string></property>
      <property name="tags" stdset="0"><string>@_@</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="4">
-    <widget class="QPushButton" name="chk_emote_15">
+   </item>
+   <item row="33" column="4">
+    <widget class="QPushButton" name="chk_136">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>&gt;_@</string></property>
      <property name="tags" stdset="0"><string>&gt;_@</string></property>
     </widget>
- 
-  </item>
-  <item row="25" column="5">
-    <widget class="QPushButton" name="chk_emote_16">
+   </item>
+   <item row="33" column="5">
+    <widget class="QPushButton" name="chk_137">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>+_+</string></property>
      <property name="tags" stdset="0"><string>+_+</string></property>
     </widget>
- 
-  </item>
-  <item row="26" column="0">
-    <widget class="QPushButton" name="chk_emote_17">
+   </item>
+   <item row="34" column="0">
+    <widget class="QPushButton" name="chk_138">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>+_-</string></property>
      <property name="tags" stdset="0"><string>+_-</string></property>
     </widget>
- 
-  </item>
-  <item row="26" column="1">
-    <widget class="QPushButton" name="chk_emote_18">
+   </item>
+   <item row="34" column="1">
+    <widget class="QPushButton" name="chk_139">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>=_=</string></property>
      <property name="tags" stdset="0"><string>=_=</string></property>
     </widget>
- 
-  </item>
-  <item row="26" column="2">
-    <widget class="QPushButton" name="chk_t_t">
+   </item>
+   <item row="34" column="2">
+    <widget class="QPushButton" name="chk_140">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>T_T</string></property>
      <property name="tags" stdset="0"><string>T_T</string></property>
     </widget>
- 
-  </item>
+   </item>
   </layout>
  </widget>
- <resources/>
- <connections/>
 </ui>
