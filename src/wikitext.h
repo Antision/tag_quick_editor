@@ -16,6 +16,8 @@ namespace wikitools {
 /// Title of a Danbooru wiki page when `url` points at /wiki_pages/<title>.
 /// Empty for every other link (those open as ordinary web tabs).
 QString wikiTagFromUrl(const QUrl& url);
+/// Numeric post id when `url` points at /posts/<id>; empty for every other URL.
+QString wikiPostIdFromUrl(const QUrl& url);
 
 /// Resolves a possibly relative URL against Danbooru.
 QUrl absoluteUrl(const QString& raw,const QUrl& base);
@@ -36,6 +38,8 @@ QString wrapPageHtml(const QString& bodyHtml);
 
 /// Unique <img src="..."> values, in document order.
 QStringList imageSources(const QString& html);
+/// Absolute image URL -> Danbooru post URL for <a href="/posts/..."> wrappers.
+QHash<QString,QString> imagePostUrls(const QString& html,const QString& baseUrl);
 
     /// Replaces <img src> values found in `mapping` (original URL -> cache token).
 QString rewriteImageSources(const QString& html,const QHash<QString,QString>& mapping);

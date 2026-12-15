@@ -44,6 +44,11 @@ public:
                const QHash<QString,QImage>& knownImages={},bool persist=true);
     /// Accepts either a tag or a Danbooru wiki URL (including a numeric page id).
     void fetchSource(const QString& input,bool fullPage,Callback done,bool persist=true);
+    /// Fetches one Danbooru post and caches its resized image (or the cached
+    /// original when it is already available).
+    void fetchPost(const QString& postId,Callback done);
+    /// Downloads and caches the post's original, dropping the resized reference.
+    void fetchPostOriginal(const QString& postId,Callback done);
     /// Loads one thumbnail, from cache when available and from Danbooru when not.
     void ensureImage(const QString& token,const QString& url,ImageCallback done);
 

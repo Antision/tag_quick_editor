@@ -199,7 +199,9 @@ public:
     /// Public so the regression check can drive it without a mouse.
     void applyAction(const QString& id, const QString& menuPath = QString());
     /// Adds or removes one entry's tags (a checkable entry in the menu).
-    void toggleAction(const QString& id, bool on);
+    /// `menuPath` disambiguates ids that exist in more than one submenu
+    /// (`chk_1` is reused by the eyes, mouth and eyebrows levels).
+    void toggleAction(const QString& id, bool on, const QString& menuPath = QString());
     /**
      * @brief What a left click on an entry does - one place, so every gesture agrees.
      *
@@ -284,7 +286,7 @@ private:
     /// palette mode the single tag the add widget was opened for.
     QStringList highlightedTags() const;
     void rebuildCaption();
-    const Action* findAction(const QString& id) const;
+    const Action* findAction(const QString& id, const QString& menuPath = QString()) const;
     /// Is every tag of this entry in the capture?
     bool entryCaptured(const Action& action) const;
     /// Is any member of this entry's display family captured?

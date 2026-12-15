@@ -36,6 +36,62 @@
      <property name="group" stdset="0"><string>blush</string></property>
     </widget>
    </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_4">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>nose blush</string></property>
+     <property name="tags" stdset="0"><string>nose blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_5">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>striped blush</string></property>
+     <property name="tags" stdset="0"><string>striped blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_6">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>head blush</string></property>
+     <property name="tags" stdset="0"><string>head blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_7">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hair blush</string></property>
+     <property name="tags" stdset="0"><string>hair blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_8">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>ear blush</string></property>
+     <property name="tags" stdset="0"><string>ear blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_9">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>full-face blush</string></property>
+     <property name="tags" stdset="0"><string>full-face blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_10">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken blush</string></property>
+     <property name="tags" stdset="0"><string>spoken blush</string></property>
+     <property name="group" stdset="0"><string>blush</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

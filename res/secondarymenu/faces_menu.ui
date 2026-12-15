@@ -325,34 +325,20 @@
     </widget>
    </item>
    <item row="13" column="1">
-    <widget class="QPushButton" name="chk_46">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>nose blush</string></property>
-     <property name="tags" stdset="0"><string>nose blush</string></property>
-    </widget>
-   </item>
-   <item row="13" column="2">
-    <widget class="QPushButton" name="chk_47">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>full-face blush</string></property>
-     <property name="tags" stdset="0"><string>full-face blush</string></property>
-    </widget>
-   </item>
-   <item row="13" column="3">
     <widget class="QPushButton" name="chk_48">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>embarrassed</string></property>
      <property name="tags" stdset="0"><string>embarrassed</string></property>
     </widget>
    </item>
-   <item row="13" column="4">
+   <item row="13" column="2">
     <widget class="QPushButton" name="chk_49">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>false smile</string></property>
      <property name="tags" stdset="0"><string>false smile</string></property>
     </widget>
    </item>
-   <item row="13" column="5">
+   <item row="13" column="3">
     <widget class="QPushButton" name="chk_50">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>forced smile</string></property>

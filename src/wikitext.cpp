@@ -146,6 +146,21 @@ QString wikiTagFromUrl(const QUrl& url)
     return title.trimmed();
 }
 
+QString wikiPostIdFromUrl(const QUrl& url)
+{
+    if(!url.isValid())
+        return QString();
+    const QString scheme=url.scheme().toLower();
+    if(!scheme.isEmpty()&&scheme!=QStringLiteral("https")&&scheme!=QStringLiteral("http"))
+        return QString();
+    const QString host=url.host().toLower();
+    if(!host.isEmpty()&&host!=QStringLiteral("danbooru.donmai.us"))
+        return QString();
+    static const QRegularExpression re(QStringLiteral(R"(^/posts/(\d+)/?$)"));
+    const QRegularExpressionMatch match=re.match(url.path());
+    return match.hasMatch()?match.captured(1):QString();
+}
+
 QString sanitizeHtml(const QString& html)
 {
     QString out=html;
@@ -299,6 +314,28 @@ QStringList imageSources(const QString& html)
         const QString src=it.next().captured(1).trimmed();
         if(!src.isEmpty()&&!out.contains(src))
             out.append(src);
+    }
+    return out;
+}
+
+QHash<QString,QString> imagePostUrls(const QString& html,const QString& baseUrl)
+{
+    QHash<QString,QString> out;
+    static const QRegularExpression re(
+        QStringLiteral(R"(<a\b[^>]*\bhref\s*=\s*["']([^"']+)["'][^>]*>\s*<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["'])"),
+        QRegularExpression::CaseInsensitiveOption);
+    const QUrl base(baseUrl.isEmpty()?QStringLiteral("https://danbooru.donmai.us/"):baseUrl);
+    QRegularExpressionMatchIterator it=re.globalMatch(html);
+    while(it.hasNext()){
+        const QRegularExpressionMatch match=it.next();
+        const QUrl post=absoluteUrl(match.captured(1),base);
+        if(wikiPostIdFromUrl(post).isEmpty())
+            continue;
+        const QUrl image=absoluteUrl(match.captured(2),base);
+        const QString imageUrl=image.toString();
+        const QString postUrl=post.toString();
+        if(!imageUrl.isEmpty()&&!postUrl.isEmpty())
+            out.insert(imageUrl,postUrl);
     }
     return out;
 }

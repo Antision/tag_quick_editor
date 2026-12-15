@@ -61,10 +61,16 @@
        <property name="toolTip">
         <string>Add a tag override</string>
        </property>
+       <property name="minimumSize">
+        <size>
+         <width>38</width>
+         <height>38</height>
+        </size>
+       </property>
        <property name="maximumSize">
         <size>
-         <width>32</width>
-         <height>16777215</height>
+         <width>38</width>
+         <height>38</height>
         </size>
        </property>
       </widget>
@@ -77,10 +83,16 @@
        <property name="toolTip">
         <string>Remove the selected override</string>
        </property>
+       <property name="minimumSize">
+        <size>
+         <width>38</width>
+         <height>38</height>
+        </size>
+       </property>
        <property name="maximumSize">
         <size>
-         <width>32</width>
-         <height>16777215</height>
+         <width>38</width>
+         <height>38</height>
         </size>
        </property>
       </widget>

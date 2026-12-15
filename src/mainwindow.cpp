@@ -522,6 +522,8 @@ MainWindow::MainWindow(QWidget *parent)
         if (!file) return;
 
         imageWidget->setImage(file->filepath.qstring);
+        if(wikiPostImageActive)
+            wikiImageBeforePath=file->filepath.qstring;
 
         const QRect windowRect = this->geometry();
         // The screen the program is on, not the primary one: on two displays those
@@ -587,6 +589,9 @@ MainWindow::MainWindow(QWidget *parent)
                     return;
                 if (auto *file = rows.first().data(Qt::DisplayRole).value<tePictureFile*>())
                     imageWidget->setImage(file->filepath.qstring);
+                if (auto *file = rows.first().data(Qt::DisplayRole).value<tePictureFile*>())
+                    if(wikiPostImageActive)
+                        wikiImageBeforePath=file->filepath.qstring;
             }, Qt::DirectConnection);
 
     connect(picturefileModel,&tePictureFileModel::newFileLoaded,ui->GlobalMultiTaglistView->model,&teSelectionTagModel::loadFiles,Qt::DirectConnection);
@@ -888,8 +893,13 @@ void MainWindow::fetchWikiForTags(const QStringList& tags,bool fullPage)
 
 void MainWindow::openWikiForTag(const QString& tag,bool forceRefresh)
 {
-    if(!wikiBrowser)
+    if(!wikiBrowser){
         wikiBrowser=new WikiBrowserWindow(this);
+        connect(wikiBrowser,&WikiBrowserWindow::postImageChanged,
+                this,&MainWindow::showWikiPostImage);
+        connect(wikiBrowser,&WikiBrowserWindow::postImageCleared,
+                this,&MainWindow::restorePictureListImage);
+    }
     wikiBrowser->openTag(tag,forceRefresh);
     wikiBrowser->raiseWindow();
 }
@@ -907,6 +917,60 @@ void MainWindow::openWikiManager(const QString& seedTag)
     wikiManager->show();
     wikiManager->raise();
     wikiManager->activateWindow();
+}
+
+void MainWindow::showWikiPostImage(const QImage& image,const QString& title)
+{
+    if(!imageWidget||image.isNull())
+        return;
+    if(!wikiPostImageActive){
+        wikiPostImageActive=true;
+        wikiImageWasVisible=imageWidget->isVisible();
+        wikiImageBeforePath=imageWidget->currentImagePath();
+    }
+    if(!imageWidget->isVisible()){
+        const QRect windowRect=this->geometry();
+        QScreen* screen=this->screen();
+        if(!screen)
+            screen=QGuiApplication::screenAt(windowRect.center());
+        if(!screen)
+            screen=QGuiApplication::primaryScreen();
+        const QRect work=screen?screen->availableGeometry():windowRect;
+        imageWidget->setGeometry(teImagePreviewGeometry(windowRect,work));
+        imageWidget->show();
+    }
+    imageWidget->setImage(image,title);
+    liteRaiseOnTop(imageWidget,false);
+}
+
+void MainWindow::restorePictureListImage()
+{
+    if(!wikiPostImageActive)
+        return;
+    wikiPostImageActive=false;
+    if(!imageWidget)
+        return;
+    QString path;
+    if(picturefileListView&&picturefileListView->selectionModel()){
+        const QModelIndexList rows=picturefileListView->selectionModel()->selectedRows();
+        if(rows.size()==1){
+            if(auto* file=rows.first().data(Qt::DisplayRole).value<tePictureFile*>())
+                path=file->filepath.qstring;
+        }
+    }
+    if(path.isEmpty())
+        path=wikiImageBeforePath;
+    wikiImageBeforePath.clear();
+    if(!path.isEmpty()){
+        imageWidget->setImage(path);
+        if(wikiImageWasVisible)
+            liteRaiseOnTop(imageWidget,false);
+        else
+            imageWidget->hide();
+    }else{
+        imageWidget->hide();
+    }
+    wikiImageWasVisible=false;
 }
 
 void MainWindow::refreshWikiChips()

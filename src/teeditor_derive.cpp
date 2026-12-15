@@ -340,7 +340,9 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     addControl(faces);
 
     // blush came out of (face): it is its own activatable button now, with the
-    // two blush spellings in its menu (2026-12-15).
+    // whole blush family in its menu (blush, light blush, blush stickers,
+    // nose blush, striped/head/hair/ear/full-face/spoken blush; 2026-12-15,
+    // moved nose blush & full-face blush over on 2026-12-16).
     {
         auto* blush = new SecondaryButton(QStringLiteral(":/secondarymenu/blush_menu.ui"),
                                           qsl("(blush)"));
@@ -401,9 +403,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     addControl(new teTagCheckBox({ "two side up" }));
 
     // Bangs are menu entries, not a composed add-widget list: choosing an entry
-    // toggles its exact tag. All style entries share one exclusive group, so
-    // "asymmetrical blunt bangs" can no longer be assembled; long/short live in
-    // their own group and may coexist with one style.
+    // toggles its exact tag. The entries are independent (a character may need
+    // "hair between eyes" plus "double-parted bangs", and multi-character images
+    // need different bangs on different people); long/short are ordinary tags
+    // such as "long bangs", never a prefix modifier.
     auto* bangs = new SecondaryButton(QStringLiteral(":/secondarymenu/bangs_menu.ui"),
                                       qsl("bangs"));
     bangs->setObjectName(qsl("bangs"));
