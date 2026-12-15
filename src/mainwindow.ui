@@ -406,9 +406,10 @@ font-size:13px;
     <property name="title">
      <string>Options</string>
     </property>
-    <addaction name="action_editor_setting"/>
-    <addaction name="actionTag_Decorations"/>
-    <addaction name="actionTag_Edit_Popup"/>
+   <addaction name="action_editor_setting"/>
+   <addaction name="actionTag_Decorations"/>
+   <addaction name="actionTag_Wiki"/>
+   <addaction name="actionTag_Edit_Popup"/>
     <addaction name="actionNsfw_Mode"/>
     <addaction name="actionAuto_Merge_Tags"/>
     <addaction name="actionNormalize_Tags"/>
@@ -473,6 +474,11 @@ font-size:13px;
   <action name="actionTag_Decorations">
    <property name="text">
     <string>Tag Decorations</string>
+   </property>
+  </action>
+  <action name="actionTag_Wiki">
+   <property name="text">
+    <string>Tag Wiki</string>
    </property>
   </action>
   <action name="action_editor_setting">

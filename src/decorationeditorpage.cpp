@@ -23,7 +23,6 @@ DecorationEditorPage::DecorationEditorPage(TagListView* list,const QString& name
     // the tag decorations dialog instead of folding a page that has nothing to
     // fold. (teEditor_standard wires it to onSwitchToggled in its constructor.)
     editor_switch->setCheckable(false);
-    editor_switch->setToolTip(QStringLiteral("Edit the tag decorations"));
     disconnect(editor_switch,&QPushButton::clicked,this,&teEditor_standard::onSwitchToggled);
     connect(editor_switch,&QPushButton::clicked,this,[this]{
         editTagDecorations(this,QString());

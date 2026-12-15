@@ -26,7 +26,7 @@ QSet<QString> shades = { "light","deep","dark"};
 bool is_shade(const QString& shade_word){
     return shades.contains(shade_word);
 }
-QStringList editorNames{qsl("custom"),qsl("pretreat"),qsl("hair and eyes"),qsl("clothes"),qsl("nsfw"),qsl("decorations")};
+QStringList editorNames{qsl("custom"),qsl("pretreat"),qsl("hair and eyes"),qsl("clothes"),qsl("nsfw"),qsl("decorations"),qsl("wiki")};
 
 QPair<int,int> is_color(const teTag& tag,int offset) {
     // The whole colour phrase, not only its first colour: "blue and white",
@@ -377,7 +377,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     eyeEffects->setObjectName(qsl("eye_effects"));
     addControl(eyeEffects);
 
-    auto* multicoloredEyes = new teTagCheckBox({ "eyes","multicolored eyes" });
+    // Two side-by-side buttons with their full names: the old "multicolored"
+    // label + "eyes" + "multicolored hair" row read as three unrelated things
+    // once the hair entry became a secondary button (2026-12-15).
+    auto* multicoloredEyes = new teTagCheckBox({ "multicolored eyes" });
     auto* multicoloredHair = [] {
         auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/multicolored_hair_menu.ui"),
                                            qsl("multicolored hair"));
@@ -385,7 +388,7 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
         button->setOwnTag(qsl("multicolored hair"));
         return button;
     }();
-    addRow({{},QStringLiteral("multicolored"),{multicoloredEyes,multicoloredHair}});
+    addRow({{},QString(),{multicoloredEyes,multicoloredHair}});
 
     addControl(new ponytail_buttongroup);
     addControl(new teTagCheckBox({ "two side up" }));

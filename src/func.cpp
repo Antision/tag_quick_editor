@@ -4,6 +4,7 @@
 #include <QTextStream>
 #include "pch.h"
 #include"mainwindow.h"
+#include "wikistore.h"
 
 /// The merge pairing window's last two folders, persisted in config.json.
 QString mergeARoot;
@@ -137,6 +138,12 @@ void editorLayoutFix(editorListLayout&layout){
             layout.editors[1].push_back(editorNames[i]);
             continue;
         }
+        if(editorNames[i]==QStringLiteral("wiki")){
+            while(layout.editors.size()<2)
+                layout.editors.push_back({});
+            layout.editors[1].push_back(editorNames[i]);
+            continue;
+        }
         layout.editors[0].push_back(editorNames[i]);
     }
     delete[] ifExist;
@@ -198,6 +205,29 @@ int load_config(){
 
         if(configObj.contains("tagEditPopup"))
             tagEditPopupAlways = configObj.value("tagEditPopup").toBool();
+
+        // Wiki (S13): the cache mode / folder, the example-image switch and the
+        // Danbooru identity. Missing keys keep the defaults so an old config
+        // stays valid.
+        if(configObj.contains("wikiCacheMode")){
+            const int mode=configObj.value("wikiCacheMode").toInt(0);
+            if(mode>=int(WikiCacheMode::Disk)&&mode<=int(WikiCacheMode::Off))
+                wikiSettings.cacheMode=static_cast<WikiCacheMode>(mode);
+        }
+        if(configObj.contains("wikiCacheDir"))
+            wikiSettings.cacheDir=configObj.value("wikiCacheDir").toString();
+        if(configObj.contains("wikiFetchImages"))
+            wikiSettings.fetchImages=configObj.value("wikiFetchImages").toBool(true);
+        if(configObj.contains("wikiClearCacheOnExit"))
+            wikiSettings.clearCacheOnExit=configObj.value("wikiClearCacheOnExit").toBool(false);
+        if(configObj.contains("danbooruUserId"))
+            wikiSettings.userId=configObj.value("danbooruUserId").toString();
+        if(wikiSettings.userId.trimmed().isEmpty())
+            wikiSettings.userId=QStringLiteral("1229128");
+        if(configObj.contains("danbooruApiKey"))
+            wikiSettings.apiKey=configObj.value("danbooruApiKey").toString();
+        if(configObj.contains("wikiProxy"))
+            wikiSettings.proxy=configObj.value("wikiProxy").toString();
 
         QJsonArray customTagsArray = configObj.value("customTags").toArray();
         for(QJsonValue v:customTagsArray){
@@ -298,6 +328,15 @@ int save_config() {
     configObj.insert("customTags", customTags);
     configObj.insert("nsfwMode", nsfwMode);
     configObj.insert("tagEditPopup", tagEditPopupAlways);
+    configObj.insert("wikiCacheMode", int(wikiSettings.cacheMode));
+    if(!wikiSettings.cacheDir.isEmpty())
+        configObj.insert("wikiCacheDir", wikiSettings.cacheDir);
+    configObj.insert("wikiFetchImages", wikiSettings.fetchImages);
+    configObj.insert("wikiClearCacheOnExit", wikiSettings.clearCacheOnExit);
+    configObj.insert("danbooruUserId", wikiSettings.userId);
+    if(!wikiSettings.apiKey.isEmpty())
+        configObj.insert("danbooruApiKey", wikiSettings.apiKey);
+    configObj.insert("wikiProxy", wikiSettings.proxy);
     // The splitter sizes and the geometry can only be read while the window exists.
     // A save that runs after it was destroyed used to dereference freed memory and
     // took the process down with an unhandled win32 exception on exit.

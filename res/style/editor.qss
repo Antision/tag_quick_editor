@@ -44,3 +44,6 @@ QPushButton#editor_switch[accent="clothes"]{
 QPushButton#editor_switch[accent="nsfw"]{
     color:qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1, stop:0 rgba(255, 0, 0, 255), stop:0.536313 rgba(217, 0, 255, 255), stop:1 rgba(98, 0, 255, 255));
 }
+QPushButton#editor_switch[accent="wiki"]{
+    color:#7ddc9f;
+}

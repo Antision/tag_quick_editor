@@ -222,7 +222,9 @@ void teRefTagListWidget::moveSelectionRow(int delta,Qt::KeyboardModifiers modifi
 void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
     if (event->matches(QKeySequence::SelectAll)) {
         setSelectAll();
-    } else if ((event->key() == Qt::Key_D && event->modifiers() == Qt::ControlModifier)||event->key() == Qt::Key_Delete) {
+    } else if (((event->key() == Qt::Key_D && (event->modifiers() == Qt::ControlModifier
+                                              || event->modifiers() == Qt::ShiftModifier))
+                ||event->key() == Qt::Key_Delete)) {
         tagDestroy();
     } else if (event->key() == Qt::Key_Return || event->key() == Qt::Key_Enter
                || event->key() == Qt::Key_F3) {
@@ -240,7 +242,8 @@ void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
         copy();
     } else if (event->key() == Qt::Key_V && event->modifiers() == Qt::ControlModifier) {
         paste();
-    } else if (event->key() == Qt::Key_W && event->modifiers() == Qt::ControlModifier) {
+    } else if (event->key() == Qt::Key_W && (event->modifiers() == Qt::ControlModifier
+                                             || event->modifiers() == Qt::ShiftModifier)) {
         // The same thing the "+" of this list does: the add widget for a new tag.
         addButtonClicked();
     } else if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {

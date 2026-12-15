@@ -54,6 +54,12 @@ SOURCES += \
     src/secondarymenu.cpp \
     src/testyle.cpp \
     src/suggestionsource.cpp \
+    src/danbooruclient.cpp \
+    src/wikieditorpage.cpp \
+    src/wikiservice.cpp \
+    src/wikistore.cpp \
+    src/wikitext.cpp \
+    src/wikiwindow.cpp \
     src/tagviewhost.cpp \
     src/decorationeditorpage.cpp \
     src/settingsdialog.cpp \
@@ -98,6 +104,12 @@ HEADERS += \
     src/secondarycaption.h \
     src/secondarymenu.h \
     src/suggestionsource.h \
+    src/danbooruclient.h \
+    src/wikieditorpage.h \
+    src/wikiservice.h \
+    src/wikistore.h \
+    src/wikitext.h \
+    src/wikiwindow.h \
     src/tagviewhost.h \
     src/decorationeditorpage.h \
     src/settingsdialog.h \
