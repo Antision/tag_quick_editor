@@ -14,6 +14,7 @@
 
 #include <QHash>
 #include <QImage>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QVector>
@@ -126,6 +127,9 @@ public:
     bool imageAvailable(const QString& token) const;
     QImage loadImage(const QString& token) const;
     void storeImage(const QString& token,const QString& url,const QImage& image);
+    /// Keeps draft thumbnails alive while an editor holds unsaved records.
+    void pinImages(const QVector<WikiImageRef>& images);
+    void clearPinnedImages();
     /// Deletes every thumbnail that no stored record references any more.
     void collectGarbage();
     void clearPageCache();
@@ -137,6 +141,7 @@ private:
     QHash<QString,WikiRecord> m_records;
     QHash<QString,WikiCachedPage> m_memoryPages;
     QHash<QString,QImage> m_memoryImages;
+    QSet<QString> m_pinnedTokens;
     bool m_loaded=false;
 };
 

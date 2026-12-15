@@ -93,7 +93,13 @@ private:
     void fillTags();
     void loadAliases();
     void syncCurrentRecordFromAliases();
-    void addAlias();
+    void addCustomTag();
+    void addAliasItem();
+    void handleTagItemChanged(QListWidgetItem* item);
+    void cleanupEmptyTagItems();
+    void cleanupEmptyAliasItems();
+    void updateAliasItemColor(QListWidgetItem* item);
+    void setSelectedAliasesChecked(bool checked);
     void deleteSelectedAliases();
     void deleteSelectedTags();
     void refetchSelectedTags();
@@ -116,6 +122,7 @@ private:
 
     QVector<WikiRecord> m_records;
     QSet<QString> m_editedKeys;
+    QSet<QString> m_deletedKeys;
     WikiSettings m_settings;
     bool m_filling=false;
 
@@ -124,9 +131,6 @@ private:
     QPushButton* m_addButton=nullptr;
     QListWidget* m_tagList=nullptr;
     QListWidget* m_aliasList=nullptr;
-    QLineEdit* m_aliasInput=nullptr;
-    QPushButton* m_addAliasButton=nullptr;
-    QPushButton* m_deleteAliasButton=nullptr;
     QLabel* m_status=nullptr;
     QComboBox* m_cacheMode=nullptr;
     QLineEdit* m_cacheDir=nullptr;

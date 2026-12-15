@@ -122,12 +122,34 @@ void colorsWidget::addBuiltSection(QGridLayout* grid,QButtonGroup* group,
     addSectionToContent(grid,heading,column);
 }
 
+void colorsWidget::addGlobalControls(const QVector<QWidget*>& controls)
+{
+    if(controls.isEmpty()||!layout)
+        return;
+    auto* row=new QHBoxLayout;
+    row->setContentsMargins(0,0,0,0);
+    row->setSpacing(2);
+    for(QWidget* control:controls){
+        if(!control)
+            continue;
+        control->setParent(this);
+        m_globalControls.insert(control);
+        row->addWidget(control);
+    }
+    // The signal buttons are the last item of `layout`; keep the global row
+    // above them.
+    const int insertAt=std::max(0,layout->count()-1);
+    layout->insertLayout(insertAt,row);
+}
+
 void colorsWidget::startNewTag()
 {
     m_editingTag = false;
     applyDestroyMode();
     uncheckAllButtons();
     for(SecondaryButton* button : findChildren<SecondaryButton*>()){
+        if(isGlobalControl(button))
+            continue;
         button->setPaletteMode(true);
         button->setCaptureFromTag(QString());
     }
@@ -179,7 +201,8 @@ void colorsWidget::chooseComposedType(const QString& tagText, bool toggle)
         }
     }
     for (SecondaryButton* button : findChildren<SecondaryButton*>())
-        button->setCaptureFromTag(m_composedType);
+        if(!isGlobalControl(button))
+            button->setCaptureFromTag(m_composedType);
     emit editingTagChanged(m_composedType);
 }
 
@@ -308,7 +331,8 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
                 return;
             m_composedType.clear();
             for(SecondaryButton* button:findChildren<SecondaryButton*>())
-                button->setCaptureFromTag(QString());
+                if(!isGlobalControl(button))
+                    button->setCaptureFromTag(QString());
             emit editingTagChanged(QString());
         },Qt::DirectConnection);
     }
@@ -328,6 +352,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
         deep_btn->setCheckable(true);
 
         QBoxLayout* colorColumn = columns.empty()?content_layout:columns.front();
+        QVBoxLayout* colorPanel = nullptr;
         colorColumn->insertLayout(colorListPos,&shade_layout);
         shade_buttongroup->setExclusive(false);
         connect(shade_buttongroup,&QButtonGroup::buttonToggled,this,[this](QAbstractButton*btn,bool checked){if(checked)buttons_mutual_exclusion(btn,checked,shade_buttongroup);},Qt::DirectConnection);
@@ -364,7 +389,18 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
             connect(button,&QPushButton::clicked,this,[this,button]{
                 onColorButtonClicked(buttonTagText(button));
             });
-        colorColumn->insertLayout(colorListPos+1,&colors_layout);
+        if(columns.empty()){
+            // No explicit columns: keep the colour grid and its queue in one
+            // vertical column, so the queue opens under the colours instead of
+            // pushing the pattern/category columns further right.
+            colorPanel=new QVBoxLayout;
+            colorPanel->setContentsMargins(0,0,0,0);
+            colorPanel->setSpacing(1);
+            colorPanel->addLayout(&colors_layout);
+            colorColumn->insertLayout(colorListPos+1,colorPanel);
+        }else{
+            colorColumn->insertLayout(colorListPos+1,&colors_layout);
+        }
         objectLayoutList.insert(colorListPos+1,{&colors_layout,colors_buttongroup});
         colors_buttongroup->setExclusive(false);
         connect(colors_buttongroup,&QButtonGroup::buttonToggled,this,[this](QAbstractButton*btn,bool checked){if(checked)buttons_mutual_exclusion(btn,checked,colors_buttongroup);},Qt::DirectConnection);
@@ -388,7 +424,10 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
             m_colorQueue=order;
         });
         m_colorQueueHost->setVisible(false);
-        colorColumn->insertWidget(colorListPos+2,m_colorQueueHost);
+        if(colorPanel)
+            colorPanel->insertWidget(1,m_colorQueueHost);
+        else
+            colorColumn->insertWidget(colorListPos+2,m_colorQueueHost);
         m_shadeButtons=shade_buttongroup->buttons();
     }
 
@@ -488,6 +527,12 @@ QPushButton *colorsWidget::getColorButton(const QString &colorText, int r, int g
 void colorsWidget::setWordAliases(const QHash<QString,QStringList>& aliases)
 {
     wordAliases=aliases;
+}
+
+void colorsWidget::setColorValue(const QString& word,const QColor& color)
+{
+    if(!word.isEmpty())
+        m_colorValues.insert(word,color);
 }
 
 void colorsWidget::setTypeFamily(std::function<bool(const QString&,const QString&)> same)
@@ -607,7 +652,8 @@ void colorsWidget::sendString(bool ifadd){
     // The composition belongs to the tag that was just written. A palette that
     // kept its old type lit would add the same tag again on the next `+`.
     for(SecondaryButton* button:findChildren<SecondaryButton*>())
-        button->setCaptureFromTag(QString());
+        if(!isGlobalControl(button))
+            button->setCaptureFromTag(QString());
     emit editingTagChanged(QString());
 }
 
@@ -639,6 +685,8 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
                 if(buttonTagText(btn)==tagText){
                     btn->setChecked(true);
                     for(SecondaryButton* button : findChildren<SecondaryButton*>()){
+                        if(isGlobalControl(button))
+                            continue;
                         button->setPaletteMode(true);
                         button->setCaptureFromTag(edited);
                     }
@@ -661,6 +709,8 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
         QString composedType;
         QAbstractButton* plainType = nullptr;
         for(SecondaryButton* button : findChildren<SecondaryButton*>()){
+            if(isGlobalControl(button))
+                continue;
             const QString candidate = button->paletteTagFor(edited);
             if(candidate.size() > composedType.size())
                 composedType = candidate;
@@ -732,7 +782,7 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
             // Light the trigger through its own button - the tick is what puts the
             // colour column into queue mode - and then hand it the colours.
             for(QAbstractButton* button:findChildren<QAbstractButton*>())
-                if(buttonTagText(button)==phraseTrigger){
+                if(!isGlobalControl(button)&&buttonTagText(button)==phraseTrigger){
                     button->setChecked(true);
                     break;
                 }
@@ -746,6 +796,8 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
     // with the dialog as parent), so the dialog can light them itself. Depending on
     // a signal connection elsewhere is what left them unlit.
     for(SecondaryButton* button : findChildren<SecondaryButton*>()){
+        if(isGlobalControl(button))
+            continue;
         button->setPaletteMode(true);
         button->setCaptureFromTag(edited);
     }
@@ -862,6 +914,7 @@ void colorsWidget::refreshColorQueue()
         adjustSize();
         clampToScreen();
     }
+    emit colorQueueChanged();
 }
 
 void colorsWidget::uncheckOtherTriggers(const QString& keep)
@@ -871,6 +924,8 @@ void colorsWidget::uncheckOtherTriggers(const QString& keep)
     // ("blue and white striped" vs "white to blue gradient"), so both lit at once
     // would leave the tag undecided.
     for(QAbstractButton* button:findChildren<QAbstractButton*>()){
+        if(isGlobalControl(button))
+            continue;
         const QString word=buttonTagText(button);
         if(button->isChecked()&&word!=keep&&m_multiColorTriggers.contains(word))
             button->setChecked(false);
@@ -926,12 +981,26 @@ bool colorsWidget::takeMultiColorPhrase(QStringList& words,QStringList& colors,
     if(m_multiColorTriggers.isEmpty()||words.isEmpty())
         return false;
     int triggerIndex=-1;
-    for(int i=0;i<words.size();++i)
+    for(int i=0;i<words.size();++i){
         if(m_multiColorTriggers.contains(words[i])){
             triggerIndex=i;
             trigger=words[i];
             break;
         }
+    }
+    if(triggerIndex<0){
+        // The hair dialog writes "streaks" while its trigger button is called
+        // "streaked"; wordAliases carries that spelling difference.
+        for(int i=0;i<words.size()&&triggerIndex<0;++i){
+            for(const QString& alias:wordAliases.value(words[i])){
+                if(m_multiColorTriggers.contains(alias)){
+                    triggerIndex=i;
+                    trigger=alias;
+                    break;
+                }
+            }
+        }
+    }
     if(triggerIndex<0)
         return false;
     // Everything in front of the trigger has to be colours and their connectors:

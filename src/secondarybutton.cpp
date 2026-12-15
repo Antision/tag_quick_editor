@@ -145,6 +145,17 @@ bool SecondaryButton::activeMenuHasSubmenu() const
     return false;
 }
 
+bool SecondaryButton::groupHasFamilySubmenu(const Action& action) const
+{
+    if (action.group.isEmpty())
+        return false;
+    for (const Action& member : activeActions())
+        if (member.group == action.group && member.family
+            && !member.submenuPath.isEmpty())
+            return true;
+    return false;
+}
+
 void SecondaryButton::setMaxCaptionLines(int lines)
 {
     const int clamped = qMax(1, lines);
@@ -1243,7 +1254,7 @@ void SecondaryButton::toggleAction(const QString& id, bool on)
         // level is exempt - setFamily() already owns the whole capture there
         // (trap and its aliases), and retiring the parent would tear the third
         // level down while it is being used.
-        if (!action->group.isEmpty() && !activeMenuHasSubmenu()) {
+        if (!action->group.isEmpty() && !groupHasFamilySubmenu(*action)) {
             QStringList siblings;
             for (const Action& member : activeActions())
                 if (member.group == action->group && member.id != action->id)

@@ -352,6 +352,10 @@ private:
     /// Does the menu on screen declare a third level? Then its groups belong to
     /// setFamily(), not to the "alternatives" rule in toggleAction().
     bool activeMenuHasSubmenu() const;
+    /// True when this entry's group is the trap-style family: a submenu parent
+    /// with `family=true` already rewrites that group through setFamily(), so
+    /// the generic alternatives rule must not retire it.
+    bool groupHasFamilySubmenu(const Action& action) const;
 
     /// Toggles the tag of setOwnTag() in the tag list (a click on the button).
     void toggleOwnTag();

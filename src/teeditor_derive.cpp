@@ -366,6 +366,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
                                           {{qsl("hair"),qsl("eyes")},true}},
                                          nullptr);
     hairPalette->setFallbackCategory(4,qsl("hair"));
+    // "streaked" / "gradient" turn the colour grid into the same draggable
+    // colour queue the clothes add widget uses ("blue and white streaks",
+    // "white to blue gradient hair").
+    hairPalette->setMultiColorTriggers({qsl("streaked"),qsl("gradient")});
     addControl(new hair_and_eyes_color_list(hairPalette,taglistwidget));
 
     // Eye effects: one pure launcher for every eye tag group
@@ -377,9 +381,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     eyeEffects->setObjectName(qsl("eye_effects"));
     addControl(eyeEffects);
 
-    // Two side-by-side buttons with their full names: the old "multicolored"
-    // label + "eyes" + "multicolored hair" row read as three unrelated things
-    // once the hair entry became a secondary button (2026-12-15).
+    // These two do not belong to the composed hair tag: they are live toggles
+    // for the tag list (lit whenever the tag exists, click writes immediately),
+    // so they move into the add widget as global controls instead of taking a
+    // row of the editor page. They still read the tag list like every control.
     auto* multicoloredEyes = new teTagCheckBox({ "multicolored eyes" });
     auto* multicoloredHair = [] {
         auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/multicolored_hair_menu.ui"),
@@ -388,24 +393,21 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
         button->setOwnTag(qsl("multicolored hair"));
         return button;
     }();
-    addRow({{},QString(),{multicoloredEyes,multicoloredHair}});
+    hairPalette->addGlobalControls({multicoloredEyes,multicoloredHair});
+    registerControl(multicoloredEyes);
+    registerControl(multicoloredHair);
 
     addControl(new ponytail_buttongroup);
     addControl(new teTagCheckBox({ "two side up" }));
 
-    addControl(new BangsList(
-        new colorsWidget({
-                          {{qsl("long"),qsl("short")},true},
-                          {{qsl("arched"),qsl("asymmetrical"),qsl("blunt"),qsl("braided"),qsl("center-flap"),qsl("choppy"),qsl("crossed"),qsl("curtained"),qsl("diagonal"),qsl("double-parted"),qsl("dyed"),qsl("fanged"),qsl("flipped"),qsl("loosely tucked"),qsl("parted"),qsl("side part"),qsl("sideless"),qsl("swept"),qsl("wispy")},false},
-                          {{qsl("bangs")},true}
-                         },
-                         nullptr,-1,
-                         {{
-                           qsl("hair between eyes"),
-                           qsl("hair over one eye"),
-                           qsl("hair over eyes")
-                         }}
-                         ),taglistwidget));
+    // Bangs are menu entries, not a composed add-widget list: choosing an entry
+    // toggles its exact tag. All style entries share one exclusive group, so
+    // "asymmetrical blunt bangs" can no longer be assembled; long/short live in
+    // their own group and may coexist with one style.
+    auto* bangs = new SecondaryButton(QStringLiteral(":/secondarymenu/bangs_menu.ui"),
+                                      qsl("bangs"));
+    bangs->setObjectName(qsl("bangs"));
+    addControl(bangs);
 
     addRow({{},{},{new teTagCheckBox({ "forehead" }),
                     new teTagCheckBox({ "ahoge" }),

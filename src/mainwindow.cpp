@@ -339,6 +339,10 @@ MainWindow::MainWindow(QWidget *parent)
             [this](bool full){
         fetchWikiForTags(ui->taglist->selectedTagTexts(),full);
     });
+    connect(ui->taglist,&TagListView::wikiOpenRequested,this,
+            [this](const QString& tag){
+        openWikiManager(tag);
+    });
     connect(ui->taglist,&TagListView::wikiChipClicked,this,
             [this](teTag* core,const QString& chipId){
         if(!core)
