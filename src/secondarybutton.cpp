@@ -435,10 +435,11 @@ SecondaryMenu* SecondaryButton::ensureMenu(bool right)
         delete menu;
         return nullptr;
     }
-    connect(menu, &SecondaryMenu::actionTriggered, this, [this](const QString& id, bool) {
+    connect(menu, &SecondaryMenu::actionTriggered, this, [this, menu](const QString& id, bool) {
         // A pinned menu stays up, so several entries can be used one after another;
         // an unpinned one (only reachable through the drag) closes with the entry.
-        activate(id, m_mode == Mode::Pinned);
+        if (const SecondaryAction* action = menu->action(id))
+            activateAction(*action, false, m_mode == Mode::Pinned, menu);
     });
     connect(menu, &SecondaryMenu::entryRightPressed, this,
             [this, menu](const QString& id) { handleMenuRightPress(menu, id); });
@@ -637,11 +638,22 @@ void SecondaryButton::hideMenu()
     m_anchorTag.reset();
 }
 
-const SecondaryButton::Action* SecondaryButton::findAction(const QString& id) const
+const SecondaryButton::Action* SecondaryButton::findAction(const QString& id,
+                                                            const QString& menuPath) const
 {
-    // Both menus: an action id is unique across the whole button (the .ui files
-    // are self-checked for duplicates per file, and a button never declares the
-    // same id in both).
+    // Ids are unique within one .ui file, not across the whole button: every
+    // submenu starts again at chk_1. When the caller knows which file the entry
+    // came from, that file is the only place to look.
+    if (!menuPath.isEmpty()) {
+        for (const Action& action : m_actions)
+            if (action.id == id && action.menuPath == menuPath)
+                return &action;
+        for (const Action& action : m_rightActions)
+            if (action.id == id && action.menuPath == menuPath)
+                return &action;
+        return nullptr;
+    }
+    // Without a file hint, keep the old best-effort lookup for programmatic use.
     for (const Action& action : m_actions)
         if (action.id == id)
             return &action;
@@ -895,9 +907,9 @@ void SecondaryButton::activateAction(SecondaryAction action, bool fromSubmenu, b
         // (replace the capture with its tags - or clear it, for "(none)").
         applyAction(action.id, action.menuPath);
     } else if (entryCaptured(action)) {
-        toggleAction(action.id, false);
+        toggleAction(action.id, false, action.menuPath);
     } else {
-        toggleAction(action.id, true);
+        toggleAction(action.id, true, action.menuPath);
     }
 
     if (keepOpen)
@@ -945,7 +957,17 @@ void SecondaryButton::syncMenuSelection()
         }
         return lit;
     };
-    const QStringList ids = standingIds(actions);
+    // Only the entries of the menu file being updated may light that menu.
+    // Every submenu reuses ids (`chk_2` is "one eye closed" in the eyes level
+    // and "open mouth" in the mouth level), so sending the flat id list to the
+    // top level lit unrelated buttons such as `(eyes)` when `open mouth` was
+    // captured. Family membership (below) still walks the full action tree.
+    QVector<Action> levelActions;
+    const QString levelPath = m_active ? m_active->uiPath() : QString();
+    for (const Action& action : actions)
+        if (action.menuPath == levelPath)
+            levelActions.push_back(action);
+    const QStringList ids = standingIds(levelActions);
 
     // The entry that opens a third level represents its whole family: it lights up
     // when any member is captured, and borrows that member's label. `trap` itself
@@ -953,7 +975,7 @@ void SecondaryButton::syncMenuSelection()
     // reads "trap" and trap stays the entry point.
     QVector<QPair<QString, QString>> labels;
     QStringList familyIds;
-    for (const Action& parent : actions) {
+    for (const Action& parent : levelActions) {
         // Only an entry that opens a third level represents a family. A plain
         // entry (`skirt` in the skirt menu) lights up for its own tag and nothing
         // else: picking `microskirt` lights `microskirt` and the skirt *button*,
@@ -1177,14 +1199,7 @@ void SecondaryButton::applyAction(const QString& id, const QString& menuPath)
     // An id may exist in more than one menu file ("btn_none" of the dashed-eyes
     // level and of the symbol-shaped level): the caller's menu path decides,
     // otherwise the "(none)" click could scope the wrong level.
-    const Action* action = findAction(id);
-    if (!menuPath.isEmpty()) {
-        for (const Action& candidate : m_actions)
-            if (candidate.id == id && candidate.menuPath == menuPath) {
-                action = &candidate;
-                break;
-            }
-    }
+    const Action* action = findAction(id, menuPath);
     if (!action)
         return;
     if (!taglistwidget || !taglistwidget->showing_list)
@@ -1241,9 +1256,9 @@ void SecondaryButton::applyAction(const QString& id, const QString& menuPath)
     refreshState();
 }
 
-void SecondaryButton::toggleAction(const QString& id, bool on)
+void SecondaryButton::toggleAction(const QString& id, bool on, const QString& menuPath)
 {
-    const Action* action = findAction(id);
+    const Action* action = findAction(id, menuPath);
     if (!action || !taglistwidget || !taglistwidget->showing_list)
         return;
 

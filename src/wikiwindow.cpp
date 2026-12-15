@@ -4,6 +4,7 @@
 #include "fonts.h"
 #include "func.h"
 #include "litemessage.h"
+#include "litewidget.h"
 #include "log.h"
 #include "mainwindow.h"
 #include "menustyle.h"
@@ -14,30 +15,40 @@
 #include <QAction>
 #include <QAbstractItemDelegate>
 #include <QCheckBox>
+#include <QClipboard>
 #include <QCloseEvent>
 #include <QComboBox>
+#include <QContextMenuEvent>
 #include <QDesktopServices>
 #include <QDir>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QKeyEvent>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
 #include <QMenu>
+#include <QMouseEvent>
+#include <QPainter>
 #include <QPushButton>
+#include <QScreen>
 #include <QScrollBar>
 #include <QShortcut>
 #include <QSignalBlocker>
 #include <QSplitter>
 #include <QTabWidget>
 #include <QTextDocument>
+#include <QTextCursor>
+#include <QTextImageFormat>
 #include <QTimer>
 #include <QUrl>
 #include <QVBoxLayout>
+#include <QWheelEvent>
 
 #include <algorithm>
 #include <memory>
@@ -69,6 +80,7 @@ void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
 {
     const int scroll=verticalScrollBar()->value();
     m_images=page.images;
+    m_tokenPostUrls=page.tokenPostUrls;
     QString header;
     if(!page.title.isEmpty()){
         header+=QStringLiteral("<h1 style=\"color:#56c8ff;\">%1</h1>")
@@ -93,6 +105,7 @@ void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
 void WikiRenderView::setMessage(const QString& message)
 {
     m_images.clear();
+    m_tokenPostUrls.clear();
     setHtml(wikitools::wrapPageHtml(
         QStringLiteral("<p>%1</p>").arg(message.toHtmlEscaped())));
 }
@@ -100,6 +113,12 @@ void WikiRenderView::setMessage(const QString& message)
 void WikiRenderView::setLinkHandler(std::function<void(const QUrl&)> handler)
 {
     m_linkHandler=std::move(handler);
+}
+
+void WikiRenderView::setImageContextHandler(
+    std::function<void(const QImage&,const QString&,const QPoint&)> handler)
+{
+    m_imageContextHandler=std::move(handler);
 }
 
 QVariant WikiRenderView::loadResource(int type,const QUrl& name)
@@ -122,6 +141,284 @@ QVariant WikiRenderView::loadResource(int type,const QUrl& name)
     }
     return QTextBrowser::loadResource(type,name);
 }
+
+bool WikiRenderView::imageAt(const QPoint& viewportPos,QImage* image,
+                             QString* postUrl) const
+{
+    QTextDocument* doc=document();
+    if(!doc)
+        return false;
+
+    // QTextCursor::charFormat() answers with the character *before* the cursor
+    // (and the first character's format at position 0), so the character at
+    // `position` is read by selecting exactly that character.
+    const auto imageNameAt=[doc](int position)->QString{
+        if(position<0||position>=doc->characterCount()-1)
+            return QString();
+        QTextCursor cursor(doc);
+        cursor.setPosition(position);
+        cursor.setPosition(position+1,QTextCursor::KeepAnchor);
+        const QTextCharFormat format=cursor.charFormat();
+        if(!format.isImageFormat())
+            return QString();
+        return format.toImageFormat().name();
+    };
+    // The box of one character cell in viewport coordinates: selecting exactly
+    // that character makes cursorRect() return its rect.
+    const auto cellRect=[this,doc](int position)->QRect{
+        QTextCursor cursor(doc);
+        cursor.setPosition(position);
+        cursor.setPosition(position+1,QTextCursor::KeepAnchor);
+        return cursorRect(cursor);
+    };
+
+    // cursorForPosition() answers with the nearest caret, and two adjacent
+    // images share the caret between them: the right half of the first and the
+    // left half of the second both map to it. Scanning position-1 first - as
+    // this used to - therefore made the left half of every image after the
+    // first show the image before it (2026-12-16). Match the click against the
+    // cell boxes instead; the nearest box is only the fallback for a click
+    // outside every image cell (padding, or text beside a thumbnail).
+    const int position=cursorForPosition(viewportPos).position();
+    QString name;
+    int bestDistance=-1;
+    for(int index : {position-1,position,position+1}){
+        const QString candidate=imageNameAt(index);
+        if(candidate.isEmpty())
+            continue;
+        const QRect rect=cellRect(index);
+        if(rect.contains(viewportPos)){
+            name=candidate;
+            break;
+        }
+        const int dx=qMax(0,qMax(rect.left()-viewportPos.x(),viewportPos.x()-rect.right()));
+        const int dy=qMax(0,qMax(rect.top()-viewportPos.y(),viewportPos.y()-rect.bottom()));
+        const int distance=dx+dy;
+        if(bestDistance<0||distance<bestDistance){
+            bestDistance=distance;
+            name=candidate;
+        }
+    }
+    if(name.isEmpty())
+        return false;
+    QString token;
+    const QUrl source(name);
+    if(source.scheme()==QStringLiteral("wikiimg")){
+        token=source.path();
+        if(token.startsWith(QLatin1Char('/')))
+            token.remove(0,1);
+        if(token.isEmpty())
+            token=source.host();
+    }else{
+        token=WikiStore::instance().imageTokenForUrl(name);
+    }
+    QImage loaded=m_images.value(token);
+    if(loaded.isNull())
+        loaded=WikiStore::instance().loadImage(token);
+    if(loaded.isNull())
+        return false;
+    QString post=m_tokenPostUrls.value(token);
+    if(post.isEmpty()){
+        const QString anchor=anchorAt(viewportPos);
+        if(!anchor.isEmpty()){
+            QUrl target(anchor);
+            if(target.isRelative())
+                target=document()->baseUrl().resolved(target);
+            post=target.toString();
+        }
+    }
+    if(image)
+        *image=loaded;
+    if(postUrl)
+        *postUrl=post;
+    return true;
+}
+
+void WikiRenderView::contextMenuEvent(QContextMenuEvent* event)
+{
+    if(!event)
+        return;
+    if(m_imageContextHandler){
+        QImage image;
+        QString postUrl;
+        if(imageAt(event->pos(),&image,&postUrl)){
+            m_imageContextHandler(image,postUrl,event->globalPos());
+            event->accept();
+            return;
+        }
+    }
+    // QTextBrowser's own context menu is the platform's light standard menu:
+    // under the app's dark text colour its white labels were unreadable
+    // (2026-12-16). Build the same standard menu here and give it the app's
+    // dark popup sheet; the link entries QTextBrowser adds stay.
+    QMenu* menu=createStandardContextMenu(event->pos());
+    if(!menu){
+        QTextBrowser::contextMenuEvent(event);
+        return;
+    }
+    const QString anchor=anchorAt(event->pos());
+    if(!anchor.isEmpty()){
+        QUrl target(anchor);
+        if(target.isRelative())
+            target=document()->baseUrl().resolved(target);
+        QAction* openLink=menu->addAction(QStringLiteral("Open link"));
+        connect(openLink,&QAction::triggered,this,[this,target]{
+            if(m_linkHandler)
+                m_linkHandler(target);
+            else
+                QDesktopServices::openUrl(target);
+        });
+        QAction* copyLink=menu->addAction(QStringLiteral("Copy link location"));
+        connect(copyLink,&QAction::triggered,this,[anchor]{
+            QGuiApplication::clipboard()->setText(anchor);
+        });
+    }
+    menu->setStyleSheet(commonui::menuSheet());
+    menu->exec(event->globalPos());
+    delete menu;
+    event->accept();
+}
+
+namespace {
+class WikiImagePreview : public LiteWidget
+{
+public:
+    explicit WikiImagePreview(QWidget* parent=nullptr)
+        :LiteWidget(parent)
+    {
+        takeContentWidget();
+        setWindowFlags(Qt::Tool | Qt::FramelessWindowHint | Qt::WindowStaysOnTopHint
+                       | Qt::NoDropShadowWindowHint);
+        setObjectName(QStringLiteral("wikiImagePreview"));
+        setAttribute(Qt::WA_DeleteOnClose, true);
+        setMouseTracking(true);
+        setFocusPolicy(Qt::StrongFocus);
+    }
+
+    void setOpenPostHandler(std::function<void(const QString&)> handler)
+    {
+        m_openPost=std::move(handler);
+    }
+
+    void open(const QImage& image,const QString& postUrl,const QPoint& globalPos)
+    {
+        m_image=image;
+        m_postUrl=postUrl;
+        m_zoom=1.0;
+        if(!image.isNull()){
+            QScreen* screen=QGuiApplication::screenAt(globalPos);
+            if(!screen)
+                screen=QGuiApplication::primaryScreen();
+            if(screen){
+                const QRect available=screen->availableGeometry();
+                const qreal fit=qMin(qreal(available.width()-8)/image.width(),
+                                     qreal(available.height()-8)/image.height());
+                if(fit<1.0)
+                    m_zoom=qMax(0.05,fit);
+            }
+        }
+        updateGeometryFor(globalPos);
+        show();
+        raise();
+        activateWindow();
+        setFocus(Qt::ActiveWindowFocusReason);
+    }
+
+protected:
+    void paintEvent(QPaintEvent* event) override
+    {
+        LiteWidget::paintEvent(event);
+        if(m_image.isNull())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform,true);
+        painter.drawImage(rect().adjusted(1,1,-1,-1),m_image);
+    }
+
+    void wheelEvent(QWheelEvent* event) override
+    {
+        const int delta=event->angleDelta().y();
+        if(delta==0){
+            event->ignore();
+            return;
+        }
+        m_zoom=qBound(0.05,m_zoom*(delta>0?1.15:1.0/1.15),8.0);
+        updateGeometryFor(event->globalPosition().toPoint());
+        event->accept();
+    }
+
+    void mousePressEvent(QMouseEvent* event) override
+    {
+        if(event->button()==Qt::LeftButton){
+            if((event->modifiers()&Qt::ShiftModifier)
+               &&!m_postUrl.isEmpty()&&m_openPost)
+                m_openPost(m_postUrl);
+            close();
+            event->accept();
+            return;
+        }
+        LiteWidget::mousePressEvent(event);
+    }
+
+    void leaveEvent(QEvent* event) override
+    {
+        QWidget::leaveEvent(event);
+        close();
+    }
+
+    void keyPressEvent(QKeyEvent* event) override
+    {
+        if(event->key()==Qt::Key_Escape){
+            close();
+            event->accept();
+            return;
+        }
+        LiteWidget::keyPressEvent(event);
+    }
+
+private:
+    void updateGeometryFor(const QPoint& globalPos)
+    {
+        if(m_image.isNull())
+            return;
+        const QSize imageSize(qMax(1,qRound(m_image.width()*m_zoom)),
+                              qMax(1,qRound(m_image.height()*m_zoom)));
+        QRect frame(QPoint(0,0),imageSize+QSize(2,2));
+        frame.moveCenter(globalPos);
+        QScreen* screen=QGuiApplication::screenAt(globalPos);
+        if(!screen)
+            screen=QGuiApplication::primaryScreen();
+        if(screen){
+            const QRect available=screen->availableGeometry();
+            frame.moveLeft(qBound(available.left(),frame.left(),
+                                  qMax(available.left(),
+                                       available.right()-frame.width()+1)));
+            frame.moveTop(qBound(available.top(),frame.top(),
+                                 qMax(available.top(),
+                                      available.bottom()-frame.height()+1)));
+        }
+        setGeometry(frame);
+        update();
+    }
+
+    QImage m_image;
+    QString m_postUrl;
+    qreal m_zoom=1.0;
+    std::function<void(const QString&)> m_openPost;
+};
+
+void showWikiImagePreview(QPointer<QWidget>& slot,QWidget* owner,const QImage& image,
+                          const QString& postUrl,const QPoint& globalPos,
+                          std::function<void(const QString&)> openPost)
+{
+    if(slot)
+        slot->close();
+    auto* preview=new WikiImagePreview(owner);
+    preview->setOpenPostHandler(std::move(openPost));
+    slot=preview;
+    preview->open(image,postUrl,globalPos);
+}
+} // namespace
 
 // ---------------------------------------------------------------- browser
 
@@ -182,8 +479,14 @@ WikiBrowserWindow::WikiBrowserWindow(QWidget* parent)
     connect(m_tabs,&QTabWidget::currentChanged,this,[this](int index){
         QWidget* page=m_tabs->widget(index);
         const QString tag=page?page->property("wikiTagName").toString():QString();
-        setWindowTitle(tag.isEmpty()?QStringLiteral("Tag Wiki")
-                                    :QStringLiteral("Tag Wiki - ")+tag);
+        const QString post=page?page->property("wikiPostId").toString():QString();
+        if(!tag.isEmpty())
+            setWindowTitle(QStringLiteral("Tag Wiki - ")+tag);
+        else if(!post.isEmpty())
+            setWindowTitle(QStringLiteral("Tag Wiki - post ")+post);
+        else
+            setWindowTitle(QStringLiteral("Tag Wiki"));
+        updateMainImage();
     });
     connect(this,&LiteWindow::closed,this,&WikiBrowserWindow::clearTabs);
     auto* refreshShortcut=new QShortcut(QKeySequence(Qt::Key_F5),this);
@@ -199,6 +502,7 @@ void WikiBrowserWindow::clearTabs()
         if(page)
             page->deleteLater();
     }
+    updateMainImage();
 }
 
 int WikiBrowserWindow::tabForTag(const QString& tag) const
@@ -228,6 +532,125 @@ void WikiBrowserWindow::raiseWindow()
     activateWindow();
 }
 
+void WikiBrowserWindow::configureView(WikiRenderView* view)
+{
+    if(!view)
+        return;
+    view->setLinkHandler([this](const QUrl& url){ openUrl(url); });
+    view->setImageContextHandler(
+        [this](const QImage& image,const QString& postUrl,const QPoint& globalPos){
+        showImagePreview(image,postUrl,globalPos);
+    });
+}
+
+int WikiBrowserWindow::tabForPost(const QString& postId) const
+{
+    const QString key=postId.trimmed();
+    for(int i=0;i<m_tabs->count();++i)
+        if(m_tabs->widget(i)
+           &&m_tabs->widget(i)->property("wikiPostId").toString()==key)
+            return i;
+    return -1;
+}
+
+void WikiBrowserWindow::openPost(const QString& postId,bool forceFetch)
+{
+    const QString clean=postId.trimmed();
+    if(clean.isEmpty())
+        return;
+    const int existing=tabForPost(clean);
+    if(existing>=0){
+        m_tabs->setCurrentIndex(existing);
+        raiseWindow();
+        if(forceFetch)
+            loadPostForView(clean,qobject_cast<WikiRenderView*>(m_tabs->widget(existing)),
+                            true);
+        return;
+    }
+    auto* view=new WikiRenderView;
+    configureView(view);
+    view->setProperty("wikiPostId",clean);
+    view->setProperty("wikiPostUrl",
+                      QStringLiteral("https://danbooru.donmai.us/posts/")+clean);
+    addTab(QStringLiteral("post ")+clean,view,QString());
+    raiseWindow();
+    loadPostForView(clean,view,forceFetch);
+}
+
+void WikiBrowserWindow::loadPostForView(const QString& postId,
+                                        QPointer<WikiRenderView> view,bool forceFetch)
+{
+    if(!view)
+        return;
+    if(!forceFetch){
+        if(const WikiRecord* record=WikiStore::instance().postRecord(postId)){
+            WikiCachedPage page=WikiStore::instance().makePage(*record);
+            if(page.isValid()&&!page.images.isEmpty()){
+                showPage(view,page);
+                return;
+            }
+        }
+    }
+    view->setMessage(QStringLiteral("Loading post %1...").arg(postId));
+    QPointer<WikiBrowserWindow> self(this);
+    WikiService::instance().fetchPost(postId,
+        [self,view](bool ok,const WikiFetchResult& result,const QString& error){
+        if(!self||!view)
+            return;
+        if(ok){
+            self->showPage(view,result.page);
+        }else{
+            view->setMessage(QStringLiteral("Could not load post: %1").arg(error));
+            if(global_window)
+                createFloatingLabel(global_window,
+                                    QStringLiteral("Post fetch failed: %1").arg(error));
+        }
+    });
+}
+
+void WikiBrowserWindow::loadPostOriginal(const QString& postId)
+{
+    const QString clean=postId.trimmed();
+    if(clean.isEmpty())
+        return;
+    const int index=tabForPost(clean);
+    if(index<0){
+        openPost(clean);
+        return;
+    }
+    auto* view=qobject_cast<WikiRenderView*>(m_tabs->widget(index));
+    if(!view)
+        return;
+    QPointer<WikiBrowserWindow> self(this);
+    QPointer<WikiRenderView> guard(view);
+    WikiService::instance().fetchPostOriginal(clean,
+        [self,guard](bool ok,const WikiFetchResult& result,const QString& error){
+        if(!self||!guard)
+            return;
+        if(ok){
+            self->showPage(guard,result.page);
+        }else{
+            guard->setMessage(QStringLiteral("Could not load the original image: %1")
+                                  .arg(error));
+            if(global_window)
+                createFloatingLabel(global_window,
+                                    QStringLiteral("Original fetch failed: %1").arg(error));
+        }
+    });
+}
+
+void WikiBrowserWindow::showImagePreview(const QImage& image,const QString& postUrl,
+                                         const QPoint& globalPos)
+{
+    if(image.isNull())
+        return;
+    showWikiImagePreview(m_imagePreview,this,image,postUrl,globalPos,
+        [this](const QString& url){
+        if(!url.isEmpty())
+            openUrl(QUrl(url));
+    });
+}
+
 void WikiBrowserWindow::openTag(const QString& tag,bool forceFetch)
 {
     const QString clean=tag.trimmed();
@@ -242,7 +665,7 @@ void WikiBrowserWindow::openTag(const QString& tag,bool forceFetch)
         return;
     }
     auto* view=new WikiRenderView;
-    view->setLinkHandler([this](const QUrl& url){ openUrl(url); });
+    configureView(view);
     if(!forceFetch&&WikiStore::instance().hasCachedPage(clean)){
         WikiCachedPage page;
         if(WikiStore::instance().loadCachedPage(clean,&page)){
@@ -296,6 +719,33 @@ void WikiBrowserWindow::showPage(QPointer<WikiRenderView> view,const WikiCachedP
         return;
     view->setPage(page);
     loadMissingImages(view,page);
+    updateMainImage();
+}
+
+void WikiBrowserWindow::updateMainImage()
+{
+    QWidget* page=m_tabs?m_tabs->currentWidget():nullptr;
+    const QString postId=page?page->property("wikiPostId").toString():QString();
+    if(postId.isEmpty()){
+        emit postImageCleared();
+        return;
+    }
+    QImage image;
+    if(auto* view=qobject_cast<WikiRenderView*>(page))
+        if(!view->images().isEmpty())
+            image=view->images().constBegin().value();
+    if(image.isNull()){
+        if(const WikiRecord* record=WikiStore::instance().postRecord(postId)){
+            const WikiCachedPage cached=WikiStore::instance().makePage(*record);
+            if(!cached.images.isEmpty())
+                image=cached.images.constBegin().value();
+        }
+    }
+    if(image.isNull()){
+        emit postImageCleared();
+        return;
+    }
+    emit postImageChanged(image,QStringLiteral("Post ")+postId);
 }
 
 void WikiBrowserWindow::loadMissingImages(QPointer<WikiRenderView> view,WikiCachedPage page)
@@ -321,8 +771,10 @@ void WikiBrowserWindow::loadMissingImages(QPointer<WikiRenderView> view,WikiCach
             [self,view,state,token](const QImage& image){
             if(!image.isNull())
                 state->page.images.insert(token,image);
-            if(--state->remaining==0&&self&&view)
+            if(--state->remaining==0&&self&&view){
                 view->setPage(state->page,true);
+                self->updateMainImage();
+            }
         });
     }
 }
@@ -337,6 +789,11 @@ void WikiBrowserWindow::refreshCurrent()
         return;
     const QString tag=page->property("wikiTagName").toString();
     if(tag.isEmpty()){
+        const QString postId=page->property("wikiPostId").toString();
+        if(!postId.isEmpty()){
+            loadPostForView(postId,qobject_cast<WikiRenderView*>(page),true);
+            return;
+        }
         const QString webUrl=page->property("wikiWebUrl").toString();
         if(!webUrl.isEmpty())
             if(auto* webView=qobject_cast<WikiRenderView*>(page))
@@ -354,11 +811,26 @@ void WikiBrowserWindow::openUrl(const QUrl& url)
 {
     if(!url.isValid())
         return;
+    if(url.scheme()==QStringLiteral("wiki-original")){
+        QString postId=url.path();
+        if(postId.startsWith(QLatin1Char('/')))
+            postId.remove(0,1);
+        if(postId.isEmpty())
+            postId=url.host();
+        if(!postId.isEmpty())
+            loadPostOriginal(postId);
+        return;
+    }
     if(url.scheme()==QStringLiteral("wikiimg"))
         return;
     const QString tag=wikitools::wikiTagFromUrl(url);
     if(!tag.isEmpty()){
         openWikiUrl(tag);
+        return;
+    }
+    const QString postId=wikitools::wikiPostIdFromUrl(url);
+    if(!postId.isEmpty()){
+        openPost(postId);
         return;
     }
     addWebTab(url);
@@ -394,7 +866,7 @@ void WikiBrowserWindow::openWikiUrl(const QString& title)
 void WikiBrowserWindow::addWebTab(const QUrl& url)
 {
     auto* view=new WikiRenderView;
-    view->setLinkHandler([this](const QUrl& next){ openUrl(next); });
+    configureView(view);
     const QString label=url.host().isEmpty()?url.toString():url.host();
     addTab(label,view,QString());
     view->setProperty("wikiWebUrl",url.toString());
@@ -460,8 +932,8 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     auto* cacheForm=new QFormLayout(cacheGroup);
     auto* hint=new QLabel(
         QStringLiteral("Only thumbnails are stored here (under <folder>/wiki/thumbs). "
-                       "Aliases, definitions and the full page HTML always live in wiki.json "
-                       "next to tag.tag."),cacheGroup);
+                       "Aliases, definitions, the full page HTML and post metadata always "
+                       "live in wiki.json next to tag.tag."),cacheGroup);
     hint->setWordWrap(true);
     cacheForm->addRow(hint);
     m_cacheMode=new QComboBox(cacheGroup);
@@ -604,6 +1076,9 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     m_aliasList->viewport()->setMouseTracking(true);
     m_aliasList->setContextMenuPolicy(Qt::CustomContextMenu);
 
+    // Connect before fillTags()/selectTag(): the seed selection happens in the
+    // constructor, and the alias panel must follow it on the very first open.
+    connect(m_tagList,&QListWidget::currentRowChanged,this,[this](int){ loadAliases(); });
     m_settings=wikiSettings;
     fillSettingsUi();
     m_records=WikiStore::instance().records();
@@ -613,7 +1088,6 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
         selectTag(seedTag);
 
     connect(m_filter,&QLineEdit::textChanged,this,[this]{ fillTags(); });
-    connect(m_tagList,&QListWidget::currentRowChanged,this,[this](int){ loadAliases(); });
     connect(m_tagList,&QListWidget::itemDoubleClicked,this,[this](QListWidgetItem*){ openCurrentWiki(); });
     connect(m_tagList,&QListWidget::itemChanged,this,[this](QListWidgetItem* item){
         if(m_filling)

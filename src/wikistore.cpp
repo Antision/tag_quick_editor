@@ -106,6 +106,7 @@ QString WikiStore::recordFilePath() const
 void WikiStore::load()
 {
     m_records.clear();
+    m_posts.clear();
     QFile file(recordFilePath());
     if(!file.open(QIODevice::ReadOnly)){
         m_loaded=true;
@@ -121,11 +122,11 @@ void WikiStore::load()
         collectGarbage();
         return;
     }
-    const QJsonObject tags=doc.object().value(QStringLiteral("tags")).toObject();
-    for(auto it=tags.begin();it!=tags.end();++it){
-        const QJsonObject obj=it.value().toObject();
+    auto parseRecord=[this](const QJsonObject& obj,const QString& fallbackTag,bool post){
         WikiRecord record;
-        record.tag=obj.value(QStringLiteral("tag")).toString(it.key());
+        record.tag=obj.value(QStringLiteral("tag")).toString(fallbackTag);
+        if(post&&!record.tag.startsWith(QStringLiteral("post:")))
+            record.tag=fallbackTag;
         record.title=obj.value(QStringLiteral("title")).toString();
         record.aliases=stringList(obj.value(QStringLiteral("aliases")));
         record.shownAliases=stringList(obj.value(QStringLiteral("shown_aliases")));
@@ -134,7 +135,17 @@ void WikiStore::load()
         record.pageHtml=obj.value(QStringLiteral("page_html")).toString();
         if(record.pageHtml.isEmpty())
             record.pageHtml=record.definitionHtml;
+        record.category=obj.value(QStringLiteral("category")).toString();
+        if(post&&record.category.isEmpty())
+            record.category=QStringLiteral("post");
         record.sourceUrl=obj.value(QStringLiteral("source_url")).toString();
+        if(record.sourceUrl.isEmpty()&&record.category==QStringLiteral("post")){
+            QString id=record.tag;
+            if(id.startsWith(QStringLiteral("post:")))
+                id.remove(0,5);
+            if(!id.isEmpty())
+                record.sourceUrl=QStringLiteral("https://danbooru.donmai.us/posts/")+id;
+        }
         if(record.sourceUrl.isEmpty()&&!record.pageHtml.isEmpty())
             record.sourceUrl=QStringLiteral("https://danbooru.donmai.us/wiki_pages/")
                              +wikiApiTitle(record.tag);
@@ -143,19 +154,39 @@ void WikiStore::load()
             WikiImageRef ref;
             ref.url=image.value(QStringLiteral("url")).toString();
             ref.token=image.value(QStringLiteral("token")).toString();
+            ref.postUrl=image.value(QStringLiteral("post_url")).toString();
             if(ref.token.isEmpty()&&!ref.url.isEmpty())
                 ref.token=imageTokenForUrl(ref.url);
-            if(!ref.token.isEmpty())
+            if(!ref.url.isEmpty()||!ref.token.isEmpty())
                 record.images.append(ref);
         }
         record.hasFullWiki=obj.value(QStringLiteral("has_full_wiki")).toBool();
         record.fetchedAt=obj.value(QStringLiteral("fetched_at")).toString();
         record.updatedAt=obj.value(QStringLiteral("updated_at")).toString();
-        record.category=obj.value(QStringLiteral("category")).toString();
+        record.postJson=obj.value(QStringLiteral("post_json")).toString();
+        if(record.category!=QStringLiteral("post")&&!record.pageHtml.isEmpty()){
+            const QString base=record.sourceUrl.isEmpty()
+                ?QStringLiteral("https://danbooru.donmai.us/"):record.sourceUrl;
+            const QHash<QString,QString> postUrls=wikitools::imagePostUrls(record.pageHtml,base);
+            for(WikiImageRef& ref:record.images)
+                if(ref.postUrl.isEmpty())
+                    ref.postUrl=postUrls.value(ref.url);
+        }
         // A record written before shown_aliases existed shows every alias.
         if(!obj.contains(QStringLiteral("shown_aliases")))
             record.shownAliases=record.aliases;
+        return record;
+    };
+    const QJsonObject tags=doc.object().value(QStringLiteral("tags")).toObject();
+    for(auto it=tags.begin();it!=tags.end();++it){
+        const WikiRecord record=parseRecord(it.value().toObject(),it.key(),false);
         m_records.insert(wikiKey(record.tag),record);
+    }
+    const QJsonObject posts=doc.object().value(QStringLiteral("posts")).toObject();
+    for(auto it=posts.begin();it!=posts.end();++it){
+        const WikiRecord record=parseRecord(it.value().toObject(),
+                                            QStringLiteral("post:")+it.key(),true);
+        m_posts.insert(it.key(),record);
     }
     m_loaded=true;
     // Remove thumbnails left behind by a page that was removed/changed while
@@ -165,9 +196,7 @@ void WikiStore::load()
 
 bool WikiStore::save()
 {
-    QJsonObject tags;
-    for(auto it=m_records.constBegin();it!=m_records.constEnd();++it){
-        const WikiRecord& record=it.value();
+    auto recordJson=[](const WikiRecord& record){
         QJsonObject obj;
         obj.insert(QStringLiteral("tag"),record.tag);
         obj.insert(QStringLiteral("title"),record.title);
@@ -182,6 +211,7 @@ bool WikiStore::save()
             QJsonObject image;
             image.insert(QStringLiteral("url"),ref.url);
             image.insert(QStringLiteral("token"),ref.token);
+            image.insert(QStringLiteral("post_url"),ref.postUrl);
             images.append(image);
         }
         obj.insert(QStringLiteral("images"),images);
@@ -189,11 +219,19 @@ bool WikiStore::save()
         obj.insert(QStringLiteral("fetched_at"),record.fetchedAt);
         obj.insert(QStringLiteral("updated_at"),record.updatedAt);
         obj.insert(QStringLiteral("category"),record.category);
-        tags.insert(it.key(),obj);
-    }
+        obj.insert(QStringLiteral("post_json"),record.postJson);
+        return obj;
+    };
+    QJsonObject tags;
+    for(auto it=m_records.constBegin();it!=m_records.constEnd();++it)
+        tags.insert(it.key(),recordJson(it.value()));
+    QJsonObject posts;
+    for(auto it=m_posts.constBegin();it!=m_posts.constEnd();++it)
+        posts.insert(it.key(),recordJson(it.value()));
     QJsonObject root;
-    root.insert(QStringLiteral("version"),2);
+    root.insert(QStringLiteral("version"),3);
     root.insert(QStringLiteral("tags"),tags);
+    root.insert(QStringLiteral("posts"),posts);
     QSaveFile file(recordFilePath());
     if(!file.open(QIODevice::WriteOnly)){
         telog(QStringLiteral("[wiki] cannot write %1").arg(recordFilePath()));
@@ -259,6 +297,50 @@ void WikiStore::removeRecord(const QString& tag)
         save();
         collectGarbage();
     }
+}
+
+const WikiRecord* WikiStore::postRecord(const QString& postId) const
+{
+    const auto it=m_posts.constFind(postId.trimmed());
+    return it==m_posts.constEnd()?nullptr:&it.value();
+}
+
+WikiRecord* WikiStore::postRecord(const QString& postId)
+{
+    const auto it=m_posts.find(postId.trimmed());
+    return it==m_posts.end()?nullptr:&it.value();
+}
+
+void WikiStore::storePostRecord(const QString& postId,const WikiRecord& record)
+{
+    const QString key=postId.trimmed();
+    if(key.isEmpty())
+        return;
+    m_posts.insert(key,record);
+    save();
+    collectGarbage();
+}
+
+QString WikiStore::postUrlForImageToken(const QString& token) const
+{
+    if(token.isEmpty())
+        return QString();
+    for(const WikiRecord& record:m_posts)
+        for(const WikiImageRef& ref:record.images)
+            if(ref.token==token&&!ref.postUrl.isEmpty())
+                return ref.postUrl;
+    return QString();
+}
+
+QString WikiStore::postUrlForImageUrl(const QString& url) const
+{
+    if(url.isEmpty())
+        return QString();
+    for(const WikiRecord& record:m_posts)
+        for(const WikiImageRef& ref:record.images)
+            if(ref.url==url&&!ref.postUrl.isEmpty())
+                return ref.postUrl;
+    return QString();
 }
 
 void WikiStore::setShownAliases(const QString& tag,const QStringList& shown)
@@ -402,6 +484,8 @@ WikiCachedPage WikiStore::makePage(const WikiRecord& record) const
             continue;
         mapping.insert(ref.url,QStringLiteral("wikiimg:///")+ref.token);
         page.tokenUrls.insert(ref.token,ref.url);
+        if(!ref.postUrl.isEmpty())
+            page.tokenPostUrls.insert(ref.token,ref.postUrl);
         const QImage image=loadImage(ref.token);
         if(!image.isNull())
             page.images.insert(ref.token,image);
@@ -432,6 +516,10 @@ void WikiStore::collectGarbage()
 {
     QSet<QString> referenced;
     for(const WikiRecord& record:m_records)
+        for(const WikiImageRef& ref:record.images)
+            if(!ref.token.isEmpty())
+                referenced.insert(ref.token);
+    for(const WikiRecord& record:m_posts)
         for(const WikiImageRef& ref:record.images)
             if(!ref.token.isEmpty())
                 referenced.insert(ref.token);

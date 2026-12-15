@@ -46,6 +46,8 @@ extern WikiSettings wikiSettings;
 struct WikiImageRef {
     QString url;
     QString token;
+    /// Danbooru post page this image came from, when the page linked it.
+    QString postUrl;
 };
 
 struct WikiRecord {
@@ -62,6 +64,8 @@ struct WikiRecord {
     QString sourceUrl;
     /// Source URL and local token of every image referenced by pageHtml.
     QVector<WikiImageRef> images;
+    /// Raw Danbooru post JSON for `category == "post"`; empty for wiki records.
+    QString postJson;
     bool hasFullWiki = false;
     QString fetchedAt;
     QString updatedAt;
@@ -74,6 +78,8 @@ struct WikiCachedPage {
     QHash<QString,QImage> images;
     /// Local token -> original image URL (to load a thumbnail that is missing).
     QHash<QString,QString> tokenUrls;
+    /// Local token -> Danbooru post page that owns the image.
+    QHash<QString,QString> tokenPostUrls;
     /// Base URL the page's relative links resolve against.
     QString baseUrl;
     /// The page heading and aliases rendered above the wiki body.
@@ -109,6 +115,12 @@ public:
     bool hasRecord(const QString& tag) const;
     void storeRecord(const WikiRecord& record);
     void removeRecord(const QString& tag);
+    /// Post pages live outside the wiki tag list but in the same wiki.json.
+    const WikiRecord* postRecord(const QString& postId) const;
+    WikiRecord* postRecord(const QString& postId);
+    void storePostRecord(const QString& postId,const WikiRecord& record);
+    QString postUrlForImageToken(const QString& token) const;
+    QString postUrlForImageUrl(const QString& url) const;
     void setShownAliases(const QString& tag,const QStringList& shown);
     QStringList shownAliasesFor(const QString& tag) const;
     /// Up to `limit` alias pills for the tag row; empty when there is no record
@@ -139,6 +151,7 @@ public:
 private:
     WikiStore()=default;
     QHash<QString,WikiRecord> m_records;
+    QHash<QString,WikiRecord> m_posts;
     QHash<QString,WikiCachedPage> m_memoryPages;
     QHash<QString,QImage> m_memoryImages;
     QSet<QString> m_pinnedTokens;

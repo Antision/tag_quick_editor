@@ -13,6 +13,7 @@
 #include "litewindow.h"
 
 #include <QPointer>
+#include <QPoint>
 #include <QSet>
 #include <QTextBrowser>
 #include <QUrl>
@@ -22,6 +23,7 @@
 class QCheckBox;
 class QCloseEvent;
 class QComboBox;
+class QContextMenuEvent;
 class QLabel;
 class QLineEdit;
 class QListWidget;
@@ -37,14 +39,21 @@ public:
     void setPage(const WikiCachedPage& page,bool keepScroll=false);
     void setMessage(const QString& message);
     void setLinkHandler(std::function<void(const QUrl&)> handler);
+    /// Right-click on a cached image: image, owning post URL, global cursor.
+    void setImageContextHandler(
+        std::function<void(const QImage&,const QString&,const QPoint&)> handler);
     QHash<QString,QImage> images() const { return m_images; }
 
 protected:
     QVariant loadResource(int type,const QUrl& name) override;
+    void contextMenuEvent(QContextMenuEvent* event) override;
 
 private:
+    bool imageAt(const QPoint& viewportPos,QImage* image,QString* postUrl) const;
     QHash<QString,QImage> m_images;
+    QHash<QString,QString> m_tokenPostUrls;
     std::function<void(const QUrl&)> m_linkHandler;
+    std::function<void(const QImage&,const QString&,const QPoint&)> m_imageContextHandler;
 };
 
 class WikiBrowserWindow : public LiteWindow
@@ -54,14 +63,26 @@ public:
     explicit WikiBrowserWindow(QWidget* parent=nullptr);
     /// Shows the local page cache when there is one; otherwise fetches it.
     void openTag(const QString& tag,bool forceFetch=false);
+    /// Opens a Danbooru post page in its own tab, using the local cache first.
+    void openPost(const QString& postId,bool forceFetch=false);
     void openUrl(const QUrl& url);
     void raiseWindow();
     void refreshCurrent();
 
+signals:
+    /// The current wiki tab is a post page whose image should be shown in the
+    /// main image display window while that tab stays current.
+    void postImageChanged(const QImage& image,const QString& title);
+    /// The current tab is no longer a post, or the browser closed: restore the
+    /// picture list image.
+    void postImageCleared();
+
 private:
     void openWikiUrl(const QString& title);
+    void loadPostOriginal(const QString& postId);
     void addWebTab(const QUrl& url);
     int tabForTag(const QString& tag) const;
+    int tabForPost(const QString& postId) const;
     int addTab(const QString& label,QWidget* page,const QString& tag);
     void clearTabs();
     void fetchForView(const QString& tag,QPointer<WikiRenderView> view,
@@ -69,9 +90,14 @@ private:
     void loadWebTab(QPointer<WikiRenderView> view,const QUrl& url,bool keepOnError);
     void showPage(QPointer<WikiRenderView> view,const WikiCachedPage& page);
     void loadMissingImages(QPointer<WikiRenderView> view,WikiCachedPage page);
+    void loadPostForView(const QString& postId,QPointer<WikiRenderView> view,bool forceFetch);
+    void configureView(WikiRenderView* view);
+    void showImagePreview(const QImage& image,const QString& postUrl,const QPoint& globalPos);
+    void updateMainImage();
 
     QTabWidget* m_tabs=nullptr;
     QPushButton* m_refreshButton=nullptr;
+    QPointer<QWidget> m_imagePreview;
 };
 
 class WikiManagerWindow : public LiteWindow

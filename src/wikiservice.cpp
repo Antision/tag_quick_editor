@@ -82,6 +82,161 @@ QStringList preserveShown(const WikiRecord* old,const QStringList& aliases)
             shown.append(alias);
     return shown;
 }
+
+struct PostMedia {
+    QString resizedUrl;
+    QString resizedToken;
+    int resizedWidth=0;
+    int resizedHeight=0;
+    QString originalUrl;
+    QString originalToken;
+    int originalWidth=0;
+    int originalHeight=0;
+};
+
+PostMedia postMediaFor(const QJsonObject& post)
+{
+    struct Variant { QString url; int width=0; int height=0; };
+    Variant sample,v720,v360,v180,original;
+    const QJsonObject asset=post.value(QStringLiteral("media_asset")).toObject();
+    for(const QJsonValue& value:asset.value(QStringLiteral("variants")).toArray()){
+        const QJsonObject variant=value.toObject();
+        const QString url=variant.value(QStringLiteral("url")).toString();
+        if(url.isEmpty())
+            continue;
+        const Variant candidate{url,variant.value(QStringLiteral("width")).toInt(),
+                                variant.value(QStringLiteral("height")).toInt()};
+        const QString type=variant.value(QStringLiteral("type")).toString();
+        if(type==QStringLiteral("sample")&&sample.url.isEmpty())
+            sample=candidate;
+        else if(type==QStringLiteral("720x720")&&v720.url.isEmpty())
+            v720=candidate;
+        else if(type==QStringLiteral("360x360")&&v360.url.isEmpty())
+            v360=candidate;
+        else if(type==QStringLiteral("180x180")&&v180.url.isEmpty())
+            v180=candidate;
+        else if(type==QStringLiteral("original")&&original.url.isEmpty())
+            original=candidate;
+    }
+    if(original.url.isEmpty()){
+        original.url=post.value(QStringLiteral("file_url")).toString();
+        original.width=post.value(QStringLiteral("image_width")).toInt();
+        original.height=post.value(QStringLiteral("image_height")).toInt();
+    }
+    if(original.url.isEmpty()){
+        const QString large=post.value(QStringLiteral("large_file_url")).toString();
+        if(!large.isEmpty()){
+            original.url=large;
+            original.width=post.value(QStringLiteral("image_width")).toInt();
+            original.height=post.value(QStringLiteral("image_height")).toInt();
+        }
+    }
+    Variant chosen;
+    for(const Variant* variant:{&sample,&v720,&v360,&v180}){
+        if(!variant->url.isEmpty()&&variant->url!=original.url){
+            chosen=*variant;
+            break;
+        }
+    }
+    if(chosen.url.isEmpty()){
+        const QString large=post.value(QStringLiteral("large_file_url")).toString();
+        if(!large.isEmpty()&&large!=original.url)
+            chosen.url=large;
+    }
+    if(original.url.isEmpty()&&!chosen.url.isEmpty()){
+        original=chosen;
+        chosen=Variant();
+    }
+    PostMedia media;
+    media.resizedUrl=chosen.url;
+    media.resizedWidth=chosen.width;
+    media.resizedHeight=chosen.height;
+    media.originalUrl=original.url;
+    media.originalWidth=original.width;
+    media.originalHeight=original.height;
+    if(media.originalWidth<=0)
+        media.originalWidth=post.value(QStringLiteral("image_width")).toInt();
+    if(media.originalHeight<=0)
+        media.originalHeight=post.value(QStringLiteral("image_height")).toInt();
+    if(media.resizedWidth<=0){
+        media.resizedWidth=media.originalWidth;
+        media.resizedHeight=media.originalHeight;
+    }
+    if(media.resizedUrl==media.originalUrl){
+        media.resizedUrl.clear();
+        media.resizedWidth=0;
+        media.resizedHeight=0;
+    }
+    return media;
+}
+
+QString postPageHtml(const QJsonObject& post,const PostMedia& media,bool original,
+                     const QString& id)
+{
+    const bool showOriginal=original||media.resizedUrl.isEmpty();
+    const QString imageUrl=showOriginal?media.originalUrl:media.resizedUrl;
+    int naturalWidth=showOriginal?media.originalWidth:media.resizedWidth;
+    int naturalHeight=showOriginal?media.originalHeight:media.resizedHeight;
+    if(naturalWidth<=0)
+        naturalWidth=post.value(QStringLiteral("image_width")).toInt();
+    if(naturalHeight<=0)
+        naturalHeight=post.value(QStringLiteral("image_height")).toInt();
+    const int displayWidth=naturalWidth>0?qMin(naturalWidth,760):760;
+    const int displayHeight=naturalWidth>0&&naturalHeight>0
+        ?qMax(1,int(qint64(naturalHeight)*displayWidth/naturalWidth)):naturalHeight;
+    QString html;
+    if(showOriginal){
+        if(naturalWidth>0&&naturalHeight>0)
+            html+=QStringLiteral("<p>Original %1x%2</p>")
+                      .arg(naturalWidth).arg(naturalHeight);
+    }else{
+        const int resizedWidth=media.resizedWidth>0?media.resizedWidth:naturalWidth;
+        const int resizedHeight=media.resizedHeight>0?media.resizedHeight:naturalHeight;
+        html+=QStringLiteral("<p style=\"font-size:10pt;\">Resized to %1x%2 &middot; "
+                             "<a href=\"wiki-original:///%3\">View original</a></p>")
+                  .arg(resizedWidth).arg(resizedHeight).arg(id.toHtmlEscaped());
+    }
+    html+=QStringLiteral("<p align=\"center\"><img src=\"%1\"")
+              .arg(imageUrl.toHtmlEscaped());
+    if(displayWidth>0)
+        html+=QStringLiteral(" width=\"%1\"").arg(displayWidth);
+    if(displayHeight>0)
+        html+=QStringLiteral(" height=\"%1\"").arg(displayHeight);
+    html+=QStringLiteral("></p>");
+    const QString source=post.value(QStringLiteral("source")).toString().trimmed();
+    if(!source.isEmpty()){
+        const QUrl sourceUrl(source);
+        const bool link=sourceUrl.isValid()
+            &&(sourceUrl.scheme()==QStringLiteral("http")
+               ||sourceUrl.scheme()==QStringLiteral("https"));
+        if(link)
+            html+=QStringLiteral("<p><b>Source</b>: <a href=\"%1\">%2</a></p>")
+                      .arg(source.toHtmlEscaped(),source.toHtmlEscaped());
+        else
+            html+=QStringLiteral("<p><b>Source</b>: %1</p>").arg(source.toHtmlEscaped());
+    }
+    const auto appendTags=[&html](const QString& label,const QString& raw){
+        const QString trimmed=raw.trimmed();
+        if(trimmed.isEmpty())
+            return;
+        html+=QStringLiteral("<p><b>%1</b><br>").arg(label);
+        for(const QString& tag:trimmed.split(QLatin1Char(' '),Qt::SkipEmptyParts)){
+            QString display=tag;
+            display.replace(QLatin1Char('_'),QLatin1Char(' '));
+            const QString href=QStringLiteral("/wiki_pages/")
+                +QString::fromLatin1(QUrl::toPercentEncoding(wikiApiTitle(tag)));
+            html+=QStringLiteral("<a href=\"%1\">%2</a> ")
+                      .arg(href.toHtmlEscaped(),display.toHtmlEscaped());
+        }
+        html+=QStringLiteral("</p>");
+    };
+    appendTags(QStringLiteral("Artist"),post.value(QStringLiteral("tag_string_artist")).toString());
+    appendTags(QStringLiteral("Copyright"),post.value(QStringLiteral("tag_string_copyright")).toString());
+    appendTags(QStringLiteral("Character"),post.value(QStringLiteral("tag_string_character")).toString());
+    appendTags(QStringLiteral("General"),post.value(QStringLiteral("tag_string_general")).toString());
+    appendTags(QStringLiteral("Meta"),post.value(QStringLiteral("tag_string_meta")).toString());
+    return html;
+}
 } // namespace
 
 struct WikiFetchContext {
@@ -223,6 +378,187 @@ void WikiService::fetchSource(const QString& input,bool fullPage,Callback done,b
     fetch(clean,fullPage,std::move(done),{},persist);
 }
 
+void WikiService::fetchPost(const QString& postId,Callback done)
+{
+    const QString id=postId.trimmed();
+    const auto fail=[done](const QString& error){
+        if(done)
+            done(false,WikiFetchResult(),error);
+    };
+    if(id.isEmpty()){
+        fail(QStringLiteral("Empty post id"));
+        return;
+    }
+    const QString pageUrl=QStringLiteral("https://danbooru.donmai.us/posts/")+id;
+    const QUrl api=DanbooruClient::instance().apiUrl(
+        QStringLiteral("/posts/%1.json").arg(id));
+    DanbooruClient::instance().get(api,
+        [this,id,pageUrl,done](bool ok,const QByteArray& body,const QString& error){
+        if(!ok){
+            if(done)
+                done(false,WikiFetchResult(),error);
+            return;
+        }
+        const QJsonDocument doc=QJsonDocument::fromJson(body);
+        if(!doc.isObject()){
+            if(done)
+                done(false,WikiFetchResult(),QStringLiteral("Invalid post JSON"));
+            return;
+        }
+        const QJsonObject post=doc.object();
+        PostMedia media=postMediaFor(post);
+        media.resizedToken=media.resizedUrl.isEmpty()
+            ?QString():WikiStore::instance().imageTokenForUrl(media.resizedUrl);
+        media.originalToken=media.originalUrl.isEmpty()
+            ?QString():WikiStore::instance().imageTokenForUrl(media.originalUrl);
+        bool showingOriginal=media.resizedUrl.isEmpty();
+        if(!showingOriginal&&!media.originalToken.isEmpty()
+           &&WikiStore::instance().imageAvailable(media.originalToken))
+            showingOriginal=true;
+        if(showingOriginal&&media.originalUrl.isEmpty()){
+            if(done)
+                done(false,WikiFetchResult(),QStringLiteral("Post has no image"));
+            return;
+        }
+        if(!showingOriginal&&media.resizedUrl.isEmpty()){
+            if(done)
+                done(false,WikiFetchResult(),QStringLiteral("Post has no resized image"));
+            return;
+        }
+        WikiRecord record;
+        record.tag=QStringLiteral("post:")+id;
+        record.title=QStringLiteral("Post ")+id;
+        record.sourceUrl=pageUrl;
+        record.category=QStringLiteral("post");
+        record.fetchedAt=QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        record.postJson=QString::fromUtf8(body);
+        record.hasFullWiki=true;
+        if(!media.resizedUrl.isEmpty()){
+            WikiImageRef ref;
+            ref.url=media.resizedUrl;
+            ref.token=showingOriginal?QString():media.resizedToken;
+            ref.postUrl=pageUrl;
+            record.images.append(ref);
+        }
+        if(!media.originalUrl.isEmpty()){
+            WikiImageRef ref;
+            ref.url=media.originalUrl;
+            ref.token=media.originalToken;
+            ref.postUrl=pageUrl;
+            record.images.append(ref);
+        }
+        record.pageHtml=postPageHtml(post,media,showingOriginal,id);
+        const QString token=showingOriginal?media.originalToken:media.resizedToken;
+        const QString url=showingOriginal?media.originalUrl:media.resizedUrl;
+        auto finish=[this,id,record,token,done](const QImage& image){
+            if(image.isNull()){
+                if(done)
+                    done(false,WikiFetchResult(),
+                         QStringLiteral("Could not download the post image"));
+                return;
+            }
+            WikiStore::instance().storePostRecord(id,record);
+            WikiCachedPage page=WikiStore::instance().makePage(record);
+            if(!page.images.contains(token))
+                page.images.insert(token,image);
+            WikiFetchResult result;
+            result.record=record;
+            result.page=page;
+            result.hasPage=page.isValid();
+            if(done)
+                done(true,result,QString());
+        };
+        if(token.isEmpty()||url.isEmpty()){
+            if(done)
+                done(false,WikiFetchResult(),QStringLiteral("Post has no image"));
+            return;
+        }
+        if(WikiStore::instance().imageAvailable(token)){
+            finish(WikiStore::instance().loadImage(token));
+            return;
+        }
+        ensureImage(token,url,[finish](const QImage& image){ finish(image); });
+    });
+}
+
+void WikiService::fetchPostOriginal(const QString& postId,Callback done)
+{
+    const QString id=postId.trimmed();
+    const auto fail=[done](const QString& error){
+        if(done)
+            done(false,WikiFetchResult(),error);
+    };
+    if(id.isEmpty()){
+        fail(QStringLiteral("Empty post id"));
+        return;
+    }
+    const WikiRecord* stored=WikiStore::instance().postRecord(id);
+    if(!stored){
+        fail(QStringLiteral("Post is not loaded"));
+        return;
+    }
+    const WikiRecord record=*stored;
+    const QJsonDocument doc=QJsonDocument::fromJson(record.postJson.toUtf8());
+    if(!doc.isObject()){
+        fail(QStringLiteral("Post metadata is invalid"));
+        return;
+    }
+    const QJsonObject post=doc.object();
+    PostMedia media=postMediaFor(post);
+    if(media.originalUrl.isEmpty()){
+        fail(QStringLiteral("Post has no original image"));
+        return;
+    }
+    media.originalToken=WikiStore::instance().imageTokenForUrl(media.originalUrl);
+    const QString pageUrl=record.sourceUrl.isEmpty()
+        ?QStringLiteral("https://danbooru.donmai.us/posts/")+id:record.sourceUrl;
+    auto finish=[this,id,record,media,post,pageUrl,done](const QImage& image){
+        if(image.isNull()){
+            if(done)
+                done(false,WikiFetchResult(),
+                     QStringLiteral("Could not download the original image"));
+            return;
+        }
+        WikiRecord out=record;
+        for(WikiImageRef& ref:out.images){
+            if(ref.url==media.resizedUrl)
+                ref.token.clear();
+            else if(ref.url==media.originalUrl)
+                ref.token=media.originalToken;
+        }
+        bool hasOriginal=false;
+        for(const WikiImageRef& ref:out.images)
+            if(ref.url==media.originalUrl){
+                hasOriginal=true;
+                break;
+            }
+        if(!hasOriginal){
+            WikiImageRef ref;
+            ref.url=media.originalUrl;
+            ref.token=media.originalToken;
+            ref.postUrl=pageUrl;
+            out.images.append(ref);
+        }
+        out.pageHtml=postPageHtml(post,media,true,id);
+        WikiStore::instance().storePostRecord(id,out);
+        WikiCachedPage page=WikiStore::instance().makePage(out);
+        if(!page.images.contains(media.originalToken))
+            page.images.insert(media.originalToken,image);
+        WikiFetchResult result;
+        result.record=out;
+        result.page=page;
+        result.hasPage=page.isValid();
+        if(done)
+            done(true,result,QString());
+    };
+    if(WikiStore::instance().imageAvailable(media.originalToken)){
+        finish(WikiStore::instance().loadImage(media.originalToken));
+        return;
+    }
+    ensureImage(media.originalToken,media.originalUrl,
+                [finish](const QImage& image){ finish(image); });
+}
+
 void WikiService::startWeb(const QUrl& url,bool fullPage,const QString& pendingKey,bool persist)
 {
     auto ctx=std::make_shared<WikiFetchContext>();
@@ -247,11 +583,13 @@ void WikiService::startWeb(const QUrl& url,bool fullPage,const QString& pendingK
         }
         const QString baseUrl=url.toString();
         html=absolutizeImages(html,baseUrl);
+        const QHash<QString,QString> postUrls=wikitools::imagePostUrls(html,baseUrl);
         QVector<WikiImageRef> refs;
         for(const QString& imageUrl:imageUrlsOf(html)){
             WikiImageRef ref;
             ref.url=imageUrl;
             ref.token=WikiStore::instance().imageTokenForUrl(imageUrl);
+            ref.postUrl=postUrls.value(imageUrl);
             refs.append(ref);
         }
         WikiRecord record;
@@ -411,12 +749,15 @@ void WikiService::buildDefinition(std::shared_ptr<WikiFetchContext> ctx)
         if(!bodyHtml.trimmed().isEmpty()){
             pageHtml=wikitools::sanitizeHtml(bodyHtml);
             pageHtml=wikitools::formatWikiBody(pageHtml,4,140);
-            pageHtml=absolutizeImages(pageHtml,danbooruWikiUrl(ctx->tag));
+            const QString pageUrl=danbooruWikiUrl(ctx->tag);
+            pageHtml=absolutizeImages(pageHtml,pageUrl);
             definitionHtml=pageHtml;
+            const QHash<QString,QString> postUrls=wikitools::imagePostUrls(pageHtml,pageUrl);
             for(const QString& imageUrl:imageUrlsOf(pageHtml)){
                 WikiImageRef ref;
                 ref.url=imageUrl;
                 ref.token=WikiStore::instance().imageTokenForUrl(imageUrl);
+                ref.postUrl=postUrls.value(imageUrl);
                 imageRefs.append(ref);
             }
         }else if(old&&!old->pageHtml.isEmpty()){

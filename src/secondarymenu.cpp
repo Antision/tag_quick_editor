@@ -93,6 +93,11 @@ bool SecondaryMenu::loadUi(const QString& path)
 
     m_actions.clear();
     collectActions(m_page, m_actions);
+    // The loaded window is the one whose buttons actually fire, so it needs the
+    // same per-file origin as readActions(): every submenu restarts at chk_1, and
+    // the button must be able to tell which level an id belongs to.
+    for (SecondaryAction& action : m_actions)
+        action.menuPath = path;
     for (const SecondaryAction& action : m_actions) {
         QAbstractButton* button = buttonFor(action.id);
         if (!button)

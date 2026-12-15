@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>bangs_menu</class>
  <widget class="QWidget" name="bangs_menu">
@@ -23,7 +23,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>long bangs</string></property>
      <property name="tags" stdset="0"><string>long bangs</string></property>
-     <property name="group" stdset="0"><string>length</string></property>
     </widget>
    </item>
    <item row="1" column="1">
@@ -31,7 +30,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>short bangs</string></property>
      <property name="tags" stdset="0"><string>short bangs</string></property>
-     <property name="group" stdset="0"><string>length</string></property>
     </widget>
    </item>
    <item row="2" column="0" colspan="3">
@@ -45,7 +43,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>choppy bangs</string></property>
      <property name="tags" stdset="0"><string>choppy bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="3" column="1">
@@ -53,7 +50,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>wispy bangs</string></property>
      <property name="tags" stdset="0"><string>wispy bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="3" column="2">
@@ -61,7 +57,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>blunt bangs</string></property>
      <property name="tags" stdset="0"><string>blunt bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="4" column="0">
@@ -69,7 +64,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>arched bangs</string></property>
      <property name="tags" stdset="0"><string>arched bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="4" column="1">
@@ -77,7 +71,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>diagonal bangs</string></property>
      <property name="tags" stdset="0"><string>diagonal bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="5" column="0" colspan="3">
@@ -91,7 +84,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>hair between eyes</string></property>
      <property name="tags" stdset="0"><string>hair between eyes</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="6" column="1">
@@ -99,7 +91,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>double-parted bangs</string></property>
      <property name="tags" stdset="0"><string>double-parted bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="6" column="2">
@@ -107,7 +98,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>center-flap bangs</string></property>
      <property name="tags" stdset="0"><string>center-flap bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="7" column="0">
@@ -115,7 +105,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>crossed bangs</string></property>
      <property name="tags" stdset="0"><string>crossed bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="7" column="1">
@@ -123,7 +112,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>loosely tucked bangs</string></property>
      <property name="tags" stdset="0"><string>loosely tucked bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="7" column="2">
@@ -131,7 +119,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>v-bangs</string></property>
      <property name="tags" stdset="0"><string>v-bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="8" column="0" colspan="3">
@@ -145,7 +132,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>asymmetrical bangs</string></property>
      <property name="tags" stdset="0"><string>asymmetrical bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="9" column="1">
@@ -153,7 +139,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>parted bangs</string></property>
      <property name="tags" stdset="0"><string>parted bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="9" column="2">
@@ -161,7 +146,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>side part</string></property>
      <property name="tags" stdset="0"><string>side part</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="10" column="0">
@@ -169,7 +153,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>curtained hair</string></property>
      <property name="tags" stdset="0"><string>curtained hair</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="10" column="1">
@@ -177,7 +160,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>swept bangs</string></property>
      <property name="tags" stdset="0"><string>swept bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="10" column="2">
@@ -197,7 +179,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>braided bangs</string></property>
      <property name="tags" stdset="0"><string>braided bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="12" column="1">
@@ -205,7 +186,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>flipped bangs</string></property>
      <property name="tags" stdset="0"><string>flipped bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="12" column="2">
@@ -213,7 +193,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>fanged bangs</string></property>
      <property name="tags" stdset="0"><string>fanged bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="13" column="0">
@@ -221,7 +200,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>dyed bangs</string></property>
      <property name="tags" stdset="0"><string>dyed bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="13" column="1">
@@ -229,7 +207,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>colored bangs</string></property>
      <property name="tags" stdset="0"><string>colored bangs</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
    <item row="13" column="2">
@@ -237,7 +214,6 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>bangs pinned back</string></property>
      <property name="tags" stdset="0"><string>bangs pinned back</string></property>
-     <property name="group" stdset="0"><string>style</string></property>
     </widget>
    </item>
   </layout>

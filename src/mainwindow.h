@@ -138,6 +138,9 @@ public:
     /// tePictureFile the picture list already holds (TV-03).
     PictureFileCaptionSource* captionSource=nullptr;
     teImageWidget*imageWidget=nullptr;
+    bool wikiPostImageActive=false;
+    bool wikiImageWasVisible=false;
+    QString wikiImageBeforePath;
     teSelectionTagModel* multitaglistmodel;
     teSelectionTagListView*multitaglist;
     filterWidget*filterWindow=nullptr;
@@ -323,6 +326,10 @@ public slots:
     void refreshWikiChips();
     /// Blue breathing effect on the wiki editor title while a fetch is running.
     void setWikiEditorFetching(bool busy);
+    /// Shows a Danbooru post image in the image display window while its wiki
+    /// tab is current; `restorePictureListImage()` puts the list image back.
+    void showWikiPostImage(const QImage& image,const QString& title);
+    void restorePictureListImage();
 private slots:
     void on_sortByLexButton_clicked();
     void on_sortByOccurrenceButton_clicked();
