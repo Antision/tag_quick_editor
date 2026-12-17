@@ -36,7 +36,14 @@ teTagListWidgetBase::teTagListWidgetBase(int wordsize,QWidget *parent): QWidget{
     wlayout->setContentsMargins(0,0,0,0);
     sc = new QScrollArea(this);
     sc->setStyleSheet(teStyle::list(wordsize));
-    sc->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Expanding);
+    // Vertical is Fixed on purpose: a ref list's height is not free to grow -
+    // teRefTagListWidget::applyAdaptiveHeight() sets it from the row count (and
+    // fixes this scroll area to it). An Expanding policy here reports the whole
+    // control - the row layout, the editor's contentLayout, the editor frame -
+    // as vertically expansive to the page column, so the column's QVBoxLayout
+    // handed spare height to the hair/clothes editors and their rows came apart
+    // while pretreat (no such list) stayed packed at the top.
+    sc->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
     sc->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOn);
     sc->setContentsMargins(0,0,0,0);
     wlayout->addWidget(sc);

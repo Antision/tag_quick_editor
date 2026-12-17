@@ -3,8 +3,9 @@
   Sexual positions (tag_group:sexual_positions). The wiki's Positions tree is
   folded with third-level menus: `sex from behind`, `spooning`, `girl on top`,
   `boy on top` and `spitroast` are family entries whose variants live below
-  them; Basic/Top/Advanced/Group/Bondage keep their flat regulars. A parent is
-  a real tag (checkable): clicking toggles it, a right press shows the tree.
+  them; Basic/Top/Advanced/Group keep their regulars. Bondage folds its long
+  list under two activatable family entries (`bound arms`, `bound legs`) and
+  three pure category menus (`(bound body)`, `(ties)`, `(bound apart)`).
 -->
 <ui version="4.0">
  <class>sexual_positions_menu</class>
@@ -19,340 +20,228 @@
    <property name="bottomMargin"><number>4</number></property>
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
-   <item row="0" column="0" colspan="4">
-    <widget class="QLabel" name="lbl_group_0">
-     <property name="type" stdset="0"><string>menuGroup</string></property>
-     <property name="text"><string>Basic</string></property>
-    </widget>
-   </item>
-   <item row="1" column="0">
-    <widget class="QPushButton" name="chk_69">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>69</string></property>
-     <property name="tags" stdset="0"><string>69</string></property>
-    </widget>
-   </item>
-   <item row="1" column="1">
-    <widget class="QPushButton" name="chk_sex_from_behind">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>sex from behind</string></property>
-     <property name="tags" stdset="0"><string>sex from behind</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_from_behind_menu.ui</string></property>
-     <property name="family" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item row="1" column="2">
-    <widget class="QPushButton" name="chk_standing_missionary">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>standing missionary</string></property>
-     <property name="tags" stdset="0"><string>standing missionary</string></property>
-    </widget>
-   </item>
-   <item row="1" column="3">
-    <widget class="QPushButton" name="chk_spooning">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>spooning</string></property>
-     <property name="tags" stdset="0"><string>spooning</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_spooning_menu.ui</string></property>
-     <property name="family" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item row="2" column="0" colspan="4">
-    <widget class="QLabel" name="lbl_group_2">
-     <property name="type" stdset="0"><string>menuGroup</string></property>
-     <property name="text"><string>Top</string></property>
-    </widget>
-   </item>
-   <item row="3" column="0">
-    <widget class="QPushButton" name="chk_girl_on_top">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>girl on top</string></property>
-     <property name="tags" stdset="0"><string>girl on top</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_girl_on_top_menu.ui</string></property>
-     <property name="family" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item row="3" column="1">
-    <widget class="QPushButton" name="chk_boy_on_top">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>boy on top</string></property>
-     <property name="tags" stdset="0"><string>boy on top</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_boy_on_top_menu.ui</string></property>
-     <property name="family" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item row="3" column="2">
-    <widget class="QPushButton" name="chk_knees_to_chest">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>knees to chest</string></property>
-     <property name="tags" stdset="0"><string>knees to chest</string></property>
-    </widget>
-   </item>
-   <item row="3" column="3">
-    <widget class="QPushButton" name="chk_legs_up">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>legs up</string></property>
-     <property name="tags" stdset="0"><string>legs up</string></property>
-    </widget>
-   </item>
-   <item row="4" column="0">
-    <widget class="QPushButton" name="chk_legs_over_head">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>legs over head</string></property>
-     <property name="tags" stdset="0"><string>legs over head</string></property>
-    </widget>
-   </item>
-   <item row="5" column="0" colspan="4">
-    <widget class="QLabel" name="lbl_group_5">
-     <property name="type" stdset="0"><string>menuGroup</string></property>
-     <property name="text"><string>Advanced</string></property>
-    </widget>
-   </item>
-   <item row="6" column="0">
-    <widget class="QPushButton" name="chk_piledriver">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>piledriver</string></property>
-     <property name="tags" stdset="0"><string>piledriver</string></property>
-    </widget>
-   </item>
-   <item row="6" column="1">
-    <widget class="QPushButton" name="chk_mounting">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>mounting</string></property>
-     <property name="tags" stdset="0"><string>mounting</string></property>
-    </widget>
-   </item>
-   <item row="6" column="2">
-    <widget class="QPushButton" name="chk_straddling">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>straddling</string></property>
-     <property name="tags" stdset="0"><string>straddling</string></property>
-    </widget>
-   </item>
-   <item row="6" column="3">
-    <widget class="QPushButton" name="chk_sitting_on_face">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>sitting on face</string></property>
-     <property name="tags" stdset="0"><string>sitting on face</string></property>
-    </widget>
-   </item>
-   <item row="7" column="0">
-    <widget class="QPushButton" name="chk_thigh_straddling">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>thigh straddling</string></property>
-     <property name="tags" stdset="0"><string>thigh straddling</string></property>
-    </widget>
-   </item>
-   <item row="7" column="1">
-    <widget class="QPushButton" name="chk_leg_lock">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>leg lock</string></property>
-     <property name="tags" stdset="0"><string>leg lock</string></property>
-    </widget>
-   </item>
-   <item row="8" column="0" colspan="4">
-    <widget class="QLabel" name="lbl_group_8">
-     <property name="type" stdset="0"><string>menuGroup</string></property>
-     <property name="text"><string>Group</string></property>
-    </widget>
-   </item>
-   <item row="9" column="0">
-    <widget class="QPushButton" name="chk_spitroast">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>spitroast</string></property>
-     <property name="tags" stdset="0"><string>spitroast</string></property>
-     <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_spitroast_menu.ui</string></property>
-     <property name="family" stdset="0"><bool>true</bool></property>
-    </widget>
-   </item>
-   <item row="9" column="1">
-    <widget class="QPushButton" name="chk_male_spitroast">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>male spitroast</string></property>
-     <property name="tags" stdset="0"><string>male spitroast</string></property>
-    </widget>
-   </item>
-   <item row="10" column="0" colspan="4">
-    <widget class="QLabel" name="lbl_group_10">
-     <property name="type" stdset="0"><string>menuGroup</string></property>
-     <property name="text"><string>Bondage</string></property>
-    </widget>
-   </item>
-   <item row="11" column="0">
-    <widget class="QPushButton" name="chk_bound_arms">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound arms</string></property>
-     <property name="tags" stdset="0"><string>bound arms</string></property>
-    </widget>
-   </item>
-   <item row="11" column="1">
-    <widget class="QPushButton" name="chk_bound_elbows">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound elbows</string></property>
-     <property name="tags" stdset="0"><string>bound elbows</string></property>
-    </widget>
-   </item>
-   <item row="11" column="2">
-    <widget class="QPushButton" name="chk_bound_fingers">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound fingers</string></property>
-     <property name="tags" stdset="0"><string>bound fingers</string></property>
-    </widget>
-   </item>
-   <item row="11" column="3">
-    <widget class="QPushButton" name="chk_bound_wrists">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound wrists</string></property>
-     <property name="tags" stdset="0"><string>bound wrists</string></property>
-    </widget>
-   </item>
-   <item row="12" column="0">
-    <widget class="QPushButton" name="chk_bound_breasts">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound breasts</string></property>
-     <property name="tags" stdset="0"><string>bound breasts</string></property>
-    </widget>
-   </item>
-   <item row="12" column="1">
-    <widget class="QPushButton" name="chk_bound_legs">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound legs</string></property>
-     <property name="tags" stdset="0"><string>bound legs</string></property>
-    </widget>
-   </item>
-   <item row="12" column="2">
-    <widget class="QPushButton" name="chk_bound_calves">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound calves</string></property>
-     <property name="tags" stdset="0"><string>bound calves</string></property>
-    </widget>
-   </item>
-   <item row="12" column="3">
-    <widget class="QPushButton" name="chk_bound_feet">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound feet</string></property>
-     <property name="tags" stdset="0"><string>bound feet</string></property>
-    </widget>
-   </item>
-   <item row="13" column="0">
-    <widget class="QPushButton" name="chk_bound_knees">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound knees</string></property>
-     <property name="tags" stdset="0"><string>bound knees</string></property>
-    </widget>
-   </item>
-   <item row="13" column="1">
-    <widget class="QPushButton" name="chk_bound_thighs">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound thighs</string></property>
-     <property name="tags" stdset="0"><string>bound thighs</string></property>
-    </widget>
-   </item>
-   <item row="13" column="2">
-    <widget class="QPushButton" name="chk_bound_toes">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound toes</string></property>
-     <property name="tags" stdset="0"><string>bound toes</string></property>
-    </widget>
-   </item>
-   <item row="13" column="3">
-    <widget class="QPushButton" name="chk_bound_penis">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound penis</string></property>
-     <property name="tags" stdset="0"><string>bound penis</string></property>
-    </widget>
-   </item>
-   <item row="14" column="0">
-    <widget class="QPushButton" name="chk_bound_tail">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound tail</string></property>
-     <property name="tags" stdset="0"><string>bound tail</string></property>
-    </widget>
-   </item>
-   <item row="14" column="1">
-    <widget class="QPushButton" name="chk_bound_torso">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>bound torso</string></property>
-     <property name="tags" stdset="0"><string>bound torso</string></property>
-    </widget>
-   </item>
-   <item row="14" column="2">
-    <widget class="QPushButton" name="chk_box_tie">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>box tie</string></property>
-     <property name="tags" stdset="0"><string>box tie</string></property>
-    </widget>
-   </item>
-   <item row="14" column="3">
-    <widget class="QPushButton" name="chk_reverse_prayer">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>reverse prayer</string></property>
-     <property name="tags" stdset="0"><string>reverse prayer</string></property>
-    </widget>
-   </item>
-   <item row="15" column="0">
-    <widget class="QPushButton" name="chk_frogtie">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>frogtie</string></property>
-     <property name="tags" stdset="0"><string>frogtie</string></property>
-    </widget>
-   </item>
-   <item row="15" column="1">
-    <widget class="QPushButton" name="chk_hogtie">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>hogtie</string></property>
-     <property name="tags" stdset="0"><string>hogtie</string></property>
-    </widget>
-   </item>
-   <item row="15" column="2">
-    <widget class="QPushButton" name="chk_separated_arms">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>separated arms</string></property>
-     <property name="tags" stdset="0"><string>separated arms</string></property>
-    </widget>
-   </item>
-   <item row="15" column="3">
-    <widget class="QPushButton" name="chk_separated_legs">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>separated legs</string></property>
-     <property name="tags" stdset="0"><string>separated legs</string></property>
-    </widget>
-   </item>
-   <item row="16" column="0">
-    <widget class="QPushButton" name="chk_separated_wrists">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>separated wrists</string></property>
-     <property name="tags" stdset="0"><string>separated wrists</string></property>
-    </widget>
-   </item>
-   <item row="16" column="1">
-    <widget class="QPushButton" name="chk_shrimp_tie">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>shrimp tie</string></property>
-     <property name="tags" stdset="0"><string>shrimp tie</string></property>
-    </widget>
-   </item>
-   <item row="16" column="2">
-    <widget class="QPushButton" name="chk_strappado">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>strappado</string></property>
-     <property name="tags" stdset="0"><string>strappado</string></property>
-    </widget>
-   </item>
-   <item row="16" column="3">
-    <widget class="QPushButton" name="chk_suspension">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>suspension</string></property>
-     <property name="tags" stdset="0"><string>suspension</string></property>
-    </widget>
-   </item>
-   <item row="17" column="0">
-    <widget class="QPushButton" name="chk_cuffs_to_collar">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>cuffs-to-collar</string></property>
-     <property name="tags" stdset="0"><string>cuffs-to-collar</string></property>
-    </widget>
-   </item>
+  <item row="0" column="0" colspan="4">
+   <widget class="QLabel" name="lbl_group_0">
+    <property name="type" stdset="0"><string>menuGroup</string></property>
+    <property name="text"><string>Basic</string></property>
+   </widget>
+  </item>
+
+  <item row="1" column="0">
+   <widget class="QPushButton" name="chk_69">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>69</string></property>
+    <property name="tags" stdset="0"><string>69</string></property>
+   </widget>
+  </item>
+
+  <item row="1" column="1">
+   <widget class="QPushButton" name="chk_sex_from_behind">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>sex from behind</string></property>
+    <property name="tags" stdset="0"><string>sex from behind</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_from_behind_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="1" column="2">
+   <widget class="QPushButton" name="chk_standing_missionary">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>standing missionary</string></property>
+    <property name="tags" stdset="0"><string>standing missionary</string></property>
+   </widget>
+  </item>
+
+  <item row="1" column="3">
+   <widget class="QPushButton" name="chk_spooning">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>spooning</string></property>
+    <property name="tags" stdset="0"><string>spooning</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_spooning_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="2" column="0" colspan="4">
+   <widget class="QLabel" name="lbl_group_2">
+    <property name="type" stdset="0"><string>menuGroup</string></property>
+    <property name="text"><string>Top</string></property>
+   </widget>
+  </item>
+
+  <item row="3" column="0">
+   <widget class="QPushButton" name="chk_girl_on_top">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>girl on top</string></property>
+    <property name="tags" stdset="0"><string>girl on top</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_girl_on_top_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="3" column="1">
+   <widget class="QPushButton" name="chk_boy_on_top">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>boy on top</string></property>
+    <property name="tags" stdset="0"><string>boy on top</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_boy_on_top_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="3" column="2">
+   <widget class="QPushButton" name="chk_knees_to_chest">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>knees to chest</string></property>
+    <property name="tags" stdset="0"><string>knees to chest</string></property>
+   </widget>
+  </item>
+
+  <item row="3" column="3">
+   <widget class="QPushButton" name="chk_legs_up">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>legs up</string></property>
+    <property name="tags" stdset="0"><string>legs up</string></property>
+   </widget>
+  </item>
+
+  <item row="4" column="0">
+   <widget class="QPushButton" name="chk_legs_over_head">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>legs over head</string></property>
+    <property name="tags" stdset="0"><string>legs over head</string></property>
+   </widget>
+  </item>
+
+  <item row="5" column="0" colspan="4">
+   <widget class="QLabel" name="lbl_group_5">
+    <property name="type" stdset="0"><string>menuGroup</string></property>
+    <property name="text"><string>Advanced</string></property>
+   </widget>
+  </item>
+
+  <item row="6" column="0">
+   <widget class="QPushButton" name="chk_piledriver">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>piledriver</string></property>
+    <property name="tags" stdset="0"><string>piledriver</string></property>
+   </widget>
+  </item>
+
+  <item row="6" column="1">
+   <widget class="QPushButton" name="chk_mounting">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>mounting</string></property>
+    <property name="tags" stdset="0"><string>mounting</string></property>
+   </widget>
+  </item>
+
+  <item row="6" column="2">
+   <widget class="QPushButton" name="chk_straddling">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>straddling</string></property>
+    <property name="tags" stdset="0"><string>straddling</string></property>
+   </widget>
+  </item>
+
+  <item row="6" column="3">
+   <widget class="QPushButton" name="chk_sitting_on_face">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>sitting on face</string></property>
+    <property name="tags" stdset="0"><string>sitting on face</string></property>
+   </widget>
+  </item>
+
+  <item row="7" column="0">
+   <widget class="QPushButton" name="chk_thigh_straddling">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>thigh straddling</string></property>
+    <property name="tags" stdset="0"><string>thigh straddling</string></property>
+   </widget>
+  </item>
+
+  <item row="7" column="1">
+   <widget class="QPushButton" name="chk_leg_lock">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>leg lock</string></property>
+    <property name="tags" stdset="0"><string>leg lock</string></property>
+   </widget>
+  </item>
+
+  <item row="8" column="0" colspan="4">
+   <widget class="QLabel" name="lbl_group_8">
+    <property name="type" stdset="0"><string>menuGroup</string></property>
+    <property name="text"><string>Group</string></property>
+   </widget>
+  </item>
+
+  <item row="9" column="0">
+   <widget class="QPushButton" name="chk_spitroast">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>spitroast</string></property>
+    <property name="tags" stdset="0"><string>spitroast</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_spitroast_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="9" column="1">
+   <widget class="QPushButton" name="chk_male_spitroast">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>male spitroast</string></property>
+    <property name="tags" stdset="0"><string>male spitroast</string></property>
+   </widget>
+  </item>
+
+  <item row="10" column="0" colspan="4">
+   <widget class="QLabel" name="lbl_group_10">
+    <property name="type" stdset="0"><string>menuGroup</string></property>
+    <property name="text"><string>Bondage</string></property>
+   </widget>
+  </item>
+
+  <item row="11" column="0">
+   <widget class="QPushButton" name="chk_bound_arms">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>bound arms</string></property>
+    <property name="tags" stdset="0"><string>bound arms</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_bondage_arms_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="11" column="1">
+   <widget class="QPushButton" name="chk_bound_legs">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>bound legs</string></property>
+    <property name="tags" stdset="0"><string>bound legs</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_bondage_legs_menu.ui</string></property>
+    <property name="family" stdset="0"><bool>true</bool></property>
+   </widget>
+  </item>
+
+  <item row="11" column="2">
+   <widget class="QPushButton" name="btn_bound_body">
+    <property name="text"><string>(bound body)</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_bondage_body_menu.ui</string></property>
+   </widget>
+  </item>
+
+  <item row="11" column="3">
+   <widget class="QPushButton" name="btn_bondage_ties">
+    <property name="text"><string>(ties)</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_bondage_ties_menu.ui</string></property>
+   </widget>
+  </item>
+
+  <item row="12" column="0">
+   <widget class="QPushButton" name="btn_bound_apart">
+    <property name="text"><string>(bound apart)</string></property>
+    <property name="submenu" stdset="0"><string>:/secondarymenu/sexual_positions_bondage_apart_menu.ui</string></property>
+   </widget>
+  </item>
+
   </layout>
  </widget>
  <resources/>

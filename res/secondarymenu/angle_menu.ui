@@ -73,6 +73,13 @@
      <property name="tags" stdset="0"><string>pantyshot</string></property>
     </widget>
    </item>
+   <item row="9" column="0">
+    <widget class="QPushButton" name="chk_dutch_angle">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>dutch angle</string></property>
+     <property name="tags" stdset="0"><string>dutch angle</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

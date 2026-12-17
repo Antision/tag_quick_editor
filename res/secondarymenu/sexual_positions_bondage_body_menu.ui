@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>sexual_positions_bondage_body_menu</class>
+ <widget class="QWidget" name="sexual_positions_bondage_body_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>66</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_bound_breasts">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound breasts</string></property>
+     <property name="tags" stdset="0"><string>bound breasts</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_bound_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound penis</string></property>
+     <property name="tags" stdset="0"><string>bound penis</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_bound_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound tail</string></property>
+     <property name="tags" stdset="0"><string>bound tail</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_bound_torso">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound torso</string></property>
+     <property name="tags" stdset="0"><string>bound torso</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_cuffs_to_collar">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cuffs-to-collar</string></property>
+     <property name="tags" stdset="0"><string>cuffs-to-collar</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

@@ -1,4 +1,4 @@
-#ifndef TEEDITORLISTPAGEVIEW_H
+﻿#ifndef TEEDITORLISTPAGEVIEW_H
 #define TEEDITORLISTPAGEVIEW_H
 #include "pch.h"
 #include "teselectiontaglist.h"
@@ -19,12 +19,15 @@ public:
         layout=in_page;
     }
     QModelIndex index(int row, int column, const QModelIndex &parent = QModelIndex()) const override {
+        if (!layout || myPageIdx < 0 || myPageIdx >= layout->editors.size())
+            return QModelIndex();
         if (!parent.isValid() && row >= 0 && row < layout->editors[myPageIdx].size())
-            return createIndex(row, column, &layout->editors[myPageIdx][row]);
+            return createIndex(row, column);
         return QModelIndex();
     }
     QModelIndex parent(const QModelIndex &child) const override { return QModelIndex(); }
     int rowCount(const QModelIndex &parent = QModelIndex()) const override {
+        if (!layout || myPageIdx < 0 || myPageIdx >= layout->editors.size()) return 0;
         if (!parent.isValid()) return layout->editors[myPageIdx].size();
         return 0;
     }
@@ -32,7 +35,9 @@ public:
     int columnCount(const QModelIndex &parent = QModelIndex()) const override { return 1; }
 
     QVariant data(const QModelIndex &index, int role = Qt::DisplayRole) const override {
-        if (!index.isValid() || index.row() >= layout->editors[myPageIdx].size()) return QVariant();
+        if (!layout || myPageIdx < 0 || myPageIdx >= layout->editors.size()
+            || !index.isValid() || index.row() < 0 || index.row() >= layout->editors[myPageIdx].size())
+            return QVariant();
         return QVariant::fromValue(layout->editors[myPageIdx][index.row()]);
     }
 
@@ -47,14 +52,7 @@ public:
     }
     QMimeData *mimeData(const QModelIndexList &indexes) const override;
     bool dropMimeData(const QMimeData *data, Qt::DropAction action, int row, int column, const QModelIndex &parent) override;
-    bool removeRows(int row, int count=1, const QModelIndex &parent = QModelIndex()) override {
-        int d=row+count;
-        if (row < 0 || d > layout->editors[myPageIdx].size())
-            return false;
-        beginRemoveRows(parent, row, d - 1);
-        endRemoveRows();
-        return true;
-    }
+    bool removeRows(int row, int count=1, const QModelIndex &parent = QModelIndex()) override;
 signals:
     void listModified();
 };
@@ -74,7 +72,7 @@ public:
     void updateEditorGeometry(QWidget *editor, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
     void paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const override;
     QSize sizeHint(const QStyleOptionViewItem &option, const QModelIndex &index) const override {
-        return QSize(200, tagheight); // Fixed height for each tag
+        return QSize(80, tagheight); // only height matters; rows span the viewport width
     }
 };
 
@@ -103,10 +101,14 @@ public:
         pageCount=0;
     }
     void addList(bool notAddPageInLayout);
-    /// 编辑器排版窗:内容是一列页面对列表,推荐尺寸沿用迁移前的那一档
-    /// (它现在是 LiteWindow,标题栏由窗口自己画,内容在标题栏下面)。
-    QSize sizeHint() const override { return QSize(560, 420); }
-    QSize minimumSizeHint() const override { return QSize(360, 240); }
+    /// 编辑器排版窗:每页列表最小 200px,窗口变宽时各列等分自适应拉伸;
+    /// 推荐宽度随页数收紧(2 页 = 200*2 + 间距 2*2 + 加号 48 = 452),
+    /// 高度沿用 420。
+    QSize sizeHint() const override {
+        const int pages = qMax(1, int(listviews.size()));
+        return QSize(qMax(300, pages * 200 + pages * 2 + 48), 420);
+    }
+    QSize minimumSizeHint() const override { return QSize(300, 240); }
 
     void load(){
         loadPages();

@@ -57,6 +57,7 @@ inline QStringList headClothesTypes{
     // eyes, face, neck, shoulders (§2.4)
     qsl("glasses"),qsl("sunglasses"),qsl("goggles"),qsl("monocle"),qsl("pince-nez"),
     qsl("mask"),qsl("surgical mask"),
+    qsl("eyepatch"),qsl("medical eyepatch"),
     qsl("headphones"),qsl("headset"),qsl("earphones"),qsl("earpiece"),
     qsl("earrings"),qsl("hoop earrings"),qsl("stud earrings"),qsl("earclip"),
     qsl("ear chain"),
@@ -190,6 +191,8 @@ inline QStringList accessoryClothesTypes{
     qsl("bracelet"),qsl("bangle"),qsl("spiked bracelet"),
     qsl("ring"),qsl("wedding ring"),
     qsl("wrist cuffs"),qsl("wrist scrunchie"),qsl("wristband"),qsl("armband"),
+    // scrunchies are accessories of their own now (hair / wrist are subtypes)
+    qsl("scrunchie"),
     qsl("armlet"),qsl("bracer"),qsl("arm guards"),qsl("knee pads"),qsl("anklet"),
     qsl("thighlet"),
     // waist and torso (§2.13)
@@ -220,6 +223,7 @@ inline QStringList accessoryClothesTypes{
     qsl("ears"),qsl("animal ears"),qsl("cat ears"),qsl("rabbit ears"),
     qsl("fox ears"),qsl("dog ears"),qsl("wolf ears"),qsl("horse ears"),
     qsl("pointy ears"),
+    qsl("drawstring"),
     // a cut-out is a state of a garment, but it is captured like a type (§2.15)
     qsl("clothing cutout")
 };

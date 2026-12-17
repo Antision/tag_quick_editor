@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>imminent_menu</class>
+ <widget class="QWidget" name="imminent_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>95</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_imminent_vaginal">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent vaginal</string></property>
+     <property name="tags" stdset="0"><string>imminent vaginal</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_imminent_anal">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent anal</string></property>
+     <property name="tags" stdset="0"><string>imminent anal</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_imminent_rape">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent rape</string></property>
+     <property name="tags" stdset="0"><string>imminent rape</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_imminent_fellatio">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent fellatio</string></property>
+     <property name="tags" stdset="0"><string>imminent fellatio</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_imminent_ejaculation">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent ejaculation</string></property>
+     <property name="tags" stdset="0"><string>imminent ejaculation</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_imminent_paizuri">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent paizuri</string></property>
+     <property name="tags" stdset="0"><string>imminent paizuri</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_imminent_penetration">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent penetration</string></property>
+     <property name="tags" stdset="0"><string>imminent penetration</string></property>
+    </widget>
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="chk_guided_penetration">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>guided penetration</string></property>
+     <property name="tags" stdset="0"><string>guided penetration</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_just_the_tip">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>just the tip</string></property>
+     <property name="tags" stdset="0"><string>just the tip</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_penis_on_stomach">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>penis on stomach</string></property>
+     <property name="tags" stdset="0"><string>penis on stomach</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_imminent_sex">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>imminent sex</string></property>
+     <property name="tags" stdset="0"><string>imminent sex</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

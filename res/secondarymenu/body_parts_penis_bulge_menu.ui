@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>body_parts_penis_bulge_menu</class>
+ <widget class="QWidget" name="body_parts_penis_bulge_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>37</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_bulge">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bulge</string></property>
+     <property name="tags" stdset="0"><string>bulge</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_covered_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>covered penis</string></property>
+     <property name="tags" stdset="0"><string>covered penis</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_erection_under_clothes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>erection under clothes</string></property>
+     <property name="tags" stdset="0"><string>erection under clothes</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_flaccid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>flaccid</string></property>
+     <property name="tags" stdset="0"><string>flaccid</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

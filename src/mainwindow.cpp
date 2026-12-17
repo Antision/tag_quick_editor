@@ -729,7 +729,15 @@ MainWindow::MainWindow(QWidget *parent)
                     return;
                 }
                 if(!picturePathPreview)
-                    picturePathPreview=new PicturePathPreview(this);
+                    // Unparented on purpose. A Qt::Tool window owned by this
+                    // window (parent = this) is shown 60 times a second as the
+                    // pointer crosses the picture list, and Windows brings the
+                    // *owner* forward with an owned window: MainWindow jumped
+                    // above the independent Filter / Editor Layout windows every
+                    // time the path bubble appeared. Without an owner the bubble
+                    // still goes to the top when shown, but the main window stays
+                    // where it was. The destructor deletes it explicitly.
+                    picturePathPreview=new PicturePathPreview(nullptr);
                 // The bubble belongs to the picture list, so it appears at *its*
                 // right edge - not at the tag list's (that would repeat the tag
                 // editor popup's position, which the user called out).
@@ -1269,7 +1277,13 @@ void MainWindow::updateWindowGlyphs()
 void MainWindow::changeEvent(QEvent* event)
 {
     // 双击标题栏、拖到屏幕顶端吸附都会自己进入最大化:状态一变就要重算内容内缩。
-    if (event->type() == QEvent::WindowStateChange)
+    if (event->type() == QEvent::WindowStateChange) {
+        // The path bubble is an unowned tool window now (see the hover handler):
+        // it does not follow the main window's minimize on its own.
+        if (isMinimized() && picturePathPreview)
+            picturePathPreview->hideNow();
+        if (isMinimized() && provenancePopup)
+            provenancePopup->dismiss();
         QTimer::singleShot(0, this, [this]{
             updateMaximizedContentInset();
             updateWindowGlyphs();
@@ -1279,6 +1293,7 @@ void MainWindow::changeEvent(QEvent* event)
             // 这块补齐,代价只有切换状态时的一帧。
             repaint();
         });
+    }
     QMainWindow::changeEvent(event);
 }
 
@@ -2416,7 +2431,10 @@ void MainWindow::onMergeChipHovered(teTag* core, const QString& chipId,
         return;
     }
     if (!provenancePopup)
-        provenancePopup = new ProvenancePopup(this);
+        // Unparented like the path bubble: an owned tool window brings the main
+        // window forward when it is shown, which buried the Filter / Editor
+        // Layout windows. The destructor deletes it.
+        provenancePopup = new ProvenancePopup(nullptr);
     provenancePopup->showFor(core->mergeRecord.survivorText,
                              core->mergeRecord.absorbedTexts,
                              core->mergeRecord.absorbedFrom,
@@ -2626,6 +2644,8 @@ MainWindow::~MainWindow()
     delete logWindow;
     delete provenancePopup;
     provenancePopup = nullptr;
+    delete picturePathPreview;
+    picturePathPreview = nullptr;
     delete mergeSession;
     mergeSession = nullptr;
     if (mergePairWindow)

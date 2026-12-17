@@ -1,0 +1,110 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>body_parts_penis_animal_menu</class>
+ <widget class="QWidget" name="body_parts_penis_animal_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>124</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_animal_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>animal penis</string></property>
+     <property name="tags" stdset="0"><string>animal penis</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_bull_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bull penis</string></property>
+     <property name="tags" stdset="0"><string>bull penis</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_cat_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cat penis</string></property>
+     <property name="tags" stdset="0"><string>cat penis</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_dog_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>dog penis</string></property>
+     <property name="tags" stdset="0"><string>dog penis</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_dolphin_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>dolphin penis</string></property>
+     <property name="tags" stdset="0"><string>dolphin penis</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_duck_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>duck penis</string></property>
+     <property name="tags" stdset="0"><string>duck penis</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_goat_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>goat penis</string></property>
+     <property name="tags" stdset="0"><string>goat penis</string></property>
+    </widget>
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="chk_horse_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>horse penis</string></property>
+     <property name="tags" stdset="0"><string>horse penis</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_knotted_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>knotted penis</string></property>
+     <property name="tags" stdset="0"><string>knotted penis</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_pig_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>pig penis</string></property>
+     <property name="tags" stdset="0"><string>pig penis</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_snake_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>snake penis</string></property>
+     <property name="tags" stdset="0"><string>snake penis</string></property>
+    </widget>
+   </item>
+   <item row="2" column="3">
+    <widget class="QPushButton" name="chk_spiked_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spiked penis</string></property>
+     <property name="tags" stdset="0"><string>spiked penis</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_beaded_penis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>beaded penis</string></property>
+     <property name="tags" stdset="0"><string>beaded penis</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

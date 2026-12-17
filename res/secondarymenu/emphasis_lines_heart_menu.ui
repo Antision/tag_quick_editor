@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>emphasis_lines_heart_menu</class>
+ <widget class="QWidget" name="emphasis_lines_heart_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>37</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_heart">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>heart</string></property>
+     <property name="tags" stdset="0"><string>heart</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_spoken_heart">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken heart</string></property>
+     <property name="tags" stdset="0"><string>spoken heart</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_broken_heart">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>broken heart</string></property>
+     <property name="tags" stdset="0"><string>broken heart</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_arrow_through_heart">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>arrow through heart</string></property>
+     <property name="tags" stdset="0"><string>arrow through heart</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
