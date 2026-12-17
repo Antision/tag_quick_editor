@@ -153,6 +153,11 @@ signals:
     void actionTriggered(const QString& id, bool checked);
     /// The right button was pressed on an entry (opens a third-level menu).
     void entryRightPressed(const QString& id);
+    /// Left press on an entry: a pinned menu uses this to preview the entry's
+    /// submenu while the button is held, then pick on release (2026-12-16).
+    void entryPressed(const QString& id);
+    void entryDragged(const QString& id,const QPoint& globalPos);
+    void entryReleased(const QString& id,const QPoint& globalPos);
     /// The right button was pressed on empty space (SC-02: that closes a pinned menu).
     void dismissRequested();
     /// The left button was pressed on empty space - nothing to run, but the level
@@ -162,6 +167,7 @@ signals:
 protected:
     QSize sizeHint() const override;
     void mousePressEvent(QMouseEvent* event) override;
+    bool eventFilter(QObject* watched,QEvent* event) override;
 
 private:
     QVector<QAbstractButton*> actionButtons() const;
@@ -174,6 +180,8 @@ private:
     QString m_uiPath;
     QVector<SecondaryAction> m_actions;
     bool m_preview = false;
+    QString m_pressedEntryId;
+    QAbstractButton* m_pressedButton = nullptr;
 };
 
 #endif // SECONDARYMENU_H

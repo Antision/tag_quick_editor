@@ -166,6 +166,7 @@
     <widget class="QPushButton" name="btn_covered">
      <property name="text"><string>covered</string></property>
      <property name="submenu" stdset="0"><string>:/secondarymenu/bangs_covered_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
    </item>
    <item row="11" column="0" colspan="3">

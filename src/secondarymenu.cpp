@@ -130,6 +130,14 @@ bool SecondaryMenu::loadUi(const QString& path)
                 emit actionTriggered(idOf(button), false);
             });
         }
+        // Press/drag/release of an entry: the owner uses them for the "hold the
+        // mouse on a launcher" gesture inside a pinned menu (2026-12-16).
+        button->installEventFilter(this);
+        connect(button, &QAbstractButton::pressed, this, [this, button] {
+            m_pressedEntryId = idOf(button);
+            m_pressedButton = button;
+            emit entryPressed(m_pressedEntryId);
+        });
     }
 
     adjustSize();
@@ -478,6 +486,8 @@ void SecondaryMenu::showAt(const QRect& anchor)
 
 void SecondaryMenu::dismiss()
 {
+    m_pressedEntryId.clear();
+    m_pressedButton = nullptr;
     setHoverIndex(-1);
     if (m_preview)
         setPreview(false);
@@ -491,6 +501,26 @@ QSize SecondaryMenu::sizeHint() const
     // The page's own hint plus LiteWidget's border. Asking the layout chain would
     // add QScrollArea's scrollbar reserve on top of every menu.
     return m_page->sizeHint() + QSize(2 * kBorder, 2 * kBorder);
+}
+
+bool SecondaryMenu::eventFilter(QObject* watched,QEvent* event)
+{
+    if (watched == m_pressedButton && !m_pressedEntryId.isEmpty()) {
+        if (event->type() == QEvent::MouseMove) {
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->buttons() & Qt::LeftButton)
+                emit entryDragged(m_pressedEntryId, mouse->globalPosition().toPoint());
+        } else if (event->type() == QEvent::MouseButtonRelease) {
+            auto* mouse = static_cast<QMouseEvent*>(event);
+            if (mouse->button() == Qt::LeftButton) {
+                const QString id = m_pressedEntryId;
+                m_pressedEntryId.clear();
+                m_pressedButton = nullptr;
+                emit entryReleased(id, mouse->globalPosition().toPoint());
+            }
+        }
+    }
+    return LiteWidget::eventFilter(watched, event);
 }
 
 void SecondaryMenu::mousePressEvent(QMouseEvent* event)

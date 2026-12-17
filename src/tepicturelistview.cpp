@@ -414,11 +414,31 @@ void tePictureListView::removeTargets(const QList<tePictureFile*>& files)
         return;
 
     QStringList paths;
+    QStringList missingImages;
     for (tePictureFile* file : files) {
         // The image plus its same-name .txt; npz or any other file stays.
-        paths.append(datasetkit::DatasetGroupOps::groupFilesForImage(file->filepath.qstring));
+        const QString imagePath = file->filepath.qstring;
+        const QStringList group =
+            datasetkit::DatasetGroupOps::groupFilesForImage(imagePath);
+        if (group.isEmpty()) {
+            // The image was already deleted outside the program (Explorer): its
+            // group comes back empty, and paths.first() below would have crashed.
+            // Report it and drop the stale row from the list instead.
+            missingImages.append(QDir::toNativeSeparators(imagePath));
+            const QFileInfo info(imagePath);
+            const QString caption = info.absolutePath() + QLatin1Char('/')
+                                    + info.completeBaseName() + QStringLiteral(".txt");
+            if (QFileInfo::exists(caption))
+                paths.append(caption);
+            continue;
+        }
+        paths.append(group);
     }
     paths.removeDuplicates();
+    for (const QString& missing : missingImages)
+        tewarn(QStringLiteral("[picture list] image no longer exists on disk, "
+                              "removing the list entry only: %1")
+                   .arg(missing));
 
     bool dirty = false;
     for (tePictureFile* file : files) {
@@ -426,6 +446,12 @@ void tePictureListView::removeTargets(const QList<tePictureFile*>& files)
             dirty = true;
             break;
         }
+    }
+    if (paths.isEmpty()) {
+        // Nothing is left on disk to remove; the rows are stale. The warning
+        // above is already in the log window.
+        emit filesRemoved(files);
+        return;
     }
     const bool recycleAvailable =
         datasetkit::RecycleBin::isAvailableFor(paths.first());

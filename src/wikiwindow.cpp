@@ -9,6 +9,7 @@
 #include "mainwindow.h"
 #include "menustyle.h"
 #include "svgicon.h"
+#include "testyle.h"
 #include "wikiservice.h"
 #include "wikitext.h"
 
@@ -88,11 +89,23 @@ void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
         if(!page.aliases.isEmpty()){
             header+=QStringLiteral("<p>");
             for(const QString& alias:page.aliases){
-                header+=QStringLiteral(
-                    "<span style=\"background-color:#173d3e;color:#9dfda7;\">"
-                    "&nbsp;%1&nbsp;</span>&nbsp;").arg(alias.toHtmlEscaped());
+                // Clicking an alias shows/hides it on the tag rows: green = shown,
+                // grey = hidden (2026-12-17). The scheme is handled by
+                // WikiBrowserWindow::toggleAliasShown().
+                const bool shown=page.shownAliases.contains(alias);
+                const QString href=QStringLiteral("wikialias:")
+                    +QString::fromLatin1(QUrl::toPercentEncoding(alias));
+                // A span inside the link: QTextDocument paints the span background,
+                // not the one of the <a>.
+                header+=QStringLiteral("<a href=\"%1\" style=\"text-decoration:none;\">"
+                                      "<span style=\"%2\">&nbsp;%3&nbsp;</span></a>&nbsp;")
+                    .arg(href.toHtmlEscaped(),
+                         shown?QStringLiteral("background-color:#173d3e;color:#9dfda7;")
+                              :QStringLiteral("background-color:#2a2a2a;color:#8a8a8a;"),
+                         alias.toHtmlEscaped());
             }
-            header+=QStringLiteral("</p>");
+            header+=QStringLiteral("<span style=\"color:#7a7a7a;\">click an alias to show/hide "
+                                   "it on the tag rows</span></p>");
         }
     }
     setHtml(wikitools::wrapPageHtml(header+page.html));
@@ -536,7 +549,17 @@ void WikiBrowserWindow::configureView(WikiRenderView* view)
 {
     if(!view)
         return;
-    view->setLinkHandler([this](const QUrl& url){ openUrl(url); });
+    view->setLinkHandler([this, view](const QUrl& url){
+        if(url.scheme()==QStringLiteral("wikialias")){
+            QString raw=QString::fromUtf8(url.toEncoded());
+            const int colon=raw.indexOf(QLatin1Char(':'));
+            if(colon>=0)
+                raw.remove(0,colon+1);
+            toggleAliasShown(view,QUrl::fromPercentEncoding(raw.toUtf8()));
+            return;
+        }
+        openUrl(url);
+    });
     view->setImageContextHandler(
         [this](const QImage& image,const QString& postUrl,const QPoint& globalPos){
         showImagePreview(image,postUrl,globalPos);
@@ -656,6 +679,7 @@ void WikiBrowserWindow::openTag(const QString& tag,bool forceFetch)
     const QString clean=tag.trimmed();
     if(clean.isEmpty())
         return;
+    WikiStore::instance().pruneMissingImages();
     const int existing=tabForTag(clean);
     if(existing>=0){
         m_tabs->setCurrentIndex(existing);
@@ -836,6 +860,34 @@ void WikiBrowserWindow::openUrl(const QUrl& url)
     addWebTab(url);
 }
 
+void WikiBrowserWindow::toggleAliasShown(WikiRenderView* view,const QString& alias)
+{
+    if(!view||alias.isEmpty())
+        return;
+    const QString tag=view->property("wikiTagName").toString();
+    if(tag.isEmpty())
+        return;
+    const WikiRecord* record=WikiStore::instance().record(tag);
+    if(!record||!record->aliases.contains(alias))
+        return;
+    QStringList shown=record->shownAliases;
+    if(shown.contains(alias))
+        shown.removeAll(alias);
+    else
+        shown.append(alias);
+    WikiStore::instance().setShownAliases(tag,shown);
+    // Re-render the page header (the chip's colour) and the alias pills of the
+    // tag rows, and keep the manager in step when it is open and clean.
+    if(const WikiRecord* updated=WikiStore::instance().record(tag)){
+        const WikiCachedPage page=WikiStore::instance().makePage(*updated);
+        if(page.isValid())
+            view->setPage(page,true);
+    }
+    refreshWikiTagChips();
+    if(auto* window=dynamic_cast<MainWindow*>(global_window))
+        window->notifyWikiAliasesChanged();
+}
+
 void WikiBrowserWindow::openWikiUrl(const QString& title)
 {
     bool numeric=false;
@@ -997,15 +1049,22 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
                                     tagPanel));
     m_tagList=new QListWidget(tagPanel);
     m_tagList->setObjectName(QStringLiteral("wikiTagList"));
+    // The item view is not a text field: Shift+A/D/S must reach the shortcuts
+    // instead of opening the IME (see InputMethodGuard, 2026-12-17).
+    m_tagList->setAttribute(Qt::WA_InputMethodEnabled,false);
+    m_tagList->setStyleSheet(teStyle::scrollbar());
     tagLayout->addWidget(m_tagList,1);
 
     auto* aliasPanel=new QWidget(splitter);
     auto* aliasLayout=new QVBoxLayout(aliasPanel);
     aliasLayout->setContentsMargins(0,0,0,0);
-    aliasLayout->addWidget(new QLabel(QStringLiteral("Aliases — Del, double-click/F2, Ctrl/Shift+W"),
+    aliasLayout->addWidget(new QLabel(QStringLiteral("Aliases — Del, double-click/F2, Ctrl/Shift+W, "
+                                               "Shift+A/D check/uncheck, Shift+S invert"),
                                       aliasPanel));
     m_aliasList=new QListWidget(aliasPanel);
     m_aliasList->setObjectName(QStringLiteral("wikiAliasList"));
+    m_aliasList->setAttribute(Qt::WA_InputMethodEnabled,false);
+    m_aliasList->setStyleSheet(teStyle::scrollbar());
     aliasLayout->addWidget(m_aliasList,1);
     splitter->addWidget(tagPanel);
     splitter->addWidget(aliasPanel);
@@ -1141,6 +1200,36 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     addShortcut(m_tagList,QStringLiteral("Shift+W"),&WikiManagerWindow::addCustomTag);
     addShortcut(m_aliasList,QStringLiteral("Ctrl+W"),&WikiManagerWindow::addAliasItem);
     addShortcut(m_aliasList,QStringLiteral("Shift+W"),&WikiManagerWindow::addAliasItem);
+    // Alias list: Shift+A / Shift+D check / uncheck the selected aliases, Shift+S
+    // inverts every selected one (checked -> unchecked, unchecked -> checked).
+    // Shift+letter is what the user asked for (2026-12-16).
+    auto addAliasKey=[this](const QKeySequence& key,const std::function<void()>& fn){
+        auto* shortcut=new QShortcut(key,m_aliasList);
+        shortcut->setContext(Qt::WidgetShortcut);
+        connect(shortcut,&QShortcut::activated,this,fn);
+    };
+    addAliasKey(QKeySequence(QStringLiteral("Shift+A")),[this]{ setSelectedAliasesChecked(true); });
+    addAliasKey(QKeySequence(QStringLiteral("Shift+D")),[this]{ setSelectedAliasesChecked(false); });
+    auto toggleAliases=[this]{
+        const QList<QListWidgetItem*> items=selectedAliasItems();
+        if(items.isEmpty())
+            return;
+        // Invert each selected alias: selected-but-unchecked becomes checked and
+        // the other way round (multi selection: all of them inverted).
+        m_filling=true;
+        for(QListWidgetItem* item:items)
+            if(item->flags()&Qt::ItemIsUserCheckable)
+                item->setCheckState(item->checkState()==Qt::Checked
+                                        ?Qt::Unchecked:Qt::Checked);
+        m_filling=false;
+        syncCurrentRecordFromAliases();
+        m_status->setText(QStringLiteral("Inverted %1 alias(es).").arg(items.size()));
+    };
+    addAliasKey(QKeySequence(QStringLiteral("Shift+S")),toggleAliases);
+    // Space / Enter are toggles too (no letter involved).
+    addAliasKey(QKeySequence(Qt::Key_Space),toggleAliases);
+    addAliasKey(QKeySequence(Qt::Key_Return),toggleAliases);
+    addAliasKey(QKeySequence(Qt::Key_Enter),toggleAliases);
 
     connect(m_cacheMode,QOverload<int>::of(&QComboBox::currentIndexChanged),this,[this](int){
         if(m_filling)
@@ -1298,6 +1387,7 @@ void WikiManagerWindow::replaceWorkingRecord(const WikiRecord& record)
 
 void WikiManagerWindow::reload()
 {
+    WikiStore::instance().pruneMissingImages();
     WikiStore::instance().clearPinnedImages();
     WikiStore::instance().collectGarbage();
     m_records=WikiStore::instance().records();
@@ -1327,7 +1417,9 @@ void WikiManagerWindow::selectTag(const QString& tag)
 
 void WikiManagerWindow::fillTags()
 {
-    const QString current=currentTag();
+    const QString pending=m_tagSelectAfterFill;
+    m_tagSelectAfterFill.clear();
+    const QString current=pending.isEmpty()?currentTag():pending;
     const QString filter=m_filter->text().trimmed().toLower();
     int selectRow=-1;
     {
@@ -1583,18 +1675,47 @@ void WikiManagerWindow::deleteSelectedAliases()
     QList<QListWidgetItem*> items=selectedAliasItems();
     if(items.isEmpty())
         return;
-    m_filling=true;
-    QList<int> rows;
-    rows.reserve(items.size());
+    // Where the selection lands after the rebuild: the next alias, or the one
+    // above when the deleted block reaches the bottom (2026-12-16).
+    const int total=m_aliasList->count();
+    QList<int> deletedRows;
     for(QListWidgetItem* item:items)
-        rows.append(m_aliasList->row(item));
-    std::sort(rows.begin(),rows.end(),std::greater<int>());
-    rows.erase(std::unique(rows.begin(),rows.end()),rows.end());
-    for(int row:rows)
-        delete m_aliasList->takeItem(row);
+        deletedRows.append(m_aliasList->row(item));
+    std::sort(deletedRows.begin(),deletedRows.end());
+    deletedRows.erase(std::unique(deletedRows.begin(),deletedRows.end()),deletedRows.end());
+    const auto wasDeleted=[&](int row){ return deletedRows.contains(row); };
+    const auto usable=[this](int row){
+        if(row<0||row>=m_aliasList->count())
+            return false;
+        const QListWidgetItem* item=m_aliasList->item(row);
+        return item&&(item->flags()&Qt::ItemIsEnabled)&&!item->text().trimmed().isEmpty();
+    };
+    QString nextAlias;
+    if(!deletedRows.isEmpty()){
+        int row=deletedRows.first();
+        while(row<total&&(wasDeleted(row)||!usable(row)))
+            ++row;
+        if(row>=total){
+            row=deletedRows.first()-1;
+            while(row>=0&&(wasDeleted(row)||!usable(row)))
+                --row;
+        }
+        if(usable(row))
+            nextAlias=m_aliasList->item(row)->text();
+    }
+    m_filling=true;
+    for(int i=int(deletedRows.size())-1;i>=0;--i)
+        delete m_aliasList->takeItem(deletedRows.at(i));
     m_filling=false;
     syncCurrentRecordFromAliases();
     loadAliases();
+    if(!nextAlias.isEmpty()){
+        for(int i=0;i<m_aliasList->count();++i)
+            if(m_aliasList->item(i)->text()==nextAlias){
+                m_aliasList->setCurrentRow(i);
+                break;
+            }
+    }
 }
 
 void WikiManagerWindow::deleteSelectedTags()
@@ -1623,6 +1744,29 @@ void WikiManagerWindow::deleteSelectedTags()
                 m_records.removeAt(i);
         ++count;
     }
+    // The selection goes to the next tag, or to the one above when the deleted
+    // block reaches the bottom - not back to the first tag (2026-12-16).
+    const int total=m_tagList->count();
+    QList<int> deletedRows;
+    for(QListWidgetItem* item:items)
+        deletedRows.append(m_tagList->row(item));
+    std::sort(deletedRows.begin(),deletedRows.end());
+    deletedRows.erase(std::unique(deletedRows.begin(),deletedRows.end()),deletedRows.end());
+    const auto wasDeleted=[&](int row){ return deletedRows.contains(row); };
+    QString nextTag;
+    if(!deletedRows.isEmpty()){
+        int row=deletedRows.first();
+        while(row<total&&wasDeleted(row))
+            ++row;
+        if(row>=total){
+            row=deletedRows.first()-1;
+            while(row>=0&&wasDeleted(row))
+                --row;
+        }
+        if(row>=0&&row<total)
+            nextTag=m_tagList->item(row)->data(Qt::UserRole).toString();
+    }
+    m_tagSelectAfterFill=nextTag;
     fillTags();
     m_status->setText(QStringLiteral("Removed %1 tag(s); Save and Close to apply.").arg(count));
 }
@@ -1793,8 +1937,8 @@ void WikiManagerWindow::showAliasMenu(const QPoint& pos)
     QAction* add=menu.addAction(QStringLiteral("Add alias (Ctrl+W/Shift+W)"));
     QAction* edit=menu.addAction(QStringLiteral("Edit alias"));
     edit->setEnabled(clicked&&(clicked->flags()&Qt::ItemIsEditable));
-    QAction* check=menu.addAction(QStringLiteral("Check selected"));
-    QAction* uncheck=menu.addAction(QStringLiteral("Uncheck selected"));
+    QAction* check=menu.addAction(QStringLiteral("Check selected (Shift+A)"));
+    QAction* uncheck=menu.addAction(QStringLiteral("Uncheck selected (Shift+D)"));
     const int count=selectedAliasItems().size();
     check->setEnabled(count>0);
     uncheck->setEnabled(count>0);

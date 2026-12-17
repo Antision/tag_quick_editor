@@ -497,6 +497,7 @@ WikiCachedPage WikiStore::makePage(const WikiRecord& record) const
         page.title=record.title.isEmpty()?record.tag:record.title;
         page.title.replace(QLatin1Char('_'),QLatin1Char(' '));
         page.aliases=record.aliases;
+        page.shownAliases=record.shownAliases;
     }
     return page;
 }
@@ -542,6 +543,45 @@ void WikiStore::collectGarbage()
                           .arg(dir.filePath(file)));
         }
     }
+}
+
+void WikiStore::pruneMissingImages()
+{
+    if(!m_loaded)
+        load();
+    if(wikiSettings.cacheMode!=WikiCacheMode::Disk)
+        return;                     // nothing is stored on disk to be missing
+    bool changed=false;
+    auto prune=[this,&changed](QHash<QString,WikiRecord>& records){
+        for(auto it=records.begin();it!=records.end();++it){
+            WikiRecord& record=it.value();
+            bool recordChanged=false;
+            for(int i=record.images.size()-1;i>=0;--i){
+                const WikiImageRef& ref=record.images.at(i);
+                if(ref.token.isEmpty())
+                    continue;
+                if(QFileInfo::exists(imagePath(ref.token)))
+                    continue;
+                // The local thumbnail file is gone: the old reference would show
+                // as a load failure. Drop it so the next fetch of the page/post
+                // downloads the image again.
+                record.images.removeAt(i);
+                m_memoryImages.remove(ref.token);
+                recordChanged=true;
+                changed=true;
+            }
+            if(recordChanged){
+                // The cached HTML still points at the dropped tokens; with the
+                // references gone the page has to be fetched again next time.
+                record.pageHtml.clear();
+                telog(QStringLiteral("[wiki] local thumbnail missing: %1 needs a refetch").arg(it.key()));
+            }
+        }
+    };
+    prune(m_records);
+    prune(m_posts);
+    if(changed)
+        save();
 }
 
 void WikiStore::clearMemoryCache()

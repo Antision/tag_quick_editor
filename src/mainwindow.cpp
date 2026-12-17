@@ -17,6 +17,7 @@
 #include "ui_mainwindow.h"
 #include"tepicturefile.h"
 #include"teeditor_derive.h"
+#include "teeditorcontrol.h"
 #include "logwidget.h"
 #include "imagededuplicatewindow.h"   // common/dedup:Tools -> Image Deduplication
 #include "mergepairwindow.h"          // A/B pairing (MERGE-02/03)
@@ -41,6 +42,7 @@
 #include <QDir>
 #include <QFile>
 #include <QTextStream>
+#include <QTimer>
 #include <QAbstractNativeEventFilter>
 #include <QFrame>
 #include <QHBoxLayout>
@@ -49,11 +51,109 @@
 #include <QResizeEvent>
 #include <QScreen>
 #include <QGuiApplication>
+#include <QAbstractItemView>
+#include <QAbstractSpinBox>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QPlainTextEdit>
+#include <QTextEdit>
 
 #include <memory>
 
 QWidget* global_window;
 namespace {
+/**
+ * @brief Keeps the input method off widgets that cannot take typing (2026-12-17).
+ *
+ * QAbstractItemView turns Qt::WA_InputMethodEnabled on (its items are editable),
+ * so while a tag/alias list had the keyboard, Windows kept the IME context of
+ * the window alive: pressing Shift+letter started an IME composition before the
+ * QShortcut could see the key (Shift+A/D/S in the alias manager). A widget that
+ * gets the focus and is not a text entry drops that attribute: Qt then detaches
+ * the IME context for the window. The inline editor of a list is a QLineEdit
+ * child that takes the focus itself, so editing items still has the IME.
+ */
+class InputMethodGuard : public QObject
+{
+public:
+    explicit InputMethodGuard(QObject* parent) : QObject(parent) {}
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override
+    {
+        switch (event->type()) {
+        case QEvent::FocusIn:
+        // A mouse press on an editable item view turns WA_InputMethodEnabled
+        // back on (Qt does that while it handles the press), so the attribute
+        // has to be cleared again around every click - not only on focus
+        // (2026-12-17: clicking an alias row brought the IME back).
+        case QEvent::MouseButtonPress:
+        case QEvent::MouseButtonRelease:
+        case QEvent::MouseButtonDblClick:
+        case QEvent::KeyPress:
+            if (auto* widget = qobject_cast<QWidget*>(watched))
+                clearFor(widget);
+            break;
+        default:
+            break;
+        }
+        return QObject::eventFilter(watched, event);
+    }
+private:
+    /// Clears the "this widget takes input methods" claim on `widget` and on the
+    /// non-text ancestors that carry it (a click arrives at the viewport, while
+    /// the attribute sits on the item view above it). A text field in the chain
+    /// wins: its IME stays.
+    static void clearFor(QWidget* widget)
+    {
+        for (QWidget* w = widget; w; w = w->parentWidget()) {
+            if (acceptsTyping(w))
+                return;
+            // An item view may have the attribute off right now and Qt turns it
+            // on while it handles this very event (that is what a click on a
+            // row does), so the queued settle is scheduled for views even when
+            // the attribute is currently clear.
+            const bool view = qobject_cast<QAbstractItemView*>(w) != nullptr;
+            if (!view && !w->testAttribute(Qt::WA_InputMethodEnabled))
+                continue;
+            if (w->testAttribute(Qt::WA_InputMethodEnabled))
+                w->setAttribute(Qt::WA_InputMethodEnabled, false);
+            // Qt's own handling of the event turns the attribute back on for an
+            // editable item view; settle it again once the event was delivered.
+            QTimer::singleShot(0, w, [w]() {
+                if (!acceptsTyping(w) && w->testAttribute(Qt::WA_InputMethodEnabled))
+                    w->setAttribute(Qt::WA_InputMethodEnabled, false);
+            });
+        }
+    }
+    /// True for the widgets that really take text (line edits, text boxes,
+    /// spin boxes, editable combos). Item views answer yes only through their
+    /// editor; the view itself is not a text field.
+    static bool acceptsTyping(QWidget* widget)
+    {
+        if (qobject_cast<QLineEdit*>(widget))
+            return true;
+        if (auto* text = qobject_cast<QTextEdit*>(widget))
+            return !text->isReadOnly();
+        if (auto* plain = qobject_cast<QPlainTextEdit*>(widget))
+            return !plain->isReadOnly();
+        if (qobject_cast<QAbstractSpinBox*>(widget))
+            return true;
+        if (auto* combo = qobject_cast<QComboBox*>(widget))
+            return combo->isEditable();
+        if (qobject_cast<QAbstractItemView*>(widget))
+            return false;
+        return true;
+    }
+};
+
+void installInputMethodGuard()
+{
+    static bool installed = false;
+    if (installed)
+        return;
+    installed = true;
+    qApp->installEventFilter(new InputMethodGuard(qApp));
+}
 /**
  * @brief Reads ↑/↓/←/→ and Ctrl+C/V straight from the Windows key messages.
  *
@@ -106,7 +206,7 @@ public:
         case VK_RIGHT: key = Qt::Key_Right; break;
         case 'C':      if (ctrl) key = Qt::Key_C; break;
         case 'V':      if (ctrl) key = Qt::Key_V; break;
-        case 'F':      if (shift) key = Qt::Key_F; break;
+        case 'F':      if (shift || ctrl) key = Qt::Key_F; break;
         default: break;
         }
         if (!key)
@@ -227,6 +327,7 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    installInputMethodGuard();
     // The persistent wiki records live next to tag.tag; load them before the
     // editor list reads its first picture.
     WikiStore::instance().load();
@@ -335,6 +436,7 @@ MainWindow::MainWindow(QWidget *parent)
     });
     connect(ui->taglist,&TagListView::mergeActivateRequested,
             this,&MainWindow::onMergeActivateRequested);
+    connect(ui->taglist,&TagListView::tagClicked,this,&MainWindow::locateTagInEditors);
     connect(ui->taglist,&TagListView::wikiFetchRequested,this,
             [this](bool full){
         fetchWikiForTags(ui->taglist->selectedTagTexts(),full);
@@ -860,35 +962,68 @@ void MainWindow::fetchWikiForTags(const QStringList& tags,bool fullPage)
         openWikiForTag(unique.first());
         return;
     }
-    const auto remaining=std::make_shared<int>(int(unique.size()));
-    const auto anyOk=std::make_shared<bool>(false);
-    for(const QString& tag:unique){
-        WikiService::instance().fetch(tag,fullPage,
-            [this,tag,fullPage,single,remaining,anyOk]
-            (bool ok,const WikiFetchResult&,const QString& error){
-            if(ok){
-                *anyOk=true;
-                telog(QStringLiteral("[wiki] %1: %2")
-                          .arg(fullPage?QStringLiteral("fetched"):QStringLiteral("fetched aliases"),tag));
-                refreshWikiChips();
-                if(wikiManager&&wikiManager->isVisible()&&!wikiManager->isDirty())
-                    wikiManager->reload();
-                if(single){
-                    if(fullPage)
-                        openWikiForTag(tag);
-                    else
-                        openWikiManager(tag);
-                }
-            }else{
-                telog(QStringLiteral("[wiki] fetch failed for %1: %2").arg(tag,error));
-                if(global_window)
-                    createFloatingLabel(global_window,
-                                        QStringLiteral("Wiki fetch failed: %1").arg(error));
-            }
-            if(--*remaining==0&&!single&&*anyOk)
-                openWikiManager(QString());
-        });
+    // A new gesture replaces whatever batch is running.
+    ++m_wikiFetchGeneration;
+    m_wikiFetchQueue=unique;
+    m_wikiFetchFull=fullPage;
+    m_wikiFetchSingle=single;
+    m_wikiFetchAnyOk=false;
+    m_wikiFetchNext=0;
+    fetchNextWikiTag();
+}
+
+void MainWindow::fetchNextWikiTag()
+{
+    if(m_wikiFetchNext>=m_wikiFetchQueue.size()){
+        const bool anyOk=m_wikiFetchAnyOk;
+        const bool fullPage=m_wikiFetchFull;
+        m_wikiFetchQueue.clear();
+        m_wikiFetchNext=0;
+        setWikiEditorFetching(false);
+        if(!fullPage&&anyOk&&!m_wikiFetchSingle)
+            openWikiManager(QString());
+        return;
     }
+    const QString tag=m_wikiFetchQueue.at(m_wikiFetchNext++);
+    const bool fullPage=m_wikiFetchFull;
+    const bool single=m_wikiFetchQueue.size()==1;
+    const quint64 generation=m_wikiFetchGeneration;
+    setWikiEditorFetching(true);
+    WikiService::instance().fetch(tag,fullPage,
+        [this,tag,fullPage,single,generation]
+        (bool ok,const WikiFetchResult&,const QString& error){
+        if(generation!=m_wikiFetchGeneration)
+            return;                         // the title click stopped the batch
+        if(ok){
+            m_wikiFetchAnyOk=true;
+            telog(QStringLiteral("[wiki] %1: %2")
+                      .arg(fullPage?QStringLiteral("fetched"):QStringLiteral("fetched aliases"),tag));
+            refreshWikiChips();
+            if(wikiManager&&wikiManager->isVisible()&&!wikiManager->isDirty())
+                wikiManager->reload();
+            // Each fetched tag is opened in the browser as it arrives, in the
+            // order it was selected.
+            if(fullPage)
+                openWikiForTag(tag);
+            else if(single)
+                openWikiManager(tag);
+        }else{
+            telog(QStringLiteral("[wiki] fetch failed for %1: %2").arg(tag,error));
+            if(global_window)
+                createFloatingLabel(global_window,
+                                    QStringLiteral("Wiki fetch failed: %1").arg(error));
+        }
+        // Next tag: the title keeps breathing until the last one is done.
+        QTimer::singleShot(0,this,&MainWindow::fetchNextWikiTag);
+    });
+}
+
+void MainWindow::cancelWikiFetch()
+{
+    ++m_wikiFetchGeneration;
+    m_wikiFetchQueue.clear();
+    m_wikiFetchNext=0;
+    setWikiEditorFetching(false);
 }
 
 void MainWindow::openWikiForTag(const QString& tag,bool forceRefresh)
@@ -902,6 +1037,34 @@ void MainWindow::openWikiForTag(const QString& tag,bool forceRefresh)
     }
     wikiBrowser->openTag(tag,forceRefresh);
     wikiBrowser->raiseWindow();
+}
+
+void MainWindow::locateTagInEditors(teTag* core)
+{
+    if(!core||!ui||!ui->editorlist)
+        return;
+    for(teEditor* editor:ui->editorlist->editorlist){
+        if(!editor)
+            continue;
+        for(EditorControl* control:editor->controls){
+            auto* ref=dynamic_cast<teRefTagListWidget*>(control);
+            if(!ref)
+                continue;
+            for(const std::shared_ptr<teTag>& tag:control->linked_tags){
+                if(tag.get()!=core)
+                    continue;
+                // Only one tag is located: drop whatever else was selected in this
+                // ref list first (sweeping the main list used to leave every tag
+                // visited selected). setUnselect(nullptr) does not mirror to the
+                // main list, so the main list keeps its own selection.
+                ref->setUnselect(nullptr);
+                // The ref list scrolls to it and marks it current; the tag list
+                // control mirrors that selection into the same row.
+                ref->setSelectCurrentCore(tag,false);
+                break;
+            }
+        }
+    }
 }
 
 void MainWindow::openWikiManager(const QString& seedTag)
@@ -981,6 +1144,13 @@ void MainWindow::refreshWikiChips()
         if(auto* page=dynamic_cast<WikiEditorPage*>(editor))
             page->refreshChips();
     }
+}
+
+void MainWindow::notifyWikiAliasesChanged()
+{
+    refreshWikiChips();
+    if(wikiManager&&wikiManager->isVisible()&&!wikiManager->isDirty())
+        wikiManager->reload();
 }
 
 void MainWindow::setWikiEditorFetching(bool busy)
@@ -1898,7 +2068,7 @@ bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
         return false;
     const int key = event->key();
     const Qt::KeyboardModifiers mods = event->modifiers();
-    if(key==Qt::Key_F&&mods==Qt::ShiftModifier){
+    if(key==Qt::Key_F&&(mods==Qt::ShiftModifier||mods==Qt::ControlModifier)){
         if(auto* single=qobject_cast<TagListView*>(keyboardTargetList())){
             fetchWikiForTags(single->selectedTagTexts(),true);
             return true;

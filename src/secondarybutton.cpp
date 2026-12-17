@@ -436,6 +436,10 @@ SecondaryMenu* SecondaryButton::ensureMenu(bool right)
         return nullptr;
     }
     connect(menu, &SecondaryMenu::actionTriggered, this, [this, menu](const QString& id, bool) {
+        if (id == m_swallowEntryId) {       // already picked on the release
+            m_swallowEntryId.clear();
+            return;
+        }
         // A pinned menu stays up, so several entries can be used one after another;
         // an unpinned one (only reachable through the drag) closes with the entry.
         if (const SecondaryAction* action = menu->action(id))
@@ -447,6 +451,12 @@ SecondaryMenu* SecondaryButton::ensureMenu(bool right)
             [this, menu] { handleMenuBlankPress(menu, true); });
     connect(menu, &SecondaryMenu::blankAreaPressed, this,
             [this, menu] { handleMenuBlankPress(menu, false); });
+    connect(menu, &SecondaryMenu::entryPressed, this,
+            [this, menu](const QString& id) { handleEntryPress(menu, id); });
+    connect(menu, &SecondaryMenu::entryDragged, this,
+            [this, menu](const QString& id, const QPoint& global) { handleEntryDrag(menu, id, global); });
+    connect(menu, &SecondaryMenu::entryReleased, this,
+            [this, menu](const QString& id, const QPoint& global) { handleEntryRelease(menu, id, global); });
     slot = menu;
     return menu;
 }
@@ -509,7 +519,17 @@ SecondaryMenu* SecondaryButton::ensureSubmenu(const Action& action, SecondaryMen
             [this, menu] { handleMenuBlankPress(menu, true); });
     connect(menu, &SecondaryMenu::blankAreaPressed, this,
             [this, menu] { handleMenuBlankPress(menu, false); });
+    connect(menu, &SecondaryMenu::entryPressed, this,
+            [this, menu](const QString& id) { handleEntryPress(menu, id); });
+    connect(menu, &SecondaryMenu::entryDragged, this,
+            [this, menu](const QString& id, const QPoint& global) { handleEntryDrag(menu, id, global); });
+    connect(menu, &SecondaryMenu::entryReleased, this,
+            [this, menu](const QString& id, const QPoint& global) { handleEntryRelease(menu, id, global); });
     connect(menu, &SecondaryMenu::actionTriggered, this, [this, menu](const QString& id, bool) {
+        if (id == m_swallowEntryId) {       // already picked on the release
+            m_swallowEntryId.clear();
+            return;
+        }
         // Several aliases may be on together, so this toggles like every other
         // additive entry. A pinned menu stays up at every depth: adding a second
         // member of the same submenu is a normal thing to want.
@@ -633,6 +653,10 @@ void SecondaryButton::hideMenu()
     }
     m_mode = Mode::Hidden;
     m_dragging = false;
+    m_swallowEntryId.clear();
+    m_entryDragMenu = nullptr;
+    m_entryDragId.clear();
+    m_entryDragHadChild = false;
     // The menu is gone: so is the tag it was editing. A later press must not
     // rewrite a tag the user has long left.
     m_anchorTag.reset();
@@ -996,7 +1020,11 @@ void SecondaryButton::syncMenuSelection()
                 continue;
             if (!firstLit)
                 firstLit = &member;
-            if (member.id == parent.id)
+            // The parent's own entry is the one in the same menu file. A child
+            // with the same id (`one eye closed` is chk_2 of the eyes level and
+            // (eyes) is btn_2 of the face menu) used to set this too, which made
+            // the parent keep its own label (2026-12-16).
+            if (member.id == parent.id && member.menuPath == parent.menuPath)
                 selfLit = true;
         }
         const QString ownLabel = parent.label.isEmpty() ? parent.id : parent.label;
@@ -1477,6 +1505,96 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
     event->accept();
 }
 
+void SecondaryButton::handleEntryPress(SecondaryMenu* menu, const QString& id)
+{
+    if (m_mode != Mode::Pinned)
+        return;
+    m_swallowEntryId.clear();
+    m_entryDragMenu = nullptr;
+    m_entryDragId.clear();
+    const SecondaryAction* action = menu ? menu->action(id) : nullptr;
+    if (!action || action->submenuPath.isEmpty())
+        return;
+    // Hold the button on a launcher inside the pinned menu: show the level below
+    // as a preview (not locked), so moving the mouse can highlight an entry and
+    // releasing on it picks that entry (2026-12-16).
+    const SecondaryMenu* existing = childOf(menu);
+    m_entryDragHadChild = existing && existing->uiPath() == action->submenuPath;
+    if (!openSubmenu(*action, menu))
+        return;
+    SecondaryMenu* child = childOf(menu);
+    if (!child)
+        return;
+    child->setPreview(true);
+    child->setHoverIndex(-1);
+    m_entryDragMenu = menu;
+    m_entryDragId = id;
+}
+
+void SecondaryButton::handleEntryDrag(SecondaryMenu* menu, const QString& id,
+                                       const QPoint& global)
+{
+    if (!m_entryDragMenu || m_entryDragMenu != menu || m_entryDragId != id)
+        return;
+    SecondaryMenu* child = childOf(menu);
+    if (!child)
+        return;
+    const int index = child->frameGeometry().contains(global) ? child->itemAt(global) : -1;
+    child->setHoverIndex(index);
+}
+
+void SecondaryButton::handleEntryRelease(SecondaryMenu* menu, const QString& id,
+                                         const QPoint& global)
+{
+    if (!m_entryDragMenu || m_entryDragMenu != menu || m_entryDragId != id)
+        return;
+    SecondaryMenu* child = childOf(menu);
+    m_entryDragMenu = nullptr;
+    m_entryDragId.clear();
+    if (!child)
+        return;
+    const int index = child->frameGeometry().contains(global) ? child->itemAt(global) : -1;
+    const SecondaryAction* action = index >= 0 ? child->action(child->itemId(index)) : nullptr;
+    const SecondaryAction* launcher = menu ? menu->action(id) : nullptr;
+    const bool onLauncher = menu && menu->itemRect(id).contains(global);
+    // Only a real entry counts: a release on the frame/scroll bar must not pick
+    // whatever entry happens to be behind it. And the pointer still on the
+    // pressed launcher means a plain click on it, even when the preview level
+    // the press opened is drawn over that spot (it flips to the left on a tight
+    // screen): never pick an entry of the preview by accident in that case.
+    const bool overEntry = !onLauncher && action
+        && qobject_cast<QAbstractButton*>(child->childAt(child->mapFromGlobal(global)));
+    if (overEntry) {
+        child->setHoverIndex(-1);
+        // The picked entry lives one level down: it closes right after the pick,
+        // the pinned menu above it stays.
+        activateAction(*action, true, true, child);
+        m_swallowEntryId = id;      // the launcher's own click must not run again
+        m_entryDragHadChild = false;
+        dropChildrenOf(menu);
+        syncMenuSelection();
+        return;
+    }
+    // Released somewhere else: the launcher's normal click still opens the level.
+    // A level that was already open before the press is left for that click to
+    // toggle away (that is the old second-click-closes behaviour).
+    child->setHoverIndex(-1);
+    if (m_entryDragHadChild) {
+        child->setPreview(false);
+    } else if (onLauncher && launcher && !launcher->checkable
+               && launcher->tags.isEmpty()) {
+        // A plain click on a pure launcher: the click could only open the level
+        // the press already showed. Keep that level (pinned in place) and swallow
+        // the click - dropping the preview and re-opening it flashed the menu
+        // (2026-12-16).
+        child->setPreview(false);
+        m_swallowEntryId = id;
+    } else {
+        dropChildrenOf(menu);
+    }
+    m_entryDragHadChild = false;
+}
+
 void SecondaryButton::handleMenuPress(const QPoint& global, bool right)
 {
     // A menu owns its whole rectangle, gaps included: a press between two entries
@@ -1887,14 +2005,22 @@ bool SecondaryButton::eventFilter(QObject* watched, QEvent* event)
         // runs more than once for the same release. Clearing it in the first call
         // let the second call fall through and close everything. It is replaced by
         // the next press and dropped when the menus go away.
+        const QPoint releasePos = mouse->globalPosition().toPoint();
+        // A release on the anchor button itself means "pin". A tall menu can be
+        // flipped above the button and cover it: the entry under the cursor then
+        // belongs to the menu, but the click was aimed at the button - picking it
+        // here closed the whole menu while the button's own handler never got
+        // the release (2026-12-17, intermittent in the face-menu check).
+        if (rect().contains(mapFromGlobal(releasePos)))
+            break;
         if (m_pressMenu && m_pressMenu->isVisible()
-            && m_pressMenu->frameGeometry().contains(mouse->globalPosition().toPoint()))
+            && m_pressMenu->frameGeometry().contains(releasePos))
             break;
 
         SecondaryMenu* top = deepestMenu();
         if (!top || !top->isVisible())
             break;
-        const QPoint global = mouse->globalPosition().toPoint();
+        const QPoint global = releasePos;
         if (!top->frameGeometry().contains(global))
             break;
         const int index = top->itemAt(global);
@@ -1932,8 +2058,14 @@ bool SecondaryButton::eventFilter(QObject* watched, QEvent* event)
         }
         break;
     case QEvent::ApplicationDeactivate:
-    case QEvent::WindowDeactivate:
         hideMenu();
+        break;
+    case QEvent::WindowDeactivate:
+        // Only the window that owns this button closes its menu: an unrelated
+        // window of the program deactivating (another dialog, the main window
+        // when the add widget is active) must not take this menu away.
+        if (watched == this->window())
+            hideMenu();
         break;
     default:
         break;

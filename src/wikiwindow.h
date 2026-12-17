@@ -68,6 +68,9 @@ public:
     void openUrl(const QUrl& url);
     void raiseWindow();
     void refreshCurrent();
+    /// Shows/hides one alias of `view`'s tag on the tag rows (the click on an
+    /// alias chip of the wiki page header).
+    void toggleAliasShown(WikiRenderView* view,const QString& alias);
 
 signals:
     /// The current wiki tab is a post page whose image should be shown in the
@@ -156,6 +159,8 @@ private:
     QLineEdit* m_addInput=nullptr;
     QPushButton* m_addButton=nullptr;
     QListWidget* m_tagList=nullptr;
+    /// Tag to select after the next fillTags() (the neighbour of a deleted tag).
+    QString m_tagSelectAfterFill;
     QListWidget* m_aliasList=nullptr;
     QLabel* m_status=nullptr;
     QComboBox* m_cacheMode=nullptr;
