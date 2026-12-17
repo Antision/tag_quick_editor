@@ -20,9 +20,8 @@
 #include <set>
 
 namespace {
-/// 0.8 everywhere a link is drawn. The old 0.2 for the tag list half made the
-/// lines hard to read exactly where they matter (the pointer is on the row the
-/// user is looking at), so both hover states draw at the same strength now.
+/// 0.8 everywhere a link is drawn: both hover states use the same strength so
+/// lines stay readable on the row the pointer is on.
 constexpr int kLinkAlpha=204;
 constexpr int kDotRadius=2;
 constexpr int kMinIntervalMs=16;
@@ -319,8 +318,8 @@ QWidget* ConnectivityOverlay::controlAt(int pageIndex,const QPoint& globalPos) c
 
     // The innermost widget under the pointer (a word label, a colour button, a
     // row), then walk up until it reaches a control of this column. Starting
-    // from the widget under the cursor is what makes "the control I point at"
-    // exact - the old code stopped at the column and drew every claim in it.
+    // from the widget under the cursor identifies the exact control being
+    // pointed at instead of drawing every claim in the column.
     QWidget* under=QApplication::widgetAt(globalPos);
     for(QWidget* w=under;w&&w!=page;w=w->parentWidget()){
         for(int i=0;i<layout->count();++i){
@@ -374,11 +373,10 @@ void ConnectivityOverlay::collectPageLinks(int pageIndex,TagListModel* model,
                 // of tags restricts the lines to exactly those tags.
                 if(!tag||(!onlyTags.isEmpty()&&!onlyTags.contains(tag.get())))
                     continue;
-                // A claim can outlive the rule that made it (a control is told
-                // about the edit, but a link that was never cleaned up keeps the
-                // tag). Such a line would end at the control's corner while the
-                // control does not own the tag any more, which is the "line to a
-                // fixed spot" bug. Ask the control again.
+                // A claim can outlive the rule that made it if a link was not
+                // cleaned up after an edit. Such a line would end at the
+                // control's corner while the control no longer owns the tag, so
+                // ask the control again.
                 if(!control->filter(tag))
                     continue;
                 const int row=model->rowOf(tag.get());
@@ -426,13 +424,12 @@ void ConnectivityOverlay::collectSegments(QVector<LinkSegment>& out) const
     TagListModel* model=m_tagView->tagModel();
     // Everything is measured in the window's coordinates, and the sheet subtracts
     // its own place in that window. Screen coordinates are deliberately avoided:
-    // the endpoints used to be "global point minus the sheet's global origin", and
-    // that cancels only while every widget answers with the same window position
-    // at the same instant. A window that has been moved or minimized does not
-    // have to be in that state (Qt answers mapToGlobal() from the platform
-    // window's cached position), and then every line is drawn one window-move
-    // away from the widget it belongs to - the "all the lines are shifted right"
-    // report. pos() arithmetic inside one window cannot disagree with itself.
+    // "global point minus the sheet's global origin" cancels only while every
+    // widget answers with the same window position at the same instant. A moved
+    // or minimized window need not be in that state (Qt answers mapToGlobal()
+    // from the platform window's cached position), which shifts every line away
+    // from its widget. pos() arithmetic inside one window cannot disagree with
+    // itself.
     QWidget* space=m_window?static_cast<QWidget*>(m_window):window();
     const QPoint origin=pos();          // this sheet's place in that window
 

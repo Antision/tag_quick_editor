@@ -90,7 +90,7 @@ void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
             header+=QStringLiteral("<p>");
             for(const QString& alias:page.aliases){
                 // Clicking an alias shows/hides it on the tag rows: green = shown,
-                // grey = hidden (2026-12-17). The scheme is handled by
+                // grey = hidden. The scheme is handled by
                 // WikiBrowserWindow::toggleAliasShown().
                 const bool shown=page.shownAliases.contains(alias);
                 const QString href=QStringLiteral("wikialias:")
@@ -187,11 +187,9 @@ bool WikiRenderView::imageAt(const QPoint& viewportPos,QImage* image,
 
     // cursorForPosition() answers with the nearest caret, and two adjacent
     // images share the caret between them: the right half of the first and the
-    // left half of the second both map to it. Scanning position-1 first - as
-    // this used to - therefore made the left half of every image after the
-    // first show the image before it (2026-12-16). Match the click against the
-    // cell boxes instead; the nearest box is only the fallback for a click
-    // outside every image cell (padding, or text beside a thumbnail).
+    // left half of the second both map to it. Match the click against the cell
+    // boxes instead; the nearest box is only the fallback for a click outside
+    // every image cell (padding, or text beside a thumbnail).
     const int position=cursorForPosition(viewportPos).position();
     QString name;
     int bestDistance=-1;
@@ -260,10 +258,10 @@ void WikiRenderView::contextMenuEvent(QContextMenuEvent* event)
             return;
         }
     }
-    // QTextBrowser's own context menu is the platform's light standard menu:
-    // under the app's dark text colour its white labels were unreadable
-    // (2026-12-16). Build the same standard menu here and give it the app's
-    // dark popup sheet; the link entries QTextBrowser adds stay.
+    // QTextBrowser's own context menu is the platform's light standard menu,
+    // whose white labels are unreadable under the app's dark text colour. Build
+    // the same standard menu here with the app's dark popup sheet; the link
+    // entries QTextBrowser adds stay.
     QMenu* menu=createStandardContextMenu(event->pos());
     if(!menu){
         QTextBrowser::contextMenuEvent(event);
@@ -1050,7 +1048,7 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     m_tagList=new QListWidget(tagPanel);
     m_tagList->setObjectName(QStringLiteral("wikiTagList"));
     // The item view is not a text field: Shift+A/D/S must reach the shortcuts
-    // instead of opening the IME (see InputMethodGuard, 2026-12-17).
+    // instead of opening the IME (see InputMethodGuard).
     m_tagList->setAttribute(Qt::WA_InputMethodEnabled,false);
     m_tagList->setStyleSheet(teStyle::scrollbar());
     tagLayout->addWidget(m_tagList,1);
@@ -1202,7 +1200,6 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     addShortcut(m_aliasList,QStringLiteral("Shift+W"),&WikiManagerWindow::addAliasItem);
     // Alias list: Shift+A / Shift+D check / uncheck the selected aliases, Shift+S
     // inverts every selected one (checked -> unchecked, unchecked -> checked).
-    // Shift+letter is what the user asked for (2026-12-16).
     auto addAliasKey=[this](const QKeySequence& key,const std::function<void()>& fn){
         auto* shortcut=new QShortcut(key,m_aliasList);
         shortcut->setContext(Qt::WidgetShortcut);
@@ -1676,7 +1673,7 @@ void WikiManagerWindow::deleteSelectedAliases()
     if(items.isEmpty())
         return;
     // Where the selection lands after the rebuild: the next alias, or the one
-    // above when the deleted block reaches the bottom (2026-12-16).
+    // above when the deleted block reaches the bottom.
     const int total=m_aliasList->count();
     QList<int> deletedRows;
     for(QListWidgetItem* item:items)
@@ -1745,7 +1742,7 @@ void WikiManagerWindow::deleteSelectedTags()
         ++count;
     }
     // The selection goes to the next tag, or to the one above when the deleted
-    // block reaches the bottom - not back to the first tag (2026-12-16).
+    // block reaches the bottom.
     const int total=m_tagList->count();
     QList<int> deletedRows;
     for(QListWidgetItem* item:items)

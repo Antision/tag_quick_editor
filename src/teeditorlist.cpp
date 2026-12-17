@@ -42,14 +42,13 @@ public:
 teEditorList::~teEditorList()
 {
     // The view keeps a raw TagEditorHost pointer and calls clearAll() from its
-    // own destructor. When the window destroys the editor list before the tag
-    // list (child order is not something we control) that call reached freed
-    // memory - the crash on shutdown. Let go of the view first.
+    // own destructor. The editor list may be destroyed before the tag list, so
+    // detach the host first to avoid calling into a destroyed editor list.
     if(tagListWidget)
         tagListWidget->setEditorHost(nullptr);
-    // The title buttons and the page containers carry our event filter. Remove
-    // it before the widgets go away: a destruction-time event used to land in
-    // eventFilter() with a page list that was already being torn down.
+    // The title buttons and the page containers carry our event filter; remove
+    // it before the widgets go away so destruction-time events do not reach
+    // eventFilter() with a page list already being torn down.
     for(teEditor* editor:editorlist){
         if(auto* standard=dynamic_cast<teEditor_standard*>(editor))
             standard->editor_switch->removeEventFilter(this);
@@ -64,9 +63,8 @@ teEditorList::~teEditorList()
             if(page->widget())
                 page->widget()->removeEventFilter(this);
         }
-        // The page list lives in the layout struct, which outlives this widget.
-        // Left alone it would hand a dangling QScrollArea* to whoever builds the
-        // next window (the regression check builds several).
+        // The page list lives in the layout struct, which outlives this widget;
+        // clear it so no dangling QScrollArea* survives for the next window.
         editorLayout->pages.clear();
     }
     for(teEditor* editor:editorlist)
@@ -221,9 +219,8 @@ void teEditorList::connectTaglistWidget(TagListView *in_listWidget){
     for(teEditor*e:editorlist){
         e->setTagListWidget(in_listWidget);
     }
-    // The view tells its host directly (TV-03). It used to be a pair of signals;
-    // the difference only showed in who owned the connection - and the view must
-    // not know this class once it moves into the shared library.
+    // The view tells its host directly (TV-03); it must not know this class,
+    // because the view also lives in the shared library.
     in_listWidget->setEditorHost(this);
 }
 
@@ -295,9 +292,8 @@ void teEditorList::readList(teTagList *input_taglist){
             continue;
         for(teEditor*e:editorlist){
             // TagHandling::Consumed means "a control absorbed this tag" (it was
-            // merged into another one). Removing it is the list's job, and this is
-            // the only place that decides it - it used to be a deleteTag marker in
-            // the tag's own type field that four layers each had to re-check.
+            // merged into another one). Removing it is the list's job, and this
+            // is the single place that decides it.
             if(e->read(co)==TagHandling::Consumed&&connectedList){
                 connectedList->retire(co);
                 break;

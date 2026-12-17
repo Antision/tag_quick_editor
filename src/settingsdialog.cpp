@@ -55,8 +55,8 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
         "selection-color:white;}"
         "QTableWidget::item{padding:2px 4px;}"
         // A selected row has to be unmistakable: green fill + green frame, and it
-        // stays green while the table does not have focus (the inactive palette
-        // used to paint it the light system colour).
+        // stays green while the table does not have focus instead of falling
+        // back to the light system inactive colour.
         "QTableWidget::item:selected{background:#1d5c36;border:1px solid #2fe07f;"
         "color:white;}"
         "QTableWidget::item:selected:!active{background:#173d3e;"

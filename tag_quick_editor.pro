@@ -1,14 +1,14 @@
 QT       += core gui
 QT       += network
-# 二级按钮的菜单是 .ui 文件,运行时用 QUiLoader 从 qrc 里读(SC-10)
+# The menu of the secondary button is a .ui file. Use QUiLoader to read from qrc (SC-10) when running.
 QT       += uitools
-# common/audio (提示音) 用 QMediaPlayer;缺这个模块链接会失败
+# common/audio (prompt sound) Use QMediaPlayer; without this module, the link will fail
 QT       += multimedia
 greaterThan(QT_MAJOR_VERSION, 4): QT += widgets
 
 CONFIG += c++20
 
-VERSION = 0.0.1.1
+VERSION = 1.0.0
 DEFINES += APP_VERSION=\\\"$$VERSION\\\"
 
 # You can make your code fail to compile if it uses deprecated APIs.
@@ -23,11 +23,11 @@ LIBS += -ldwmapi
 LIBS += -lgdi32
 RC_ICONS = res/icon.ico
 
-# 公用代码库(与 gallery_info 共用,独立仓库,git submodule -> ../common)
+# Public code base (shared with gallery_info, independent warehouse, git submodule -> ../common)
 include($$PWD/common/common.pri)
 
-# 去重窗口(common/dedup,S10)。库路径是构建机上的绝对路径,所以由消费方给;
-# 模块本身只需要 OpenCV 与 libjpeg-turbo(ffmpeg 不在这个模块里)。
+# Deduplication window (common/dedup, S10). The library path is an absolute path on the build machine, so it is given by the consumer;
+# The module itself only requires OpenCV and libjpeg-turbo (ffmpeg is not in this module).
 DEDUP_OPENCV_ROOT = F:/libs/opencv
 DEDUP_JPEG_ROOT   = F:/libs/libjpeg-turbo64
 include($$PWD/common/dedup/dedup.pri)
@@ -154,7 +154,7 @@ RESOURCES += \
 DISTFILES +=
 
 win32 {
-    # Qt 运行时随 exe 部署:直接双击 exe 也能跑,不再依赖 Qt Creator 注入的 PATH
+    # Qt is deployed with exe when running: double-click exe directly to run, no longer relying on PATH injected by Qt Creator
     CONFIG(debug, debug|release) {
         RUNTIME_DST = $$OUT_PWD/debug
     } else {
@@ -165,8 +165,8 @@ win32 {
     } else {
         QMAKE_POST_LINK += $$escape_expand(\\n\\t) windeployqt --no-translations --no-compiler-runtime --release $(DESTDIR_TARGET)
     }
-    # 去重窗口(common/dedup)的运行时:OpenCV 与 libjpeg-turbo 不是 Qt 的一部分,
-    # windeployqt 不会带。缺一个就在打开窗口时直接起不来。
+    # Runtime of deduplication window (common/dedup): OpenCV and libjpeg-turbo are not part of Qt,
+    # windeployqt will not bring it. If one is missing, it will not work when the window is opened.
     OPENCV_BIN = $$DEDUP_OPENCV_ROOT/build/x64/vc16/bin
     JPEG_BIN   = $$DEDUP_JPEG_ROOT/bin
     CONFIG(debug, debug|release) {

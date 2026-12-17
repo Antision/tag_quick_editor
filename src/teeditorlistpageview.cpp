@@ -119,9 +119,8 @@ bool teEditorListPageModel::dropMimeData(const QMimeData *data, Qt::DropAction a
     }
 
     // Remove one page at a time from the bottom up, through the model so the
-    // matching QListView receives proper begin/endRemoveRows signals. The old
-    // path fired removeRows without changing the backing list and then took
-    // the item out silently; repeating a drag corrupted the view's indexes.
+    // matching QListView receives proper begin/endRemoveRows signals. Without
+    // updating the backing list, repeated drags would corrupt the view's indexes.
     for (auto it = rowsByPage.begin(); it != rowsByPage.end(); ++it) {
         QList<int> &rows = it.value();
         std::sort(rows.begin(), rows.end(), std::greater<int>());
@@ -154,8 +153,8 @@ void teEditorListPageDelegate::updateEditorGeometry(QWidget *editor, const QStyl
 void teEditorListPageDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
     painter->save();
     const QString editorName = index.data(Qt::DisplayRole).toString();
-    // Rows are rounded yellow cards: 2 px border, bold 13 pt label (2 pt smaller
-    // than the old 15 pt). Selection keeps the tag-list green as the state cue.
+    // Rows are rounded yellow cards: 2 px border, bold 13 pt label. Selection
+    // keeps the tag-list green as the state cue.
     const bool selected=option.state&QStyle::State_Selected;
     const bool hovered=option.state&QStyle::State_MouseOver;
     QColor borderColor;
@@ -196,8 +195,7 @@ EditorListLayoutWidget::EditorListLayoutWidget(editorListLayout *in_editorlistla
     addPageButton->setStyleSheet(addButtonStyle);
     addPageButton->setFixedWidth(48);
     addPageButton->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Expanding);
-    // The icon pass that replaced the old bin/tick/plus PNGs left this button
-    // empty: re-attach the green plus (same hover-glow icon as the add widgets).
+    // Attach the green plus (same hover-glow icon as the add widgets).
     applySignalButtonIcons(nullptr, addPageButton, nullptr);
     connect(addPageButton,&QPushButton::clicked,this,&EditorListLayoutWidget::addList,Qt::DirectConnection);
 }

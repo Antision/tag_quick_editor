@@ -80,8 +80,8 @@ bool teSelectionTagModel::setData(const QModelIndex &index, const QVariant &valu
 
     tag->setText(value.toString());
     // setText() only emits the core's own signal; the view paints from data(),
-    // so without this the row kept showing the old text until a repaint from
-    // somewhere else (the editor closes and the row looks unchanged).
+    // so the model must announce the change or the row keeps showing old text
+    // until some unrelated repaint.
     if (row < tags.size())
         emit dataChanged(index, index, {Qt::DisplayRole, Qt::EditRole});
     return true;
@@ -92,8 +92,8 @@ QVariant teSelectionTagModel::data(const QModelIndex &index, int role) const {
         return QVariant();
     // Only the roles the view and the delegate actually consume get the tag
     // pointer; everything else stays empty. The row is looked up instead of
-    // trusting internalPointer(): a stale index (kept by a delegate or by the
-    // selection model across row removals) used to hand out a dangling pointer.
+    // trusting internalPointer(), because a stale index kept across row removals
+    // can point to a dangling entry.
     switch (role) {
     case Qt::DisplayRole:
     case Qt::EditRole:
@@ -365,8 +365,8 @@ void teSelectionTagModel::loadFiles(QList<tePictureFile *> in_filelist, bool ifc
 }
 
 void teSelectionTagModel::pruneUnwritableLinks(){
-    // 2026-12-10: a merge row the user cancelled (`+` off, or `-` on) is not
-    // written on save; the multi tag lists follow that rule. Unlinking a core
+    // A merge row the user cancelled (`+` off, or `-` on) is not written on
+    // save; the multi tag lists follow that rule. Unlinking a core
     // that will not be written lets the row remove itself when its last link
     // goes (teSelectionTag::unlink emits ready_destroy).
     bool changed=false;
@@ -720,7 +720,7 @@ teSelectionTagListView::teSelectionTagListView(QWidget *parent) : QListView(pare
         QTimer::singleShot(0,this,[this]{
             dropCancelledInserts();
             // The keyboard goes back to the list: Ctrl+W starts the next tag
-            // without a click in between (2026-12-14).
+            // without a click in between.
             if(isVisible()&&!hasFocus())
                 setFocus(Qt::OtherFocusReason);
         });
@@ -728,7 +728,7 @@ teSelectionTagListView::teSelectionTagListView(QWidget *parent) : QListView(pare
 }
 
 void teSelectionTagListView::initializeMenu(){
-    // Lucide 图标(svgicon.h 运行时着色);旧的 menu_*.png 已删除。
+    // Lucide icon (svgicon.h runtime coloring).
     editAction = menu->addAction(svgicon::menuIcon(":/icons/pen-line.svg"),"edit (F2/Ctrl+E)");
     deleteAction = menu->addAction(svgicon::menuIcon(":/icons/trash.svg"),"delete (Ctrl+D/del)");
     insertAction = menu->addAction(svgicon::menuIcon(":/icons/chevrons-up.svg"),"insert above (Ctrl+W)");
@@ -777,8 +777,8 @@ void teSelectionTagListView::dropEvent(QDropEvent *event) {
     rows.reserve(selectedIndexes.size());
     for (const QModelIndex &index : selectedIndexes)
         rows.append(index.row());
-    // Let the model do the row bookkeeping; doing it here with an accumulated
-    // offset used to move the wrong rows when several rows were dragged.
+    // Let the model do the row bookkeeping; an accumulated offset here would
+    // move the wrong rows when several rows are dragged.
     if (model->moveTags(rows, dropRow)) {
         std::sort(rows.begin(), rows.end());
         int first = dropRow;
@@ -856,8 +856,8 @@ void teSelectionTagListView::copyToClipBoard(bool ifcut){
 
     QStringList texts;
     for(const QModelIndex&index:selectedIndexes){
-        // data() no longer depends on the selection, so the selection must not
-        // be reset while gathering the texts (it used to be cleared in the loop).
+        // data() does not depend on the selection, so the selection must not be
+        // reset while gathering the texts.
         if(auto* tagcore = index.data(Qt::DisplayRole).value<teSelectionTag*>())
             texts.append(tagcore->text);
     }

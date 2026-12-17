@@ -134,7 +134,7 @@ public:
      * The add widget composes one tag; what else happens to be in the list is none
      * of its business. With palette mode on, `captured` comes from
      * setCaptureFromTag() only, and linking tags (which the clothes tag list does
-     * for every garment) no longer paints the button.
+     * for every garment) does not paint the button.
      */
     void setPaletteMode(bool on);
     /// Light this button when the add widget is editing `tagText`.
@@ -467,8 +467,7 @@ private:
     /// A pinned menu is a real window: pressing one of its entries delivers the
     /// press there, and the matching release is that entry's own click. The
     /// application-wide release handler below must not pick the entry a second
-    /// time - doing that used to close the whole stack when a third-level entry
-    /// was clicked (the handler always ended in hideMenu()).
+    /// time, or a third-level click would close the whole stack.
     SecondaryMenu* m_pressMenu = nullptr;
 };
 

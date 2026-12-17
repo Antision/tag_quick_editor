@@ -8,11 +8,9 @@
 /**
  * @brief How a SecondaryButton's caption is broken into lines.
  *
- * The button used to print "<first tag> …" for every multi-tag capture, which
- * says "there is more" but not what. A menu button is often wide enough to name
- * two or three tags, so the caption now uses the width it is given: as many tags
- * per line as fit, up to `maxLines` lines, and only then does it fall back to an
- * ellipsis in the middle.
+ * A multi-tag capture uses the width the button is given: as many tags per
+ * line as fit, up to `maxLines` lines, and only then falls back to an ellipsis
+ * in the middle instead of stopping at "<first tag> …".
  *
  * The elision is a *middle* one, not a tail one: the first and the last tags
  * carry the meaning ("1girl, solo, …, from behind"), and keeping a prefix plus a

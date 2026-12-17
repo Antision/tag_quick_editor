@@ -3,13 +3,17 @@
 #include"pch.h"
 #include "nowheelcombobox.h"   // common/ui: a wheel must not flip closed combos
 #include "suggestionsource.h"
-#include "dedupenv.h"   // common/dedup:去重窗口的提示音
+#include "dedupenv.h"   // common/dedup: deduplication window prompt sound
 #include "audio.h"
 #include <QApplication>
 #include"tesignalwidget.h"
 #include"task_runner.h"
 
 #include <cstdlib>
+
+#ifndef APP_VERSION
+#define APP_VERSION "1.0.0"
+#endif
 
 using namespace std;
 namespace {
@@ -24,6 +28,8 @@ int main(int argc, char *argv[])
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
     QApplication a(argc, argv);
+    a.setApplicationName(QStringLiteral("Tag Quick Editor"));
+    a.setApplicationVersion(QStringLiteral(APP_VERSION));
     // A wheel over a closed combo must scroll the list under the pointer instead
     // of changing the combo's value (see nowheelcombobox.h).
     installNoWheelComboBoxFilter();
@@ -32,7 +38,7 @@ int main(int argc, char *argv[])
     // about to be destroyed. Set from aboutToQuit so that every exit path gets it,
     // including a close the window manager sends behind our back.
     QObject::connect(&a, &QCoreApplication::aboutToQuit, [] { g_appShuttingDown = true; });
-    // 全局字体:内置 Ubuntu,Light 作主字重(许可文本随字体编进 exe,见 :/UFL.txt)
+    // Global font: built-in Ubuntu, Light with master font weight (permission text is compiled into exe with the font, see: /UFL.txt)
     {
         QFont f(appFontFamily());
         if (!f.family().isEmpty()) {
@@ -46,8 +52,8 @@ int main(int argc, char *argv[])
     // period in it ("ssss.gridman", ". .", "...") is a tag.
     setTagLookup([](const QString& text) { return isKnownTagText(text); });
     load_config();
-    // 去重窗口(common/dedup)不再直接调某个程序的音频层:这里把共用提示音接上,
-    // 四条规定与 gi 相同(单对 / 批量 / 错误 / 一条都没移走)。
+    // The deduplication window (common/dedup) no longer directly adjusts the audio layer of a certain program: connect the shared prompt sound here,
+    // The four regulations are the same as gi (single pair / batch / error / none removed).
     dedupenv::setSoundHandler([](DedupSound sound) {
         switch (sound) {
         case DedupSound::SingleAction:
@@ -77,8 +83,8 @@ int main(int argc, char *argv[])
     const int exitCode = a.exec();
 
     // ---- shutdown ----
-    // Nothing from here on may keep the process alive. A closed window with a
-    // process that keeps running is exactly the bug this block exists for.
+    // Nothing from here on may keep the process alive: a closed window must
+    // not leave a running process behind.
     g_appShuttingDown = true;
 
     // The autocomplete workers only look at their flag once per refresh slice, so
@@ -93,10 +99,9 @@ int main(int argc, char *argv[])
         std::_Exit(exitCode);
     }
 
-    // Ask the queued thumbnail decodes to return, then let the pool drain *before*
-    // any widget is destroyed. Draining first is what the old shutdown did and it
-    // is the only order in which no worker can be touching a widget during its
-    // destructor; the difference now is that the wait has a deadline.
+    // Ask the queued thumbnail decodes to return, then let the pool drain before
+    // any widget is destroyed: only then can no worker touch a widget during its
+    // destructor. The wait has a deadline.
     w->cancelPendingWork();
     const bool poolIdle = thread_pool.wait_for(std::chrono::seconds(2));
 
@@ -112,8 +117,8 @@ int main(int argc, char *argv[])
         std::_Exit(exitCode);
     }
 
-    // Pool is empty: destroying the window can no longer race any worker, and its
-    // own destructor saves the state that only exists in the widgets (editors,
+    // Pool is empty: destroying the window cannot race any worker, and its
+    // destructor saves the state that only exists in the widgets (editors,
     // layout) as the last thing before the event loop object goes away.
     delete w;
     return exitCode;

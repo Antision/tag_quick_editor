@@ -43,9 +43,8 @@ public:
      * dragging and double-click editing work the same.
      */
     void showForCore(std::shared_ptr<teTag> tagCore,const QPoint& globalMousePos) override;
-    /// The tag shown. The popup used to inherit teTagWidgetBase just to get this
-    /// member; the base also brought a widget-per-word layout the popup does not
-    /// use (it has its own flow layout), so it is a plain QFrame + teObject now.
+    /// The tag shown. The popup is a plain QFrame + teObject: it uses its own
+    /// flow layout rather than teTagWidgetBase's widget-per-word layout.
     std::shared_ptr<teTag> core;
     /// Hides the popup and forgets the tag.
     void hideDisplay() override;
@@ -107,9 +106,8 @@ private:
 
     TagDisplayOwner* m_owner=nullptr;
     teTagWidgetBase* m_source=nullptr;
-    /// The tag shown. The popup used to inherit teTagWidgetBase just to get this
-    /// member; the base also brought a widget-per-word layout the popup does not
-    /// use (it has its own flow layout), so it is a plain QFrame + teObject now.
+    /// The tag shown. The popup is a plain QFrame + teObject: it uses its own
+    /// flow layout rather than teTagWidgetBase's widget-per-word layout.
     /// True while this widget filters the application's events (popup is up).
     bool m_watching=false;
     /// Width the popup would like (single line, uncapped); the cap is applied when

@@ -67,8 +67,8 @@ public:
     teEditorList* editorlist=nullptr;
     QListView*listview=nullptr;
     /// Nested `insert` notifications are suppressed while this is 0. Always
-    /// decremented again - a leaked decrement used to silently stop the multi
-    /// tag list from picking up newly typed tags.
+    /// decremented again; a leaked decrement would stop the multi tag list from
+    /// picking up newly typed tags.
     int tagInsertSuppression=1;
     /// Where rows may come from when `restrictRows` is set (see setAllowedFiles).
     QSet<const teTagList*> allowedTagLists;
@@ -156,7 +156,7 @@ public:
     void loadFiles(QList<tePictureFile *> in_filelist,bool ifclear);
     void eraseFiles(QList<tePictureFile *> in_filelist);
 
-    /// Restricts where rows may come from (2026-12-10): in merge mode the "all
+    /// Restricts where rows may come from: in merge mode the "all
     /// tags" tab must not hold pictures outside the merge plan. An empty
     /// `files` list removes the restriction.
     void setAllowedFiles(const QList<tePictureFile*>& files){
@@ -266,8 +266,8 @@ public:
     /// The keyboard up/down walk, callable without a real key event. Qt's
     /// QApplication::notify() redirects *any* key event sent through
     /// sendEvent() into the focus widget chain, so a synthetic key handed to
-    /// this list while another window owns the focus never arrives here - the
-    /// host calls this instead (2026-12-14).
+    /// this list while another window owns the focus never arrives here, so the
+    /// host calls this instead.
     void arrowMove(int delta,Qt::KeyboardModifiers modifiers);
 
     /// Type-to-search state; the per-image tag list needs the same behaviour, so

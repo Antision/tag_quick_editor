@@ -93,7 +93,7 @@ QByteArray shaKey(const FileEntry& entry)
 
 /// Hash radii that make a pair a *candidate* (see dedup::candidatePairs): loose,
 /// because a crop/re-encode moves the hashes and the geometric check is what
-/// decides. The acceptance radii are the deduplication window's (§ORB 判据).
+/// decides. The acceptance radii are the deduplication window's (§ORB criterion).
 constexpr int kCandidatePHashRadius = 12;
 constexpr int kCandidateDHashRadius = 4;
 constexpr int kAcceptPHash = 6;
@@ -394,8 +394,9 @@ void MergePairWindow::buildUi()
     // (header/combo included) and leave them at the native white defaults.
     applyLiteWindowStyle(this);
     content->setStyleSheet(content->styleSheet() + panelStyleSheet());
-    // Typing another folder must not leave the old scan (and its plan) armed:
-    // Merge would write the old plan into the old A while the boxes show B2.
+    // Typing another folder must not leave the previous scan (and its plan)
+    // armed: Merge would write the stale plan into the old A while the boxes
+    // show B2.
     connect(m_aEdit, &QLineEdit::textChanged, this, [this](const QString&) { onRootEdited(); });
     connect(m_bEdit, &QLineEdit::textChanged, this, [this](const QString&) { onRootEdited(); });
     // Both folders are remembered between runs; A is replaced by the folder the
@@ -762,11 +763,9 @@ void MergePairWindow::buildPairs()
 
     // 2) Similar pairs. The candidate set comes from the shared module, which is
     //    the same rule the deduplication window walks: pHash/dHash *and* shared
-    //    ORB descriptors. The hashes used to be the whole gate ("pHash > 12 and
-    //    dHash > 4 -> not a candidate"), so a cropped, re-encoded or slightly
-    //    rotated copy of the same picture never reached the geometric check: the
-    //    deduplication window found that pair, the merge window did not. Hashes
-    //    only *add* candidates now; the geometric check is what decides.
+    //    ORB descriptors. Hashes only add candidates; the geometric check is what
+    //    decides, so a cropped, re-encoded or slightly rotated copy still reaches
+    //    it and matches the deduplication window's result.
     const QVector<dedup::CandidatePair> candidates =
         dedup::candidatePairs(m_aFiles, m_bFiles,
                               kCandidatePHashRadius, kCandidateDHashRadius);
@@ -1642,7 +1641,7 @@ void MergePairWindow::showEvent(QShowEvent* event)
         return;
     m_handedOver=false;
     // The roots are still in the boxes; a fresh scan repopulates the table and
-    // re-enables Merge (the old plan has already been applied).
+    // re-enables Merge (the previous plan has already been applied).
     QTimer::singleShot(0,this,[this]{
         if(isVisible())
             startScan();
@@ -1677,9 +1676,8 @@ bool MergePairWindow::eventFilter(QObject* watched, QEvent* event)
             /*
              * The whole label is the compare link once the scan is done. Treating
              * any left release on it as the activation removes the dependence on
-             * the anchor's exact rectangle (the first click after a scan used to
-             * land on a stale layout and do nothing) and gives the link a much
-             * larger hit target. Consumed, so linkActivated() cannot fire twice.
+             * the anchor's exact rectangle and gives the link a larger hit target.
+             * Consumed, so linkActivated() cannot fire twice.
              */
             auto* mouse = static_cast<QMouseEvent*>(event);
             if (mouse->button() == Qt::LeftButton && m_scanned

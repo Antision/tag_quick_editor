@@ -25,7 +25,7 @@ public:
 
 private:
     /// The sentence window that is open, if any: one double click asks for it
-    /// several times, and it must stay one window (2026-12-14).
+    /// several times, and it must stay one window.
     QPointer<teInputWidget> m_sentenceEditor;
     std::shared_ptr<teTag> m_sentenceCore;
 };

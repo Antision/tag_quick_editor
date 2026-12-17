@@ -148,7 +148,7 @@ public:
     void collectGarbage();
     /// Detects local thumbnails that were deleted outside the program, drops the
     /// stale references (and the cached page HTML that pointed at them) so the
-    /// next fetch downloads them again (2026-12-16).
+    /// next fetch downloads them again.
     void pruneMissingImages();
     void clearPageCache();
     void clearMemoryCache();

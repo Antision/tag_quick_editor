@@ -8,14 +8,14 @@
 
 extern QString destroyButtonStyle, OkButtonStyle, addButtonStyle;
 
-/// 快速添加窗/自定义 tag 窗的三颗操作按钮:Lucide 图标着色 + 外发光
-/// (对勾/加号 绿,x 红)。旧 bin/tick/plus PNG 已删除。
+/// Quickly add windows/customize the three operation buttons of the tag window: Lucide icon coloring + outer glow
+/// (Tick/plus sign green, x red). Old bin/tick/plus PNG has been deleted.
 void applySignalButtonIcons(QPushButton* ok,QPushButton* add,QPushButton* destroy);
 
-/// 给 LiteWidget2 的内容面板套上原来的窗口配色(深色底、白字、滚动条)。
-/// 面板会被窗口裁成圆角,所以不再画 `QWidget#content` 那圈紫色边框。
+/// Apply the window color (dark background, white text, scroll bars) to the content panel of LiteWidget2.
+/// The panel will be rounded by the window, so the purple border of `QWidget#content` will not be drawn.
 void applyLiteWindowStyle(LiteWidget2* window);
-/// 同上,给 LiteWindow(整宽标题栏那种普通窗体)。
+/// Same as above, for LiteWindow (an ordinary form with a full-width title bar).
 void applyLiteWindowStyle(LiteWindow* window);
 
 class teInputWidget : public LiteWidget2
@@ -194,7 +194,7 @@ public:
      * @brief True when two type spellings are the same garment ("halter dress"
      * and "dress"). Used by chooseComposedType(): clicking the button (or the
      * menu entry) that is lit through a child spelling turns the choice off
-     * instead of replacing it with the button's own word (2026-12-15).
+     * instead of replacing it with the button's own word.
      */
     void setTypeFamily(std::function<bool(const QString&,const QString&)> same);
 
@@ -231,7 +231,7 @@ private:
     QWidget* m_colorQueueHost = nullptr;
     QFlowLayout* m_colorQueueLayout = nullptr;
     QFlowLayoutReorderer* m_colorQueueReorderer = nullptr;
-    /// 红按钮:编辑现有 tag 时是垃圾桶(删掉它),新增时是叉号(取消编辑)。
+    /// Red button: It is a trash can when editing an existing tag (delete it), and a cross when adding a new one (cancel editing).
     QPushButton* m_destroyButton = nullptr;
     bool m_editingTag = false;
     void applyDestroyMode();
@@ -375,7 +375,7 @@ public:
         myview->setModel(nullptr);
     }
     enum RuleType { AllOf, AnyOf, NoneOf, ExactOne };
-    /// 筛选窗下面是图片列表,要的是"高窗口":四条规则 + 按钮 + 一屏缩略图。
+    /// Below the filter window is the picture list. What you want is a "high window": four rules + buttons + one screen of thumbnails.
     QSize sizeHint() const override { return QSize(430, 780); }
     QSize minimumSizeHint() const override { return QSize(360, 520); }
     tePictureListView* listview;

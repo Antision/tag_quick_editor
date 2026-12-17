@@ -45,18 +45,18 @@ public:
     ~teRefTagListWidget(){}
     void keyPressEvent(QKeyEvent *event) override;
     /**
-     * @brief ↑/↓ 在列表里移动选中(ref 面板的键盘形式)。
+     * @brief ↑/↓ Move the selection in the list (keyboard mode of ref panel).
      *
-     * 普通按:单选移动;Shift:从主选择点到目标之间的一片全部选上(只增不减);
-     * Ctrl:光标移过去,移动前选中的保持选中。禁用行(merge 划线的)跳过。
+     * Normal press: single selection movement; Shift: selects all from the main selection point to the target (only increases, not decreases);
+     * Ctrl: Move the cursor over, and the items selected before moving will remain selected. Disable line (merge underlined) skipping.
      */
     void moveSelectionRow(int delta,Qt::KeyboardModifiers modifiers);
     /**
-     * @brief Tab 不能被焦点链先吃掉。
+     * @brief Tab cannot be eaten by the focus chain first.
      *
-     * QWidget::event() 在 Tab 上先调 focusNextPrevChild(),返回 true 就直接换焦点、
-     * 根本走不到 keyPressEvent —— 于是"Tab 手动合并"永远没反应,而 Shift+M
-     * (不参与焦点导航)却正常。支持手动合并的列表把 Tab 留给自己的 keyPressEvent。
+     * QWidget::event() First adjust focusNextPrevChild() on Tab, then return to true and change the focus directly.
+     * There is no way to get to keyPressEvent - so "Tab manual merge" never responds, and Shift+M
+     * (Does not participate in focus navigation) but is normal. Lists that support manual merging leave Tab to their own keyPressEvent.
      */
     bool focusNextPrevChild(bool next) override;
     /**
@@ -68,9 +68,9 @@ public:
      */
     virtual void addButtonClicked(){}
     /**
-     * @brief 「insert above / below」:打开新增窗口,新 tag 插到当前位置的上/下。
+     * @brief "insert above / below": Open the new window and insert the new tag above/below the current position.
      *
-     * 基类没有新增窗口,什么也不做;编辑器里的列表(teTagListControl)覆写它。
+     * The base class does not add a new window and does nothing; the list in the editor (teTagListControl) overwrites it.
      */
     virtual void insertRequested(bool below){ Q_UNUSED(below); }
     virtual int setSelectRange(teTagWidgetBase*in,bool ifclear=true)override;
@@ -94,16 +94,15 @@ public:
     std::map<teRefTagWidget*,teTagList*,bool(*)(teRefTagWidget*,teRefTagWidget*)>::iterator findIterator(std::shared_ptr<teTag>tag);
     void findAndErase(std::shared_ptr<teTag>in_core);
     /**
-     * @brief 自适应高度:1..3 条 tag 时正好占它们的高度,超过 3 条按 3 条算。
+     * @brief Adaptive height: 1.. When there are 3 tag, it will occupy their height. If it exceeds 3, it will be counted as 3.
      *
-     * 高度 = 行数 × 一条 tag 的高度 + 6px。行高取第一个可见 ref widget 的
-     * sizeHint(),所以改字号不用同步改这里。列表原来固定 110px(每个宿主控件
-     * 各写一遍 sc->setMinimumHeight(110)),两条 tag 的列表也占那么高。
+     * Height = number of rows × height of one tag + 6px. The row height takes the first visible ref widget
+     * sizeHint(), there is no need to change this synchronously when changing the font size.
      */
     void updateAdaptiveHeight();
-    /// 重新显示时再量一次:页面重建前加进去的 tag 那时还没有真实高度。
+    /// Measure again when redisplaying: tag added before page reconstruction did not have the real height at that time.
     void showEvent(QShowEvent* event) override;
-    /// 真正量高度的那一步(updateAdaptiveHeight() 把它推到下一轮事件循环)。
+    /// The step that actually measures the height (updateAdaptiveHeight() pushes it to the next round of event loop).
     void applyAdaptiveHeight();
     bool m_heightUpdatePending=false;
     void Destroy(teRefTagWidget*tag);
@@ -118,18 +117,18 @@ public:
     void tagEdit(std::shared_ptr<teTag>tag, QString text,int removeDuplicate=1,bool ifemit=true)override;
     virtual void paste() override;
     /**
-     * @brief 剪切 = 复制 + 从所属列表删除。
+     * @brief Cut = copy + delete from ownership list.
      *
-     * 基类的 cut() 走 tagErase()——那只是把 ref widget 收回池子,tag 本体
-     * 还留在 tag list 里(本次修的 bug)。tagDestroy() 走 Destroy():从
-     * taglistwidget->showing_list 删 core,destroy 回调再把 widget 丢掉,
-     * 单选与多选都成立。
+     * The base class cut() replaces tagErase() - that just takes ref widget back into the pool, tag body
+     * Still in tag list (bug repaired this time). tagDestroy() go Destroy(): from
+     * taglistwidget->showing_list delete core, destroy callback and then discard widget,
+     * This applies to both single selection and multiple selection.
      */
     void cut()override{
         QApplication::clipboard()->setText(getSelectText());
         tagDestroy();
     }
-    /// 右键菜单的 delete:同 Ctrl+D,从所属列表删除(不是只丢 widget)。
+    /// delete: in the right-click menu is the same as Ctrl+D, and is deleted from the belonging list (not just widget).
     void deleteSelection()override{ tagDestroy(); }
     virtual teTagWidgetBase* taginsert(int index,std::shared_ptr<teTag>in_tag,int removeDuplicate=-1,bool select=false)override;
     virtual teTagWidgetBase* taginsert(int index,std::shared_ptr<teTag>in_tag,teTagList*in_list,int removeDuplicate=-1,bool select=false);

@@ -64,7 +64,7 @@
 QWidget* global_window;
 namespace {
 /**
- * @brief Keeps the input method off widgets that cannot take typing (2026-12-17).
+ * @brief Keeps the input method off widgets that cannot take typing.
  *
  * QAbstractItemView turns Qt::WA_InputMethodEnabled on (its items are editable),
  * so while a tag/alias list had the keyboard, Windows kept the IME context of
@@ -84,9 +84,9 @@ protected:
         switch (event->type()) {
         case QEvent::FocusIn:
         // A mouse press on an editable item view turns WA_InputMethodEnabled
-        // back on (Qt does that while it handles the press), so the attribute
-        // has to be cleared again around every click - not only on focus
-        // (2026-12-17: clicking an alias row brought the IME back).
+        // back on while Qt handles the press, so the attribute has to be
+        // cleared around every click as well, not only on focus (clicking an
+        // alias row otherwise brings the IME back).
         case QEvent::MouseButtonPress:
         case QEvent::MouseButtonRelease:
         case QEvent::MouseButtonDblClick:
@@ -161,8 +161,8 @@ void installInputMethodGuard()
  * Qt only hands a key to the widget chain when it considers the window active.
  * After the image preview (or a file dialog) has been used, Windows still
  * delivers WM_KEYDOWN to this window - the key log proves it - while Qt reports
- * no active window and drops the key: nothing moves, in no list, and Shift/Ctrl
- * + ↑/↓ lose their multi-selection for the same reason (2026-12-14).
+ * no active window and drops the key: nothing moves in any list, and
+ * Shift/Ctrl+↑/↓ lose their multi-selection for the same reason.
  */
 class NavNativeFilter : public QAbstractNativeEventFilter
 {
@@ -282,8 +282,8 @@ QPair<QList<tePictureFile*>, QList<tePictureFile*>> findDifferences(
 }
 void applyAboutQtStyle(QMessageBox& box)
 {
-    // 对话框自己的样式表比祖先(MainWindow)的更近,能盖掉那条 QWidget{color:white}
-    // 带来的"只有字没有底"的状态。
+    // The dialog box's own style sheet is closer than the ancestor (MainWindow) and can cover up the one QWidget{color:white}
+    // It brings about the state of "only words but no bottom".
     box.setStyleSheet(QStringLiteral(
         "QMessageBox{background-color:rgb(27,27,27);}"
         "QMessageBox QLabel{color:white;background:transparent;}"
@@ -378,9 +378,8 @@ MainWindow::MainWindow(QWidget *parent)
         save_config();
     });
 
-    // Auto save runs on a GUI timer instead of a std::thread. The old worker
-    // read the tag lists while the GUI thread was editing them, which is what
-    // made "close the list while a state save is running" crash.
+    // Auto save runs on a GUI timer so the tag lists are only read on the GUI
+    // thread; saving from a worker thread could crash when the list was closed.
     autoSaveTimer = new QTimer(this);
     autoSaveTimer->setInterval(std::max(1,autoSaveSec)*1000);
     connect(autoSaveTimer,&QTimer::timeout,this,&MainWindow::autoSaveTick);
@@ -531,8 +530,8 @@ MainWindow::MainWindow(QWidget *parent)
         openWikiManager(QString());
     });
     connect(ui->actionAbout_Qt,&QAction::triggered,this,[this]{
-        // 不用 QMessageBox::aboutQt():它是静态的,套不上单独的样式,而主窗口的
-        // `QWidget{color:white}` 会让它变成白底白字。
+        // No need to use QMessageBox::aboutQt(): it is static and cannot be applied to a separate style, while the main window
+        // `QWidget{color:white}` will make it white on a white background.
         QMessageBox box(this);
         box.setWindowTitle(tr("About Qt"));
         box.setWindowIcon(windowIcon());
@@ -554,8 +553,8 @@ MainWindow::MainWindow(QWidget *parent)
     connect(ui->actionLicense,&QAction::triggered,this,[this]{
         auto* licenseWidget = new LiteWindow;
         licenseWidget->setWindowTitle(tr("License"));
-        // 以前这里没套窗口配色:QTextEdit 用调色板画底,和全白的字叠在一起就成了
-        // 白底白字。套上以后底是深灰、字是白的。
+        // The license text is QTextEdit, and the background is drawn according to the color palette; if the window color matching is not applied, it will become white text on a white background.
+        // After applying the dark window color scheme, the background color is dark gray and the text is white.
         applyLiteWindowStyle(licenseWidget);
         connect(licenseWidget,&LiteWindow::closed,licenseWidget,&QWidget::deleteLater);
         QScrollArea* textScrollArea = new QScrollArea;
@@ -563,8 +562,8 @@ MainWindow::MainWindow(QWidget *parent)
         QWidget*centralWidget = new QWidget;
         textScrollArea->setWidget(centralWidget);
         QVBoxLayout* textLayout = new QVBoxLayout(centralWidget);
-        // 程序本体与内嵌字体的许可证。字体经 QFontDatabase 编译进 exe 即为再分发,
-        // UFL 要求许可文本随附,所以和 GPL 一起打包在 licenses.qrc 里展示。
+        // License for the program itself and embedded fonts. Fonts compiled by QFontDatabase into exe are redistributed.
+        // UFL requires the license text to be included, so it is packaged with GPL and displayed in licenses.qrc.
         const struct{const char* heading;const char* resource;} licenseSections[] = {
             {"Tag Quick Editor - GNU General Public License v3.0", ":/gpl-3.0.txt"},
             {"Embedded font \"Ubuntu\" (Light/Regular/Bold) - Ubuntu Font Licence 1.0", ":/UFL.txt"},
@@ -609,8 +608,8 @@ MainWindow::MainWindow(QWidget *parent)
     }
     imageWidget = new teImageWidget{nullptr};
     // A viewer next to the window, not a place where the keyboard goes: showing
-    // it must not take the focus, or every arrow key (and Ctrl+C) landed in the
-    // preview until the user clicked back into the main window (2026-12-14).
+    // it must not take focus, or every arrow key (and Ctrl+C) would land in
+    // the preview until the user clicked back into the main window.
     // A tool window is what does it: a normal top-level window deactivates the
     // main window the moment it is shown, even with WA_ShowWithoutActivating
     // (verified in the key log: MainWindow deactivated, then the preview became
@@ -638,17 +637,17 @@ MainWindow::MainWindow(QWidget *parent)
             screen = QGuiApplication::primaryScreen();
         const QRect work = screen ? screen->availableGeometry() : windowRect;
         imageWidget->setGeometry(teImagePreviewGeometry(windowRect, work));
-        // Every double click brings the preview forward: it is sized and placed
-        // next to the window, but it used to stay behind it (and behind anything
-        // else) once it was already visible, because show() is a no-op then.
+        // Every double click brings the preview forward: show() is a no-op once
+        // the preview is visible, so an explicit raise is needed to keep it
+        // above the main window.
         // It is raised without taking the keyboard: the main window keeps the
         // focus, so ↑/↓ keep working on the tag list (the preview takes it only
         // when the user clicks into it).
         liteRaiseOnTop(imageWidget, false);
         // The preview is a viewer, not an editor: hand the focus back to the
         // list the double click came from. The canvas is ClickFocus, so the
-        // preview only takes the keyboard when the user clicks into it; the
-        // inline tag editor then keeps the arrows - 2026-12-15.
+        // Preview only takes the keyboard when the user clicks into it; the
+        // inline tag editor then keeps the arrow keys.
         if (picturefileListView)
             picturefileListView->setFocus(Qt::OtherFocusReason);
     }, Qt::DirectConnection);
@@ -664,12 +663,12 @@ MainWindow::MainWindow(QWidget *parent)
         if (!focusIsTextEditing())
             picturefileListView->selectNext();
     }, Qt::DirectConnection);
-    // Unified keyboard (2026-12-13): Up/Down from the preview window move the
-    // cursor of the tag list that is on screen, Ctrl+C copies its selection -
-    // they do not switch the picture anymore. The cursor moves through a direct
-    // call (moveTagListCursor): a synthetic key sent via sendEvent() is
-    // redirected by Qt into the focus widget chain - the preview's own canvas -
-    // and re-entered the signal forever (stack overflow, 2026-12-14).
+    // Unified keyboard: Up/Down from the preview window move the cursor of the
+    // tag list on screen, and Ctrl+C copies its selection; neither switches the
+    // picture. The cursor moves through a direct call (moveTagListCursor),
+    // because a synthetic key sent via sendEvent() is redirected by Qt into the
+    // focus widget chain (the preview's own canvas) and re-enters the signal
+    // forever.
     connect(imageWidget, &teImageWidget::upArrowPressed, this, [this] {
         moveTagListCursor(-1,Qt::NoModifier);
     }, Qt::DirectConnection);
@@ -755,11 +754,11 @@ MainWindow::MainWindow(QWidget *parent)
         liteRaiseOnTop(filterWindow, true);
     },Qt::DirectConnection);
 
-    // Selection changes are coalesced: clicking through the list quickly used to
-    // start a tag list reload per click, and the reloads re-entered the widget
-    // (processEvents) so that the file that finally got displayed was not the
-    // file that was selected. Now exactly one reload runs per event loop pass
-    // and it reads the *current* selection.
+    // Selection changes are coalesced: clicking through the list quickly would
+    // otherwise start a reload per click, and the reloads re-enter the widget
+    // (processEvents) so the displayed file can differ from the selected one.
+    // Exactly one reload runs per event loop pass and reads the current
+    // selection.
     selectionTimer = new QTimer(this);
     selectionTimer->setSingleShot(true);
     selectionTimer->setInterval(0);
@@ -776,7 +775,7 @@ MainWindow::MainWindow(QWidget *parent)
     // Undo restores the merge provenance with the words (see teTagSnapshot), so
     // it needs no warning of its own: the chips come back with their rows.
     connect(ui->action_redo,&QAction::triggered,ui->taglist,&TagListView::redo,Qt::DirectConnection);
-    // Lucide 图标(运行时着色):菜单栏动作与排序按钮。旧 PNG 已删除。
+    // Lucide icon (runtime coloring): menu bar actions and sort buttons. Old PNG has been deleted.
     ui->action_save->setIcon(svgicon::menuIcon(":/icons/save.svg",QSize(14,14)));
     ui->action_undo->setIcon(svgicon::menuIcon(":/icons/undo-2.svg",QSize(14,14)));
     ui->action_redo->setIcon(svgicon::menuIcon(":/icons/redo-2.svg",QSize(14,14)));
@@ -810,7 +809,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(maximize_btn,&QPushButton::pressed,this,&MainWindow::toggleMaximize);
 
     connect(minimize_btn,&QPushButton::pressed,this,&QMainWindow::showMinimized);
-    // 悬停高亮偶尔不画(见 eventFilter 里的说明),悬停状态的变化从这里接管。
+    // The hover highlight is occasionally not drawn (see the instructions in eventFilter), and the changes in the hover state are taken over from here.
     close_btn->installEventFilter(this);
     maximize_btn->installEventFilter(this);
     minimize_btn->installEventFilter(this);
@@ -838,8 +837,8 @@ MainWindow::MainWindow(QWidget *parent)
     extern int nsfwMode;
     ui->editorlist->loadEditors(allEditors,&editorlistlayout);
 
-    // NSFW 编辑器始终构造出来,开关只决定它是否参与分栏与显示;
-    // 这样切换时不用重建整个 editorlist(也就不会丢掉控件状态)
+    // NSFW The editor is always constructed, and the switch only determines whether it participates in column splitting and display;
+    // In this way, there is no need to rebuild the entire editorlist when switching (so the control state will not be lost)
     ui->actionNsfw_Mode->setChecked(nsfwMode > 0);
     connect(ui->actionNsfw_Mode, &QAction::toggled, this, &MainWindow::onNsfwModeToggled);
     applyNsfwMode(nsfwMode > 0, false);
@@ -852,15 +851,15 @@ MainWindow::MainWindow(QWidget *parent)
     for(TagListView* view: findChildren<TagListView*>())
         view->setEditPopupAlways(tagEditPopupAlways);
 
-    // 主窗口的 tag list 是一个裸 QListView:不拿任何样式表,滚动条就是 Qt 默认的
-    // 小三角,深色主题下看不见。只给它滚动条那一份(箭头 + 滑块),列表本身的
-    // 边框/字号不动。
+    // The main window tag list is a bare QListView: without any style sheet, and the scroll bar is the default Qt
+    // The small triangle is invisible under dark themes. Only give it the scroll bar's share (arrow + slider), the list itself
+    // Borders/font sizes don't move.
     ui->taglist->setStyleSheet(teStyle::scrollbar());
     ui->taglist->setWikiActionsVisible(true);
     ui->editorlist->connectTaglistWidget(ui->taglist);
     // The pool gets the view as its parking parent (the view is the widget; the
-    // controller is a plain QObject now). It no longer needs a layout: pooled
-    // widgets are parked on the parent until they are shown again.
+    // controller is a plain QObject). No layout is needed: pooled widgets are
+    // parked on the parent until they are shown again.
     widgetpool.initialize(ui->taglist,nullptr);
     widgetpool_ref.initialize(ui->taglist,ui->editorlist->layout);
 
@@ -880,10 +879,10 @@ MainWindow::MainWindow(QWidget *parent)
     m_navNativeFilter = new NavNativeFilter(this);
     qApp->installNativeEventFilter(m_navNativeFilter);
     // A tab switch decides which list the keyboard talks to: focus follows the
-    // list the tab shows, so ↑/↓ and typing to locate a tag land on the list the
-    // user is looking at without a click first (2026-12-13). The second tab is
-    // the "All" list, not the selection list: the selection list lives *inside*
-    // the first tab (2026-12-14).
+    // list the tab shows, so ↑/↓ and typing to locate a tag land on the list
+    // the user is looking at without a click first. The second tab is the "All"
+    // list, not the selection list: the selection list lives inside the first
+    // tab.
     connect(ui->tagListTabWidget,&QTabWidget::currentChanged,this,[this]{
         if (QWidget* list = visibleTagListWidget()) {
             m_keyboardTarget = list;
@@ -897,7 +896,7 @@ MainWindow::MainWindow(QWidget *parent)
     ui->actionNormalize_Tags->setChecked(normalizeTags);
     setTagTextNormalization(normalizeTags);
 
-    // 伪标题栏(menubar)的圆角裁剪:见 updateMenuBarMask()
+    // Rounded corner cropping of pseudo title bar (menubar): see updateMenuBarMask()
     ui->menuBar->installEventFilter(this);
     updateMenuBarMask();
 }
@@ -907,8 +906,8 @@ void MainWindow::applyNsfwMode(bool on, bool rebuildLayout)
     nsfwMode = on ? 1 : 0;
 
     if (rebuildLayout) {
-        // nsfw 单独占第二栏:它和常规 tag 编辑器不是同一套工作流,塞在第一栏里
-        // 会把那一栏挤到横向溢出。
+        // nsfw occupies the second column alone: it is not the same workflow as the regular tag editor, and is stuffed in the first column
+        // That column will be squeezed to overflow horizontally.
         auto& pages = editorlistlayout.editors;
         for (auto& page : pages)
             page.removeAll(QStringLiteral("nsfw"));
@@ -923,8 +922,8 @@ void MainWindow::applyNsfwMode(bool on, bool rebuildLayout)
         save_config();
     }
 
-    // 关闭时只隐藏、不摘出布局:setEditorsToPages() 只搬运"还在栏里"的编辑器,
-    // 一旦把它 setParent(nullptr) 出去,再打开开关就找不回来了。
+    // When closing, it only hides and does not remove the layout: setEditorsToPages() only moves the editor "still in the column".
+    // Once you get it setParent (nullptr) out, you can't find it again if you turn on the switch.
     for (teEditor* e : ui->editorlist->editorlist) {
         if (e->name == QStringLiteral("nsfw"))
             e->setVisible(on);
@@ -1062,9 +1061,9 @@ void MainWindow::locateTagInEditors(teTag* core)
             for(const std::shared_ptr<teTag>& tag:control->linked_tags){
                 if(tag.get()!=core)
                     continue;
-                // Only one tag is located: drop whatever else was selected in this
-                // ref list first (sweeping the main list used to leave every tag
-                // visited selected). setUnselect(nullptr) does not mirror to the
+                // Only one tag is located: drop whatever else was selected in
+                // this ref list first (sweeping it would leave every visited
+                // tag selected). setUnselect(nullptr) does not mirror to the
                 // main list, so the main list keeps its own selection.
                 ref->setUnselect(nullptr);
                 // The ref list scrolls to it and marks it current; the tag list
@@ -1170,22 +1169,22 @@ void MainWindow::setWikiEditorFetching(bool busy)
     }
 }
 
-// 窗口没有真正的非矩形形状(无 mask),menubar 的 border-radius 只作用于
-// 它自己的背景绘制;菜单项选中高亮、关闭/最大化按钮的 hover 背景都是
-// 矩形绘制,会溢出到 7px 圆角外面(Qt 的 QMenuBar::item 不支持 :first
-// 伪状态,所以靠 QSS 给"第一个菜单项"单独加圆角的路走不通)。
-// 这里给 menubar 本身装一个圆角 mask,把溢出部分物理裁掉,高亮自然
-// 贴合圆角,且与菜单字体大小无关。
+// The window has no true non-rectangular shape (no mask), border-radius of menubar only works on
+// Its own background drawing; the hover background for menu item selection highlight, close/maximize button are all
+// Rectangle drawing will overflow outside the rounded corners of 7px (QMenuBar::item of Qt does not support: first
+// Pseudo state, so relying on QSS to add rounded corners to the "first menu item" alone will not work).
+// Here, add a rounded corner to menubar itself mask, physically cut off the overflow part, and highlight it naturally
+// Fits rounded corners and has nothing to do with menu font size.
 void MainWindow::paintEvent(QPaintEvent* event)
 {
     QMainWindow::paintEvent(event);
 
-    // 伪标题栏底下垫一层与 menubar 同色的底。
-    // 本窗口是 WA_TranslucentBackground,Qt 不会替它刷背景(QSS 里的
-    // background-color 在无系统背景的顶层窗口上也不生效),所以 menubar 与
-    // 中央控件之间只要有 1 个设备像素没被覆盖,透出来的就是桌面壁纸——在
-    // 125%/150% 这类分数缩放的屏幕上,1 逻辑像素的边框会被摊成 2 个设备像素,
-    // 缝隙就更容易显形(100% 缩放的小屏上看不见就是这个原因)。
+    // Place a layer of the same color as menubar under the pseudo title bar.
+    // This window is WA_TranslucentBackground, Qt will not paint the background for it (QSS
+    // background-color does not take effect on top-level windows without system background), so menubar and
+    // As long as there is 1 device pixel between the central controls that is not covered, the desktop wallpaper will be revealed - in
+    // On a screen with fractional scaling such as 125%/150%, a border of 1 logical pixel will be spread into 2 device pixels.
+    // The gaps are more visible (this is why they are invisible on a small screen at 100% zoom).
     if (!ui || !ui->menuBar)
         return;
     const int bottom = ui->menuBar->geometry().bottom() + 1;
@@ -1193,10 +1192,10 @@ void MainWindow::paintEvent(QPaintEvent* event)
         return;
 
     if (isMaximized()) {
-        // 最大化时整条菜单栏都在屏幕里(顶边那点空白已经被内容内缩让掉了),这里
-        // 只需要补菜单栏与中间控件之间那 1 个设备像素的缝。整条都重画会把菜单栏
-        // 右半截盖掉:窗口放大后右侧先脏的是这条底,底一画,菜单栏那三个窗口按钮
-        // 当帧就不再重画,屏幕上看着像按钮消失了(拖回来又能看见)。
+        // When maximized, the entire menu bar is on the screen (the white space at the top has been lost by the shrinking of the content), here
+        // Just fill in the 1 device pixel gap between the menu bar and the middle control. Redrawing the entire bar will cause the menu bar to
+        // After the window is enlarged, the bottom part is redrawn first, and the three window buttons on the right side of the menu bar are no longer redrawn when the frame is in use.
+        // It looks like the button has disappeared from the screen (you can drag it back and see it again).
         QPainter painter(this);
         painter.fillRect(QRect(0, bottom - 1, width(), 2), QColor(27, 27, 27));
         return;
@@ -1205,8 +1204,8 @@ void MainWindow::paintEvent(QPaintEvent* event)
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(27, 27, 27));          // == QMenuBar 的 background-color
-    const qreal radius = 7.0;                      // == QSS 的 border-top-*-radius
+    painter.setBrush(QColor(27, 27, 27));          // == background-color of QMenuBar
+    const qreal radius = 7.0;                      // == QSS of border-top-*-radius
     QPainterPath strip;
     strip.moveTo(0, bottom);
     strip.lineTo(0, radius);
@@ -1218,46 +1217,44 @@ void MainWindow::paintEvent(QPaintEvent* event)
     painter.drawPath(strip);
 }
 
-// 最大化只让 Windows 做:窗口的"最大化状态"必须由系统持有(IsZoomed)。只有那样,
-//   1. 把标题栏从屏幕上边缘往下拖,窗口才会恢复成原来的大小;
-//   2. 双击标题栏、拖到屏幕顶端吸附、点最大化按钮,三条路径行为完全一致;
-//   3. 还原尺寸由系统记着,不用我们存。
+// The maximized state is given to Windows to hold (IsZoomed):
+//   1. Drag the title bar from the upper edge of the screen to restore the window;
+//   2. Double-click the title bar, drag it to the top of the screen to adsorb it, and click the maximize button. The three paths behave the same;
+//   3. The restored size is recorded by the system and no additional saving is required.
 //
-// 这里绝不能自己 setGeometry 摆窗口。一旦在最大化状态下改了窗口矩形,系统就是
-// "状态是最大化、矩形却没铺开":用户看到的正是窗口不放大、只贴着工作区左上角,
-// 而 WM_NCCALCSIZE 又把客户区钉在工作区上,客户区比窗口还大,内容于是从左右/
-// 上下各多出一条跑到屏幕外。这个坑踩过两次了,别再往这条路径上加 setGeometry。
+// Don't setGeometry yourself while maximizing. In this case, the system will be in a "maximized but window rectangle is not expanded" state.
+// Status: The window is only attached to the upper left corner of the workspace, and WM_NCCALCSIZE pins the client area to the workspace.
+// The client area is larger than the window, and the content will flow out of the screen from all sides.
 void MainWindow::updateMaximizedContentInset()
 {
-    // 半透明窗口最大化后,窗口矩形 = 工作区 + 一圈看不见的边框(实测每边 9 物理像素,
-    // 见 windows_frame.h)。客户区不能收窄(那会把 Qt 的画布钉死在旧尺寸),所以改成
-    // 让内容自己往里让这么多:菜单栏和中间那个 splitter 一起缩,屏幕上看到的边界正好
-    // 落在工作区上,一条也不越界。
+    // After the translucent window is maximized, the window rectangle = working area + a circle of invisible borders (about 9 physical pixels on each side,
+    // See windows_frame.h). The client area cannot be narrowed (the canvas of Qt will not be enlarged accordingly), so the content
+    // It shrinks inward so much: the menu bar and the middle splitter shrink together, and the visible border falls exactly on the work area.
     HWND hwnd = reinterpret_cast<HWND>(winId());
-    const int overshoot = teMaximizedFrameOvershoot(hwnd);       // 物理像素
+    const int overshoot = teMaximizedFrameOvershoot(hwnd);       // physical pixels
     const double scale = getWindowScale(hwnd);                   // 1.0 / 1.25 / 1.5
     const int inset = overshoot > 0 ? qRound(overshoot / scale) : 0;
     setContentsMargins(inset, inset, inset, inset);
-    // 圆角是给"浮在桌面上"的窗口的:最大化时内容已经贴着屏幕,再按圆角削掉两个上角
-    // 就会在屏幕角上露出桌面,所以这里顺带把菜单栏的遮罩清掉/恢复。
+    // Rounded corners are for windows that "float on the desktop": when maximized, the content is already attached to the screen, and then press Rounded Corners to cut off the two upper corners.
+    // The desktop will be exposed in the corner of the screen, so here you can clear/restore the mask of the menu bar.
     updateMenuBarMask();
 }
 
 void MainWindow::toggleMaximize()
 {
     HWND hwnd = reinterpret_cast<HWND>(winId());
-    // 以系统状态为准:Qt 记的窗口状态可能落后(窗口被从最大化状态拖出来、或者上一次
-    // 切换在中途被打断),信 Qt 就会出现"点一下没反应、必须点第二次"。
+    // Based on the system status: Qt The window status recorded may be behind (the window was dragged out from the maximized state, or the last time
+    // Switching is interrupted in the middle), the message Qt will appear "No response after clicking, you must click a second time".
     const bool zoomed = ::IsZoomed(hwnd) != 0;
 
     if (zoomed) {
         showNormal();
-        // Qt 没跟着还原(状态不同步时它会直接吞掉这次调用):直接让系统还原。
+        // Qt did not follow the restore (it will directly swallow this call when the status is not synchronized): directly let the system restore.
         if (::IsZoomed(hwnd))
             ::ShowWindow(hwnd, SW_RESTORE);
     } else {
         showMaximized();
-        // 同上:系统没真的进入最大化就补一次,保证每次点击都翻转状态。
+        // Same as above: If the system does not really enter the maximized state, just fill it in once to ensure that the state is flipped every time you click.
         if (!::IsZoomed(hwnd))
             ::ShowWindow(hwnd, SW_MAXIMIZE);
     }
@@ -1276,7 +1273,7 @@ void MainWindow::updateWindowGlyphs()
 
 void MainWindow::changeEvent(QEvent* event)
 {
-    // 双击标题栏、拖到屏幕顶端吸附都会自己进入最大化:状态一变就要重算内容内缩。
+    // Double-clicking the title bar, dragging it to the top of the screen and adsorbing it will automatically enter the maximized state: the content will be recalculated when the state changes.
     if (event->type() == QEvent::WindowStateChange) {
         // The path bubble is an unowned tool window now (see the hover handler):
         // it does not follow the main window's minimize on its own.
@@ -1287,10 +1284,9 @@ void MainWindow::changeEvent(QEvent* event)
         QTimer::singleShot(0, this, [this]{
             updateMaximizedContentInset();
             updateWindowGlyphs();
-            // 整窗同步重画一次。最大化时窗口矩形被系统撑大、客户区却还是原来那一块
-            // (半透明窗口的画布不跟着放大),右半截的子控件常常一次都没画上:菜单栏
-            // 右边的三个窗口按钮会整块空白,看起来像按钮消失了。一次全量 repaint 把
-            // 这块补齐,代价只有切换状态时的一帧。
+            // The entire window is redrawn simultaneously. When maximized, the window rectangle is expanded by the system, but the client area is still the original size.
+            // (The canvas of the translucent window will not be enlarged accordingly). The right half of the sub-control may miss the drawing.
+            // The three window buttons are completely blank. A full amount of repaint can be filled in at a cost of only one frame.
             repaint();
         });
     }
@@ -1302,12 +1298,12 @@ void MainWindow::updateMenuBarMask()
     QMenuBar* mb = ui->menuBar;
     if (!mb)
         return;
-    // 最大化时内容贴着屏幕边,上角的圆角会把桌面露出来一条,直接不要遮罩。
+    // When maximized, the content is close to the edge of the screen, and the rounded corners at the upper corners will expose a strip of the desktop, so there is no need to cover it.
     if (isMaximized()) {
         if (!mb->mask().isEmpty()) {
             mb->clearMask();
-            // 遮罩只管"画在哪",去掉遮罩不会让刚露出来的那块自动重画:菜单栏变宽后
-            // 右半截(标题、三个窗口按钮)会一直是空的,看起来像按钮消失了。
+            // The mask only cares about "where to draw". Removing the mask will not automatically redraw the newly exposed area: after the menu bar becomes wider
+            // The right half (title, three window buttons) will remain empty and look like the buttons have disappeared.
             mb->update();
         }
         return;
@@ -1316,18 +1312,18 @@ void MainWindow::updateMenuBarMask()
     if (r.isEmpty())
         return;
 
-    // 圆角半径与 QSS 的 border-top-left/right-radius 一致。
-    // 只按"整行"削掉两个上角:逐行算出该行中心落在圆弧之外的那段宽度,再用
-    // 整数矩形从整块区域里减掉。这里刻意不用 QPainterPath 转 QRegion 的老写法:
-    // 路径是浮点坐标,在 125%/150% 这类分数缩放的屏幕上会被舍入,连 menubar
-    // 自己的最后一行也一起舍掉,底边就透出一条 1px 的桌面壁纸缝(100% 缩放的
-    // 屏幕上不会出现,所以只有大屏上才看得见)。
+    // The fillet radius is the same as border-top-left/right-radius for QSS.
+    // Just click "Whole Row" to cut off the two upper corners: calculate the width of the section where the center of the row falls outside the arc line by line, and then use
+    // Integer rectangles are subtracted from the entire area. The old way of writing QPainterPath to QRegion is deliberately not used here:
+    // The path is a floating point coordinate, which will be rounded on a screen with fractional scaling such as 125%/150%, even menubar
+    // The last line of my own is also discarded, and a 1px desktop wallpaper seam is revealed at the bottom (100% zoomed
+    // It will not appear on the screen, so it can only be seen on the big screen).
     const int rad = 7;
     QRegion region(r);
     QRegion corners;
     for (int y = 0; y < rad && y < r.height(); ++y) {
-        const double dy = rad - y - 0.5;                        // 行中心到圆心的纵向距离
-        const double inner = double(rad) * rad - dy * dy;       // 该行在圆内的水平余量
+        const double dy = rad - y - 0.5;                        // The vertical distance from the center of the row to the center of the circle
+        const double inner = double(rad) * rad - dy * dy;       // The horizontal margin of the row within the circle
         const double dx = inner <= 0.0 ? 0.0 : std::sqrt(inner);
         const int cut = static_cast<int>(std::ceil(double(rad) - dx));
         if (cut <= 0)
@@ -1339,8 +1335,8 @@ void MainWindow::updateMenuBarMask()
     region -= corners;
     if (mb->mask() != region) {
         mb->setMask(region);
-        // 遮罩只决定"画在哪",改了就得重画一遍:菜单栏变宽时,新露出来的那一截
-        // 不属于任何一次无效区域,不 update 就一直空着(窗口按钮看着像消失了)。
+        // The mask only determines "where to draw". If you change it, you have to redraw it: when the menu bar becomes wider, the newly exposed section
+        // It does not belong to any invalid area, and update is always empty (the window button seems to have disappeared).
         mb->update();
     }
 }
@@ -1378,7 +1374,7 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
     // A press inside a tag list makes that list the keyboard target; a press
     // anywhere else in this window hands the keyboard back to the middle list.
     // Done here (not only on focus) because the list's scroll area may take the
-    // click and its focus, leaving the list itself unfocused (2026-12-14).
+    // click and its focus, leaving the list itself unfocused.
     if (event->type() == QEvent::MouseButtonPress) {
         if (auto* widget = qobject_cast<QWidget*>(watched)) {
             updateKeyboardTarget(widget);
@@ -1412,15 +1408,15 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
     }
     if (watched == ui->menuBar && event->type() == QEvent::Resize)
         updateMenuBarMask();
-    // 三个窗口按钮的悬停高亮(QSS :hover)偶尔画不出来:半透明窗口上,子控件的小块
-    // 异步重绘会丢(最大化切换之后尤其明显,点击功能却一直正常,因为命中测试走的是
-    // 另一条路)。悬停一进一出就同步重画一次按钮,把丢掉的帧补上;重画一个 40x26 的
-    // 按钮,代价可以忽略。
+    // The hover highlighting of three window buttons (QSS: hover) occasionally cannot be drawn: small blocks of sub-controls on the semi-transparent window
+    // Asynchronous redrawing will be lost (especially obvious after maximizing the switch, but the click function has always been normal, because the hit test is
+    // another way). When hovering in and out, the button will be redrawn simultaneously to make up for the lost frames; redraw a 40x26
+    // button, the cost is negligible.
     if (watched == close_btn || watched == maximize_btn || watched == minimize_btn) {
         const auto type = event->type();
         if (type == QEvent::HoverEnter || type == QEvent::HoverLeave
             || type == QEvent::Enter || type == QEvent::Leave) {
-            // 延一拍:等悬停状态真正生效后再画,repaint() 是同步刷屏,不会被丢。
+            // Delay for one beat: wait until the hover state actually takes effect before drawing. repaint() is synchronously refreshing the screen and will not be lost.
             if (auto* btn = qobject_cast<QPushButton*>(watched))
                 QTimer::singleShot(0, btn, [btn]{ btn->repaint(); });
         }
@@ -1449,9 +1445,9 @@ void MainWindow::autoSaveTick()
 {
     if (autoSaveSec <= 0)
         return;
-    // Merge mode: the timer still saves the runtime state (the merge session,
-    // chips included - 2026-12-08), but saveState() never performs file actions
-    // or caption writes; "Save all" is the explicit gesture for those.
+    // Merge mode: the timer still saves the runtime state (including the merge
+    // session and its chips), but saveState() never performs file actions or
+    // caption writes; "Save all" is the explicit gesture for those.
     saveState(true);
 }
 
@@ -1908,9 +1904,8 @@ void MainWindow::enterMergeMode(const QString& planPath)
     mergeBar->show();
     ui->taglist->setMergeActionsVisible(true);
     applyMergePictureFilter(true);
-    // The "all tags" tab follows the picture filter: pictures outside the plan
-    // contribute no rows while the merge is being reviewed (2026-12-10), and
-    // the rows it still holds from before the mode started are gone with it.
+    // The "all tags" tab follows the picture filter: only pictures in the plan
+    // contribute rows while the merge is being reviewed.
     if (ui->GlobalMultiTaglistView->model) {
         const QList<tePictureFile*> mergeFiles = mergePictureFiles();
         ui->GlobalMultiTaglistView->model->setAllowedFiles(mergeFiles);
@@ -1921,9 +1916,9 @@ void MainWindow::enterMergeMode(const QString& planPath)
     telog(QStringLiteral("[merge] plan %1: %2 pairs, %3 B-only")
               .arg(planPath).arg(plan.pairs.size()).arg(plan.bOnly.size()));
 
-    // Eager preparation (2026-12-12): every pair's B rows exist right away, so
-    // a picture's tag count never changes behind the user's back on first
-    // click, and the "all tags" tab sees the B additions from the start. What
+    // Eager preparation: every pair's B rows exist right away, so a picture's
+    // tag count never changes behind the user's back on first click, and the
+    // "all tags" tab sees the B additions from the start. What
     // stays lazy is the reviewed work: only pictures the user opened or edited
     // are written by "Save opened".
     ensureAllMergePicturesPrepared();
@@ -2113,8 +2108,8 @@ QWidget* MainWindow::keyboardTargetList() const
 {
     // The list the user actually works in wins. It is remembered from clicks and
     // focus changes because QApplication::focusWidget() is not enough: clicking a
-    // reftag list can leave the focus on the list's scroll area, and the window
-    // then moved the middle list's cursor instead (2026-12-14).
+    // reftag list can leave the focus on the list's scroll area, which would
+    // otherwise make the window move the middle list's cursor.
     if (m_keyboardTarget && m_keyboardTarget->isVisible())
         return m_keyboardTarget;
     return visibleTagListWidget();
@@ -2150,7 +2145,7 @@ bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
     // editor itself, but also when the application's focus sits in a text box
     // (an inline editor, the sentence window, the popup's editor). A key that
     // arrives through another widget (the preview's canvas, the window itself)
-    // must not switch the picture while the user is typing (2026-12-15).
+    // must not switch the picture while the user is typing.
     if (source ? editsText(source) || focusIsTextEditing() : focusIsTextEditing())
         return false;
     const int key = event->key();
@@ -2186,7 +2181,7 @@ bool MainWindow::handleGlobalNavKey(QKeyEvent* event, QWidget* source)
     // The editors' reftag lists are tag lists too: when one of them is the target,
     // ↑/↓ walk *its* cursor (never the middle list's) and Ctrl+C / Ctrl+V work on
     // its selection. Called directly rather than left to the focus chain: the key
-    // can arrive here even though the click landed in that list (2026-12-14).
+    // can arrive here even though the click landed in that list.
     QWidget* list = keyboardTargetList();
     auto* refList = dynamic_cast<teRefTagListWidget*>(list);
     if (key == Qt::Key_Up || key == Qt::Key_Down) {
@@ -2326,9 +2321,8 @@ void MainWindow::applyMergePictureFilter(bool active)
             const tePictureFile* file = picturefileModel->picturefiles.value(row);
             show[row] = file && mergeSession->isMergePicture(file->filepath.qstring);
         }
-        // 不参与 merge 的图片一律隐藏(2026-12-08 用户定的)。计划里一个可
-        // 合并对都没有时列表就是空的:merge 条的数字和日志说明剩下的都是
-        // Jump / Remove both,不需要再review。
+        // Pictures that do not participate in merge will be hidden. There are no mergeable alignments in the plan and the list is empty: merge
+        // The numbers and logs will show that the rest are Jump / Remove both, no need to browse again.
     }
     for (int row = 0; row < show.size(); ++row)
         picturefileListView->setRowHidden(row, !show[row]);
@@ -2703,11 +2697,11 @@ int MainWindow::saveState(bool ifRunning)
 
         std::lock_guard<std::recursive_mutex> lg(taglist.tagsMt);
 
-        // 新格式：整段文本
+        // New format: Entire text
         picture.insert("filepath", file->filepath.qstring);
         picture.insert("tagsText", taglist.toText());
 
-        // 兼容旧格式：保留数组
+        // Compatible with legacy status format: labels are saved as arrays
         QJsonArray tags;
         const int tagCount = int(taglist.size());
         for (int t = 0; t < tagCount; ++t) {
@@ -2723,8 +2717,8 @@ int MainWindow::saveState(bool ifRunning)
     configObj.insert("pictures", picturesArr);
 
     // The merge session travels with the state (plan path, prepared rows and
-    // their chips). A restart during a merge session used to restore plain
-    // texts and lose the whole review (2026-12-08).
+    // their chips), so a restart during a merge session restores the full
+    // review instead of only plain texts.
     if (mergeMode && mergeSession && mergeSession->hasPlan())
         configObj.insert("merge", mergeSession->serializeState(picturefiles));
 
@@ -2788,7 +2782,7 @@ int MainWindow::loadState()
 
         newpicture->taglist.clear();
 
-        // 新格式：整段文本
+        // New format: Entire text
         QString tagsText = picture.value("tagsText").toString();
         if (!tagsText.isEmpty()) {
             const auto pieces = splitTextToPieces(tagsText);
@@ -2798,7 +2792,7 @@ int MainWindow::loadState()
                 }
             }
         } else {
-            // 旧格式：数组
+            // Legacy status format: labels as arrays
             QJsonArray tags = picture.value("tags").toArray();
             for (QJsonValue tagstrV : tags) {
                 QString tagstr = tagstrV.toString();
@@ -2867,10 +2861,10 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
 
     case WM_NCCALCSIZE: {
         if (msg->wParam) {
-            // 无边框窗口:整窗都是客户区。最大化时系统会把窗口矩形按看不见的边框
-            // 往外撑 9px,这里**不能**把客户区收窄回来:本窗口是半透明的,一旦客户区
-            // 小于窗口矩形,Qt 的画布就不再跟着放大(实测只画出最大化之前的尺寸,
-            // 屏幕上一块界面 + 其余透明)。改成让内容自己往里让 9px,见
+            // Borderless window: The entire window is the client area. When maximized, the system will press the window rectangle to the invisible border.
+            // Prop outward 9px. The client area cannot be narrowed here: this window is translucent, and the client area is smaller than the window.
+            // When rectangular, the canvas of Qt will not be enlarged, and will only be drawn to the size before it was maximized, leaving nothing on the screen.
+            // A piece of interface plus the rest of the transparent area. Instead, let the content move inward 9px, see
             // updateMaximizedContentInset()。
             *result = 0;
             return true;
@@ -2878,41 +2872,39 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         break;
     }
     case WM_NCHITTEST: {
-        // lParam 是物理屏幕像素,换成 Qt 逻辑坐标要除以这个窗口自己的 DPI 比例。
+        // lParam is the physical screen pixel. To replace it with Qt logical coordinates, you need to divide the window's own DPI ratio.
         const QPoint phys(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam));
         const double scale = getWindowScale(msg->hwnd); // e.g. 1.25, 1.5, 2.0
-        // 用 mapFromGlobal 而不是自己减 frameGeometry():最大化时窗口矩形被系统
-        // 撑大了 9px(客户区才是工作区),减 frameGeometry() 会把命中区域整块挪偏。
+        // Use mapFromGlobal instead of subtracting frameGeometry(): the window rectangle is expanded by the system when maximizing
+        // 9px (the client area is the work area), minus frameGeometry() will offset the overall hit area.
         const QPoint local = mapFromGlobal(QPoint(qRound(phys.x() / scale),
                                                   qRound(phys.y() / scale)));
         const bool zoomed = IsZoomed(msg->hwnd) != 0;
 
-        // 标题栏 = 菜单栏这条横带里"不属于菜单项、也不属于窗口按钮"的那一段。
-        // 三个矩形统一用 mapTo(this) 换算到窗口坐标,不再假设菜单栏正好贴在
-        // y=0..height():只要两者错开一点点(最大化、以后加边框、或者某个平台给的
-        // 客户区原点不是 0),写死的 y 区间就会把标题栏搬到菜单栏下面去——表现正是
-        // "按住菜单栏拖不动,按住菜单栏下面那一条反而能拖下来,窗口按钮也点不动"。
+        // Title bar = The section of the horizontal strip of the menu bar that does not belong to menu items or window buttons.
+        // The three rectangles are uniformly converted to window coordinates using mapTo (this). It is not assumed that the menu bar is exactly attached to
+        // y=0..height(): As long as the two are staggered a little (maximization, border or non-zero client area origin), it is hard-coded
+        // The y range will move the title bar below the menu bar.
         const QRect barRect(ui->menuBar->mapTo(this, QPoint(0, 0)), ui->menuBar->size());
         const QRect minBtnRect(minimize_btn->mapTo(this, QPoint(0, 0)), minimize_btn->size());
         const QRect lastActionGeom = ui->menuBar->actionGeometry(ui->menuBar->actions().back());
         const int lastActionRightX = barRect.x() + lastActionGeom.x() + lastActionGeom.width();
 
         LRESULT hit = HTCLIENT;
-        // 顶边那条带子先判:它是缩放边框,哪怕正落在标题栏(菜单栏那条)上。
-        // 以前先判 HTCAPTION,菜单栏左侧那段空白就被当成纯标题栏 —— 在那儿
-        // 按住只能拖窗口,拉不出上边框(菜单项和按钮因为不算标题栏才碰巧能拉)。
+        // The strip at the top is judged first: it is a zoom border, even if it falls on the title bar. If HTCAPTION is judged first,
+        // The blank space on the left side of the menu bar will be treated as a pure title bar. If you press and hold, you can only drag the window, but not the top border.
         const bool topEdge = !zoomed && local.y() < boundaryWidth;
         if (topEdge) {
             if (local.x() < boundaryWidth)          hit = HTTOPLEFT;
             else if (local.x() >= width() - boundaryWidth) hit = HTTOPRIGHT;
             else                                    hit = HTTOP;
         } else if (barRect.contains(local) && local.x() > lastActionRightX && local.x() < minBtnRect.left()) {
-            // 最大化时也必须返回 HTCAPTION:系统就是靠"按住标题栏往下拖"把最大化
-            // 的窗口还原的,返回别的值这条路就没了。
+            // You must also return when maximizing. HTCAPTION: system relies on "press and hold the title bar and drag down" to maximize
+            // The window is restored, and there is no way to return other values.
             hit = HTCAPTION;
         } else if (!zoomed) {
-            // 最大化状态下窗口没有可拖的边框(和普通 Windows 窗口一致):那几像素
-            // 是贴屏幕边缘的,拖它既不该改大小,也不该把窗口撕下来。
+            // In the maximized state, the window has no draggable border (the same as the ordinary Windows window): How many pixels
+            // It is attached to the edge of the screen. Dragging it should neither change the size nor tear off the window.
             const bool left = local.x() < boundaryWidth;
             const bool right = local.x() >= width() - boundaryWidth;
             const bool bottom = local.y() >= height() - boundaryWidth;
@@ -2924,7 +2916,7 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         }
 
         if (hit == HTCLIENT)
-            return false;   // 交回给 Qt(它自己会给出客户区/子控件)
+            return false;   // Hand it back to Qt (it will give the client area/child control itself)
         *result = hit;
         return true;
     }
@@ -3050,7 +3042,6 @@ QList<QPair<tePath,bool>> is_duplicate_path(const tePath&in){
         }return r;
     }
     // Neither an ancestor nor a descendant: nothing to filter.
-    // (Falling off the end of this function used to be undefined behaviour.)
     return {};
 }
 

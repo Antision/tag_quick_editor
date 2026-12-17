@@ -43,28 +43,28 @@ struct Breast_Buttongroup : public teTagButtonGroup {
               {qsl("small"),qsl("small"),true,true,false},
               {qsl("medium"),qsl("medium"),true,true,false},
               {qsl("large"),qsl("large"),true,true,false},
-              // flat chest 是 Danbooru 的另一种胸部大小，没有与
-              // small/medium/large 的重叠空间：单人模式下和它们互斥。
+              // flat chest is an alternative breast size to Danbooru, not related to
+              // small/medium/large's overlapping spaces: mutually exclusive with them in single player mode.
               {qsl("flat"),qsl("flat"),true,true,false},
-              // "breasts" 现在是一个真正的按钮:单独点亮 = 捕获裸 "breasts"
-              // (没有更具体的描述);它与尺寸词一起点亮时,合并后的
-              // "<size> breasts" 正好点亮两个按钮。
+              // "breasts" is now a real button: lit alone = capture naked "breasts"
+              // (without a more specific description); when it lights up with the size word, the combined
+              // "<size> breasts" lights up exactly two buttons.
               {qsl("breasts"),qsl("breasts"),true,true,false},
         })
         {
             layout->setSpacing(1);
-            // 尺寸互斥不再走 rules/reform:单人时由 onClicked() 手工执行
-            // (多人 girls>1 时互斥放宽,各尺寸按钮各写各的 tag)。
+            // Sizes are mutually exclusive. rules/reform: is executed manually by onClicked() when a single person
+            // (Mutual exclusion is relaxed when multi-player girls>1, each size button writes its own tag).
         }
         enum { b_small=0, b_medium=1, b_large=2, b_flat=3, b_breasts=4 };
 
     std::shared_ptr<teTag>breasts_ptr=nullptr;
-    /// girls > 1(只数 girl,不含 boy/other)时尺寸互斥放宽。纯查询,现算。
+    /// When girls > 1 (only girl, excluding boy/other), the size mutual exclusion is relaxed. Pure query, current calculation.
     bool multiTagMode() const override {
         return countNounTags(taglistwidget?taglistwidget->showing_list:nullptr,
                              QStringLiteral("girl"))>1;
     }
-    /// 一个按钮负责的 tag 文本("small breasts" / "flat chest" / "breasts")。
+    /// One button is responsible for the tag text ("small breasts" / "flat chest" / "breasts").
     QString tagTextForButton(int buttonId) const override {
         switch(buttonId){
         case b_small:   return qsl("small breasts");
@@ -78,8 +78,8 @@ struct Breast_Buttongroup : public teTagButtonGroup {
 
     /// Is this one of the tags this control writes? Pure.
     ///
-    /// 手写判定,不走 defaultFiltStrings:"breasts" 成为按钮后,那里的组合
-    /// 会把裸尺寸词("small")也当成组内 tag。
+    /// Handwriting judgment, do not go defaultFiltStrings:"breasts" After becoming a button, the combination there
+    /// The bare size word ("small") will also be regarded as tag in the group.
     bool filter(std::shared_ptr<teTag> tag) const override
     {
         if(!tag)
@@ -97,21 +97,20 @@ struct Breast_Buttongroup : public teTagButtonGroup {
      * @brief "breasts" gives way to a concrete size ("small breasts").
      *
      * Same rule as the ears group: the generic tag is dropped when a specific one
-     * exists, and a specific one removes the generic tag. It used to live in
-     * filter(), where it also had to be careful not to erase the tag it was
-     * called for. 多人放宽只作用于尺寸互斥;通称的自动合并(用户要求)保持。
+     * exists, and a specific one removes the generic tag. Multiplayer relaxation only works on size mutual exclusion;
+     * Commonly known as automatic merge hold.
      */
     bool absorb(std::shared_ptr<teTag> tag)
     {
-        // 通称/尺寸的互相归并是"包含"关系(large breasts ⊇ breasts),不是
-        // 猜测性合并,Auto Merge 关着也要做 —— 否则点 [large] 会出现
-        // "large breasts" 和 "breasts" 并存,出图时得多写一条裸 breasts。
+        // The mutual merging of general names/dimensions is an "inclusion" relationship (large breasts ⊇ breasts), not
+        // Speculative merging, Auto Merge has to be done even if it is closed - otherwise click [large] will appear
+        // "large breasts" and "breasts" coexist, so you need to write a bare breasts when publishing the picture.
         if (!MergeSwitch)
             return false;
 
         if (static_cast<QString>(*tag) == qsl("breasts")) {
-            // 找一条具体的尺寸 tag（包括 flat chest）把通称并进去；不能拿
-            // 通称自己当目标，也不能依赖 set 里第一个元素的指针顺序。
+            // Find a specific size tag (including flat chest) and merge the general name into it; it cannot be taken
+            // Even if you call yourself the target, you cannot rely on the order of the pointers of the first element in set.
             for (const std::shared_ptr<teTag>& linked : linked_tags) {
                 if (!linked || linked == tag || linked->words.empty())
                     continue;
@@ -132,8 +131,8 @@ struct Breast_Buttongroup : public teTagButtonGroup {
             return false;
         }
 
-        // 不是 breasts，但如果它正好就是当前控制器正在编辑的那个对象，
-        // 不能 erase 自己，否则会在回调链中把对象拆掉。
+        // Not breasts, but if it happens to be the object that the current controller is editing,
+        // You cannot erase yourself, otherwise the object will be torn down in the callback chain.
         if (breasts_ptr && breasts_ptr != tag) {
             std::shared_ptr<teTag> generic = breasts_ptr;
             breasts_ptr.reset();
@@ -148,26 +147,25 @@ struct Breast_Buttongroup : public teTagButtonGroup {
     }
 
     /**
-     * @brief breasts 组自己的点击逻辑。
+     * @brief breasts Set your own click logic.
      *
-     * 基类的"组合成一个词串"在这里不成立:breasts 现在是按钮,词串组合会把
-     * 通称和尺寸重复拼接("small breasts breasts")。每个按钮各写一条整 tag:
-     *   - 尺寸点亮 = 写 "<size> breasts";单人时先清掉其它尺寸的 tag(互斥),
-     *     通称 tag 不动(absorb 会把它并进新 tag);多人(girls>1)不清,
-     *     三个尺寸可以共存。
-     *   - 尺寸点灭 = 只删自己的 tag(列表违反互斥时也只删自己,顺从列表)。
-     *   - 通称点亮 = 写裸 "breasts",已有的尺寸会把它合并进去。
-     *   - 通称点灭 = 每个尺寸 tag 都含 "breasts" 这个词,整组一起删除
-     *     (快速清空:单人删掉唯一的 "<size> breasts",多人把所有尺寸删光)。
+     * The "combine into a word string" of the base class does not hold here: breasts is now a button, and the word string combination will
+     * The common name and size are repeatedly spliced ("small breasts breasts"). Write a complete line for each button tag:
+     * - Size light = write "<size> breasts"; when single player, first clear other sizes tag (mutually exclusive),
+     * The common name tag is not fixed (absorb will merge it into the new tag); multiple people (girls>1) are unclear,
+     * Three sizes can coexist.
+     * - Size point off = only delete own tag (when the list violates mutual exclusion, only delete itself, obey the list).
+     * - Commonly known as lit = write "breasts", existing dimensions will be merged into it.
+     * - Commonly known as point out = every size tag contains the word "breasts", the whole group is deleted together
+     * (Quick clear: a single person deletes the only "<size> breasts", and multiple people delete all sizes).
      */
     void onClicked(int id)override{
         if(!taglistwidget->showing_list)return;
         if(id<0||id>=buttons.size())return;
         ifrefreshState=false;
         if(!buttons[id]->isChecked()){
-            // 2026-12-12:每个按钮只删自己的 tag。把整个 linked_tags 清空的
-            // while 循环让"点掉 breasts"连 "large breasts" 一起拖走 —— 那条是
-            // [large] 写的,得由 [large] 自己熄灭来删。
+            // Each button only deletes its own tag: and clears the entire linked_tags. "large breasts"
+            // Also delete it together, and that tag belongs to the [large] button.
             eraseTagsForButton(id);
         }else{
             if(id!=b_breasts&&!multiTagMode()){
@@ -176,9 +174,9 @@ struct Breast_Buttongroup : public teTagButtonGroup {
                         eraseTagsForButton(other);
             }
             insertTagForButton(id);
-            // [large] 点亮只产一条 "large breasts":列表里已有的裸 "breasts"
-            // 立刻并进去(insertTagForButton→link 不走 read(),absorb 不会自己
-            // 触发)。通称⊇尺寸的归并是定义性的,不受 Auto Merge 开关约束。
+            // [large] Light up and produce only one "large breasts": the bare "breasts" already in the list
+            // Enter immediately (insertTagForButton→link does not go read(), absorb does not know how to do it by itself
+            // trigger). The merging of the generic ⊇ dimensions is by definition and not subject to the Auto Merge switch.
             if(id!=b_breasts){
                 const std::set<std::shared_ptr<teTag>> claimed=linked_tags;
                 for(const std::shared_ptr<teTag>& tag:claimed)

@@ -20,12 +20,10 @@ void TqeTagViewHost::editLongText(TagListView* view,std::shared_ptr<teTag> core)
 {
     if(!view||!core)
         return;
-    // One double click reaches this three times: once from edit(), once from
-    // the doubleClicked signal and once more when Qt retries edit() after the
-    // handler returned. Each call used to build its own window, so editing a
-    // sentence tag popped up three windows (2026-12-14). There is one sentence
-    // window: the second request just brings the open one forward (or replaces
-    // it when the user went on to another tag).
+    // One double click reaches this three times: from edit(), from the
+    // doubleClicked signal and again when Qt retries edit() after the handler
+    // returns. There is one sentence window: repeated requests bring the open
+    // one forward (or replace it when the user moved to another tag).
     if(m_sentenceEditor&&m_sentenceEditor->isVisible()){
         if(m_sentenceCore==core){
             m_sentenceEditor->raise();

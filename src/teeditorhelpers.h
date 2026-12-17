@@ -1,7 +1,6 @@
 ﻿/*
  * teeditorhelpers.h - editor wide state and small helpers that the control
- * classes share. They used to live at the top of teeditor_derive.cpp, which made
- * every control that moved to its own header depend on that file.
+ * classes share, kept in a small header so each control header can include it.
  */
 #pragma once
 #include "teeditorcontrol.h"

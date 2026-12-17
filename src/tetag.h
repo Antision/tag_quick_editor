@@ -1,8 +1,8 @@
 #ifndef TETAG_H
 #define TETAG_H
 #include"pch.h"
-// 数据层(teWord / teTag / teTagList / 快照 / 切分)已经搬进 common/tagview;
-// 这个头只剩 tqe 自己的 per-tag 控件实现。
+// The data layer (teWord / teTag / teTagList / snapshot / shard) has been moved into common/tagview;
+// This header only leaves tqe with its own per-tag control implementation.
 #include"tag.h"
 
 class teWordWidget;
@@ -31,12 +31,10 @@ public:
     /**
      * @brief Makes this widget show `in` without ever keeping a stale pointer.
      *
-     * A word widget used to hold a bare pointer, and a tag widget walks its word
-     * widgets and dereferences exactly those pointers (disconnectWord() and
-     * wordWidgetFor()). Words do die while their widgets are still around - a
-     * tag re-read, the duplicate a merge drops, or the word list of a tag that
-     * is cleared when the picture changes - and that dangling teWord is what
-     * made the clothes editor crash while switching images.
+     * A tag widget walks its word widgets and dereferences their pointers
+     * (disconnectWord() and wordWidgetFor()). Words can die while their widgets
+     * are still around - a tag re-read, the duplicate a merge drops, or the word
+     * list of a tag cleared when the picture changes.
      *
      * Listening to the word's destruction is what turns "core is a pointer that
      * may be stale" into "core is either null or alive", the invariant every one
@@ -164,10 +162,8 @@ public:
 /**
  * @brief What an editor control did with a tag it was offered.
  *
- * These answers used to be plain `bool`s, and the same `true` meant "I claim this
- * tag" in one place and "this tag is gone, stop looking" in another - the callers
- * could not tell the two apart. Splitting them makes the contract explicit: only
- * Consumed tells the caller to stop.
+ * Only Consumed tells the caller to stop looking; Linked means this control
+ * claims the tag and shows it. Keeping the two apart makes the contract explicit.
  */
 enum class TagHandling {
     /// Not this control's tag: keep asking the other controls.
@@ -350,12 +346,12 @@ public:
     virtual void load()=0;
     void mousePressEvent(QMouseEvent *event) override;
     /**
-     * @brief 把焦点交给承载这个 tag 的列表(teTagListWidgetBase)。
+     * @brief gives focus to the list (teTagListWidgetBase) that holds this tag.
      *
-     * 列表是 ClickFocus,tag 控件本身是 NoFocus:键盘快捷键(Ctrl+W / Ctrl+X /
-     * Enter / F2 ...)要落在列表的 keyPressEvent 上,必须先让列表拿到焦点。
-     * 旧代码对 tag 控件调 setFocus()——打在 NoFocus 上什么都不发生,列表的
-     * 快捷键从此按了没反应。
+     * The list is ClickFocus, tag and the control itself is NoFocus: keyboard shortcut (Ctrl+W / Ctrl+X /
+     * Enter / F2 ...) To fall on keyPressEvent of the list, the list must first get focus.
+     * The old code calls setFocus() on the tag control - nothing happens when hitting NoFocus, the list
+     * The shortcut keys have no response since then.
      */
     void focusOwningList();
     void mouseMoveEvent(QMouseEvent *event) override;

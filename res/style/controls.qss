@@ -1,20 +1,20 @@
 /*
- * 控件层三态样式(SC-09)。
+ * Control layer three-state style (SC-09).
  *
- * 这个文件原来是 teeditorlist.cpp 里一个叫做 editorliststyle 的字符串:编辑器每
- * 一列的背景、滚动条、以及所有一级控件(按钮 / 勾选 / 输入框 / 列表项)的常态、
- * 悬停、按下三种颜色都写在里面。放在源码里有两个问题:改一处配色要翻代码,而且
- * 二级按钮的菜单是独立窗口,拿不到那个字符串,只能再造一份。
+ * This file turned out to be a string called editorliststyle in teeditorlist.cpp: the editor
+ * A column's background, scroll bar, and the normal state of all first-level controls (buttons/checks/input boxes/list items),
+ * Hover and press are all written in three colors. There are two problems with putting it in the source code: to change the color matching, you need to read the code, and
+ * The menu of the secondary button is an independent window. If you cannot get the string, you can only create another one.
  *
- * 现在这份表给下面几处用:
- *   · 编辑器列的容器(teEditorList 的每一页)—— 一级控件;
- *   · 二级按钮的菜单窗口(SecondaryMenu)—— 菜单里的按钮;
- *   · 二级按钮自己(SecondaryButton)的配色在 secondarybutton.qss,
- *     teStyle::controls() 把两份合起来给前两处。
+ * This table is now used for the following purposes:
+ * · Container of editor column (each page of teEditorList) - first-level control;
+ * · The menu window of the secondary button (SecondaryMenu) - the button in the menu;
+ * · The color matching of the secondary button itself (SecondaryButton) is secondarybutton.qss,
+ * teStyle::controls() Combine the two copies and give them to the first two places.
  *
- * 规则顺序有意义:Qt 里选择器优先级相同的规则,后写的赢。所以
+ * The order of the rules is meaningful: the rule with the same selector priority in Qt, the one written later wins. So
  *   QPushButton  →  QPushButton:hover  →  QPushButton:checked
- * 这个顺序不能调。
+ * This order cannot be adjusted.
  */
 
 QWidget{
@@ -50,7 +50,7 @@ QScrollBar::sub-page,QScrollBar::add-page {
     background-color: #05191f;
 }
 
-/* ---- 一级控件:常态紫边 / 悬停亮紫 / 选中(按下)绿底 ---- */
+/* ----Level 1 control: normal purple edge/hover bright purple/selected (pressed) green background ---- */
 QPushButton{
     outline: 0px solid black;
     border: 1px solid #4c399e;
@@ -101,11 +101,11 @@ QAbstractItemView::item:hover{
     background-color: #4c4a5d;
 }
 
-/* 菜单里"带下一层"的条目,和 add widget 的二级按钮同一套语言
- * (res/style/secondarybutton.qss 的 kind=activatable / kind=pure):
- *   · entry="activatable":这一族有基 tag,点它本身就会写/删基 tag,菜单是补充;
- *   · entry="pure":纯启动器,自己没有 tag,点它只打开下一层。
- * 普通条目继续用上面的紫边 —— 它写 tag,不打开任何东西。 */
+/* The "Bring Next Level" entry in the menu has the same language as the secondary button of add widget
+ * (kind of res/style/secondarybutton.qss=activatable / kind=pure):
+ * · entry="activatable": This family has the base tag. Clicking it will write/delete the base tag. The menu is supplementary;
+ * · entry="pure": pure launcher, you don't have tag, click it to only open the next layer.
+ * The normal entry continues with the purple border above - it says tag and doesn't open anything. */
 SecondaryMenu QPushButton[entry="activatable"]{
     border: 1px solid #d8b13a;
     border-radius: 6px;
@@ -124,8 +124,8 @@ SecondaryMenu QPushButton[entry="pure"]:hover{
     border: 1px dotted #f0c94a;
     background-color: rgba(0,190,120,22);
 }
-/* 选中态要压过上面两条:它们比 QPushButton:checked 多一个属性选择器,否则
- * 点亮一个带下层的条目只剩那层淡底,看不出选了没有。 */
+/* The selected state must surpass the above two: they have one more attribute selector than QPushButton:checked, otherwise
+ * When you light up an item with a lower layer, only the light bottom layer is left, and you can't see whether it is selected or not. */
 SecondaryMenu QPushButton[entry="activatable"]:checked,
 SecondaryMenu QPushButton[entry="pure"]:checked{
     border: 1px solid #12b594;
@@ -138,13 +138,13 @@ SecondaryMenu QPushButton[entry="pure"]:checked:hover{
     background-color: #00a452;
 }
 
-/* ---- 二级按钮菜单里的项(SC-06/SC-11) ----
- * menuSelected:这一项(或它代表的家族,如 symbol-shaped pupils 之下的
- * diamond-shaped pupils)现在被捕获。由 SecondaryButton 在每次打开菜单时同步
- * (属性 + repolish,不重解析样式表)。
- * 选择器必须带 SecondaryMenu 前缀:上面的 entry="pure"/"activatable" 规则是
- * "二级选择器 + 属性",特异性更高,裸 QPushButton[menuSelected] 永远赢不过它
- * —— 纯二级条目(diamond-shaped pupils 捕获时)于是只剩黄虚线框,看起来没亮。 */
+/* ---- Items in the secondary button menu (SC-06/SC-11) ----
+ * The item menuSelected: (or the family it represents, such as symbol-shaped pupils
+ * diamond-shaped pupils) is now captured. Synchronized every time the menu is opened by SecondaryButton
+ * (Attribute + repolish, do not re-parse the style sheet).
+ * The selector must be prefixed with SecondaryMenu: The above entry="pure"/"activatable" rule is
+ * "Secondary selector + attribute", higher specificity, naked QPushButton[menuSelected] can never win it
+ * ——Pure secondary entries (diamond-shaped pupils when captured) then only the yellow dotted box remains, which does not look bright. */
 SecondaryMenu QPushButton[menuSelected="true"]{
     border: 1px solid #12f3e0;
     border-radius: 6px;
@@ -154,10 +154,10 @@ SecondaryMenu QPushButton[menuSelected="true"]:hover{
     border: 1px solid #12f3e0;
     background-color: rgba(18,200,168,180);
 }
-/* 纯二级条目捕获时和编辑器里的纯二级按钮同一套(secondarybutton.qss 的
- * kind="pure"[captured]):虚线绿框 + 半透明绿底 + 绿字。上面那条实线青框是
- * 给可激活条目/普通条目的;纯条目套上去就看不出"它本身不是 tag、只开下一层",
- * 所以这里按 entry 覆盖回来(2026-12-14)。 */
+/* Pure secondary entries are captured in the same set as the pure secondary buttons in the editor (secondarybutton.qss's
+ * kind="pure"[captured]): dotted green frame + translucent green background + green text. The solid line in the green box above is
+ * For activable entries/normal entries; if you put a pure entry on it, you won't see "it is not tag itself, it only opens the next level",
+ * So here press entry to overwrite it (2026-12-14). */
 SecondaryMenu QPushButton[entry="pure"][menuSelected="true"]{
     border: 1px dotted #00b059;
     border-radius: 6px;
@@ -169,18 +169,18 @@ SecondaryMenu QPushButton[entry="pure"][menuSelected="true"]:hover{
     background-color: rgba(0,190,140,78);
 }
 
-/* 菜单项的高度用 min-height 而不是 .ui 里的 minimumSize:两者在 Qt 里算法不同,
- * minimumSize 可以大于布局自己的 sizeHint,于是滚动区按 minimumSize 布局、按
- * sizeHint 汇报,菜单就会为几个像素长出一条滚动条。 */
+/* The height of the menu item is min-height instead of minimumSize: in .ui. The two algorithms are different in Qt.
+ * minimumSize can be larger than the layout's own sizeHint, so the scroll area is laid out according to minimumSize, and
+ * sizeHint reports that the menu will grow a scroll bar for a few pixels. */
 SecondaryMenu QPushButton{
     min-height: 22px;
-    /* 竖向 padding 必须为 0:通用 QPushButton 规则的 2px 会把文字矩形压到只剩字体的
-     * ascent 高度,下划线(emote 标签 o_o / |_|)整条被裁掉。 */
+    /* Vertical padding must be 0: the general QPushButton rule 2px will press the text rectangle until only the font is left.
+     * ascent height, underline (emote label o_o / |_|) is cut off entirely. */
     padding: 0px 6px;
 }
 
-/* 菜单里的分组标题(角色类型 / faces / 体位这些大菜单用)。不是动作项,只是
- * objectName 不带 btn_/chk_ 前缀的 QLabel,所以点它不会有任何事发生。 */
+/* The group title in the menu (used for large menus such as character type / faces / body position). Not an action item, just
+ * objectName is QLabel without the prefix btn_/chk_, so nothing will happen if you click on it. */
 QLabel[type="menuGroup"]{
     color:#9a9aa8;
     font-size:10pt;
@@ -189,8 +189,8 @@ QLabel[type="menuGroup"]{
     border-bottom:1px solid #3a3a46;
 }
 
-/* ---- 人物数量的小键盘(NumberPad) ----
- * 白底黑字的圆角按键:它模拟键盘而不是编辑器的一部分,所以不跟随深色主题。 */
+/* ---- Character number keypad (NumberPad) ----
+ * Rounded keys with black text on white background: It simulates the keyboard rather than being part of the editor, so it doesn't follow the dark theme. */
 NumberPad QPushButton{
     background:#ffffff;
     color:#111111;

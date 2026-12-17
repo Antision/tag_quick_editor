@@ -121,7 +121,7 @@ void SecondaryButton::setRightMenuPath(const QString& path)
     if (m_rightMenuPath == path)
         return;
     m_rightMenuPath = path;
-    // A menu that is already on screen belongs to the old file; the next press
+    // A menu already on screen belongs to the previous file; the next press
     // builds the new one.
     if (m_rightMenu)
         hideMenu();
@@ -184,9 +184,9 @@ void SecondaryButton::setOwnTag(const QString& tag)
     m_ownTag = tag;
     m_familyDirty = true;
     // The button writes this tag itself, so it must also claim it: filter() is
-    // what makes the list show the tag under this button. A button whose menu
-    // does not repeat its own tag (blush used to, loli still does) otherwise
-    // claims nothing and a click looks like it did nothing (2026-12-15).
+    // what makes the list show the tag under this button. Without this entry a
+    // menu that does not repeat its own tag would claim nothing and a click
+    // would look like it did nothing.
     if (!tag.isEmpty())
         captureList.insert(tag);
     setKind(tag.isEmpty() ? QStringLiteral("pure") : QStringLiteral("activatable"));
@@ -254,8 +254,8 @@ void SecondaryButton::setCaptureFromTag(const QString& tagText)
     // spelling is the one being composed.
     if (m_palette)
         rebuildCaption();
-    // The menu follows the same source; a pinned menu used to keep its old
-    // highlight until it was reopened.
+    // The menu follows the same source; a pinned menu must refresh its
+    // highlight immediately rather than waiting for a reopen.
     if (m_active || !m_children.isEmpty())
         syncMenuSelection();
 }
@@ -392,11 +392,11 @@ const CaptionLayout& SecondaryButton::captionLayout() const
         m_layoutWidth = width();
         m_layoutCaption = m_caption;
         // A named button (every clothes type) and an empty generic launcher show
-        // m_caption. Only an unnamed launcher with captured tags paints those tags
-        // itself, because it has no name to protect and needs the per-tag emoji.
-        // This is what used to make the add widget's `skirt` button read
-        // "microskirt, pleated skirt" from the *tag list*: the caption was right,
-        // but the painter ignored it.
+        // m_caption. Only an unnamed launcher with captured tags paints those
+        // tags itself, because it has no name to protect and needs the per-tag
+        // emoji. The painter must use this layout: otherwise the add widget's
+        // `skirt` button would display the tag list's "microskirt, pleated skirt"
+        // instead of its own caption.
         const QStringList tags = capturedTags();
         QStringList shown;
         if (m_displayName.isEmpty() && !tags.isEmpty()) {
@@ -541,7 +541,7 @@ SecondaryMenu* SecondaryButton::ensureSubmenu(const Action& action, SecondaryMen
         }
     });
     // Keep the chain contiguous: a child of a child sits right after its parent,
-    // and anything that used to hang below that parent is gone already.
+    // and any old children below that parent have already been dropped.
     const int parentIndex = m_children.indexOf(parent);
     m_children.insert(parentIndex + 1, menu);
     return menu;
@@ -677,7 +677,7 @@ const SecondaryButton::Action* SecondaryButton::findAction(const QString& id,
                 return &action;
         return nullptr;
     }
-    // Without a file hint, keep the old best-effort lookup for programmatic use.
+    // Without a file hint, fall back to the best-effort lookup for programmatic use.
     for (const Action& action : m_actions)
         if (action.id == id)
             return &action;
@@ -823,10 +823,10 @@ void SecondaryButton::activateFamilyEntry(const Action& parent, bool keepOpen,
             hideMenu();
         return;
     }
-    // A pure secondary entry (2026-12-08, e.g. `symbol-shaped pupils`) never
-    // adds its own tag: the click only opens the submenu. When the parent tag
-    // exists on its own (captured, no member below it) the click is a one-shot
-    // delete for it - after that the entry is a plain launcher again.
+    // A pure secondary entry (e.g. `symbol-shaped pupils`) never adds its own
+    // tag: the click only opens the submenu. When the parent tag exists on its
+    // own (captured, no member below it), the click is a one-shot delete for it
+    // - after that the entry is a plain launcher again.
     if (entryCaptured(parent)) {
         const std::set<std::shared_ptr<teTag>> linked = linked_tags;
         for (const std::shared_ptr<teTag>& tag : linked)
@@ -892,9 +892,9 @@ void SecondaryButton::activateAction(SecondaryAction action, bool fromSubmenu, b
     }
 
     // The add widget composes one tag. An entry selected there must not insert
-    // anything by itself (`sailor collar` used to land in the tag list the moment
-    // it was clicked, with no colour or modifier chosen): it hands the spelling to
-    // the palette, which writes it only when `+` is pressed.
+    // anything by itself (even if it is clicked with no colour or modifier
+    // chosen): it hands the spelling to the palette, which writes it only when
+    // `+` is pressed.
     if (m_compose && m_composeSink) {
         if (!action.tags.isEmpty())
             m_composeSink(action.tags.join(QLatin1Char(' ')), false);
@@ -912,8 +912,8 @@ void SecondaryButton::activateAction(SecondaryAction action, bool fromSubmenu, b
     if (const std::shared_ptr<teTag> anchor = m_anchorTag.lock()) {
         if (!rewriteAnchoredTag(anchor, action)) {
             // The tag no longer ends with this menu's spelling (it was edited
-            // while the menu was up). Writing the entry on its own is exactly what
-            // the anchored gesture exists to prevent, so nothing is written.
+            // while the menu was up). The anchored gesture must not replace it
+            // with a standalone entry, so nothing is written.
             telog(QStringLiteral("[secondary menu] %1 is not a spelling of %2")
                       .arg(action.id, static_cast<QString>(*anchor)));
             if (!keepOpen)
@@ -1031,8 +1031,8 @@ void SecondaryButton::syncMenuSelection()
                 firstLit = &member;
             // The parent's own entry is the one in the same menu file. A child
             // with the same id (`one eye closed` is chk_2 of the eyes level and
-            // (eyes) is btn_2 of the face menu) used to set this too, which made
-            // the parent keep its own label (2026-12-16).
+            // (eyes) is btn_2 of the face menu) must not set this, or the parent
+            // would keep its own label.
             if (member.id == parent.id && member.menuPath == parent.menuPath)
                 selfLit = true;
         }
@@ -1080,10 +1080,10 @@ void SecondaryButton::rebuildCaption()
 {
     const QStringList tags = capturedTags();
     // Two different jobs live here.
-    //  · Add widget (palette mode): the button names the spelling that is being
-    //    composed - `gloves` reads "elbow gloves" once that entry was picked, and
+    //  · Add widget (palette mode): the button names the spelling being
+    //    composed - `gloves` reads "elbow gloves" once that entry is picked, and
     //    falls back to its own word when nothing is selected. It never joins the
-    //    tag list's other tags; that was the "microskirt, skirt" bug.
+    //    tag list's other tags (which would produce "microskirt, skirt").
     //  · Everywhere else: a named button keeps its own name (the row of type
     //    names must stay readable), and a generic launcher (quality, framing,
     //    faces) joins the tags it claims.
@@ -1146,11 +1146,11 @@ void SecondaryButton::mergeGenericTags()
 void SecondaryButton::refreshState()
 {
     mergeGenericTags();
-    // Pure-secondary family rule (2026-12-08): the moment any member below a
-    // submenu parent is captured, the parent's own tag merges away - the child
-    // spelling says everything the parent did. Without this a captured
-    // `symbol-shaped pupils` lingered next to `heart-shaped pupils`; the rule
-    // used to fire only when the user actually clicked the parent.
+    // Pure-secondary family rule: the moment any member below a submenu parent
+    // is captured, the parent's own tag merges away - the child spelling says
+    // everything the parent did. Without this, a captured `symbol-shaped pupils`
+    // lingers next to `heart-shaped pupils`, and the rule only fires when the
+    // user clicks the parent.
     mergePureSecondaryParents();
     rebuildCaption();
     // A menu that is on screen follows the capture: the pinned menu of a tag that
@@ -1522,8 +1522,8 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
         // the second impossible - and a tag that no button offers a menu for can
         // never be merged by hand.
         if (linked_tags.empty()) {
-            // A launcher with nothing captured has no operations to offer; it
-            // keeps the old gesture, where the menu opens on the press itself.
+            // A launcher with nothing captured has no operations to offer; its
+            // menu opens on the press itself.
             if (openPreview(!m_rightMenuPath.isEmpty())) {
                 m_dragging = true;
                 m_dragLeftHeld = false;
@@ -1544,7 +1544,7 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
         m_dragging = true;
         m_dragLeftHeld = left;
         m_rightUsedMenu = nullptr;
-        // A held button is a deliberate act: the menu becomes solid (and no longer
+        // A held button is a deliberate act: the menu becomes solid (not
         // click-through) for as long as the button is down.
         if (m_active)
             m_active->setPreview(false);
@@ -1564,7 +1564,7 @@ void SecondaryButton::handleEntryPress(SecondaryMenu* menu, const QString& id)
         return;
     // Hold the button on a launcher inside the pinned menu: show the level below
     // as a preview (not locked), so moving the mouse can highlight an entry and
-    // releasing on it picks that entry (2026-12-16).
+    // releasing on it picks that entry.
     const SecondaryMenu* existing = childOf(menu);
     m_entryDragHadChild = existing && existing->uiPath() == action->submenuPath;
     if (!openSubmenu(*action, menu))
@@ -1624,17 +1624,17 @@ void SecondaryButton::handleEntryRelease(SecondaryMenu* menu, const QString& id,
     }
     // Released somewhere else: the launcher's normal click still opens the level.
     // A level that was already open before the press is left for that click to
-    // toggle away (that is the old second-click-closes behaviour).
+    // toggle away (second click closes).
     child->setHoverIndex(-1);
     if (m_entryDragHadChild) {
         child->setPreview(false);
     } else if (onLauncher && launcher) {
         // The press already showed the level below. Dropping it here and letting
-        // the click open it again flashed the menu "appears, disappears, appears
-        // again" - for a pure launcher (which was fixed first) and just as much
-        // for an activatable one (`checkable` family entry: the click toggles the
-        // family tag on, then activateFamilyEntry() reuses the child that is
-        // still here; switching it off drops the child itself).
+        // the click open it again would flash the menu "appears, disappears,
+        // appears again", both for a pure launcher and for an activatable one
+        // (`checkable` family entry: the click toggles the family tag on, then
+        // activateFamilyEntry() reuses the child that is still here; switching
+        // it off drops the child itself).
         child->setPreview(false);
         // A pure launcher's click would either toggle the child away again or
         // delete its captured tag: toggle-off has to be swallowed (the level
@@ -2051,21 +2051,21 @@ bool SecondaryButton::eventFilter(QObject* watched, QEvent* event)
         }
         // Press and release in one menu window = that entry's own click. This is
         // the pinned menu's normal path (its windows are interactive): picking it
-        // here as well would run the action twice and, because this branch ends in
-        // hideMenu(), close the whole stack - which is exactly what a third-level
-        // click used to do while the second level stayed open for its own clicks.
+        // here as well would run the action twice and, because this branch ends
+        // in hideMenu(), close the whole stack while the submenu's own click
+        // handler expects it to stay open.
         //
         // The press record is *not* cleared here: one physical event is delivered
-        // through several notify() calls (window -> page -> button), so this filter
-        // runs more than once for the same release. Clearing it in the first call
-        // let the second call fall through and close everything. It is replaced by
-        // the next press and dropped when the menus go away.
+        // through several notify() calls (window -> page -> button), so this
+        // filter runs more than once for the same release. Clearing it in the
+        // first call would let the second call fall through and close everything.
+        // It is replaced by the next press and dropped when the menus go away.
         const QPoint releasePos = mouse->globalPosition().toPoint();
         // A release on the anchor button itself means "pin". A tall menu can be
         // flipped above the button and cover it: the entry under the cursor then
-        // belongs to the menu, but the click was aimed at the button - picking it
-        // here closed the whole menu while the button's own handler never got
-        // the release (2026-12-17, intermittent in the face-menu check).
+        // belongs to the menu, but the click was aimed at the button. Picking it
+        // here would close the whole menu while the button's own handler never
+        // receives the release.
         if (rect().contains(mapFromGlobal(releasePos)))
             break;
         if (m_pressMenu && m_pressMenu->isVisible()

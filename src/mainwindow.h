@@ -40,12 +40,12 @@ class PicturePathPreview;
 namespace datasetkit { class DatasetBrowserWindow; }
 
 /**
- * @brief 把 About Qt 那个 QMessageBox 刷成和程序一致的深色。
+ * @brief Paint About Qt and QMessageBox into the same dark color as the program.
  *
- * MainWindow 的样式表里有 `QWidget{color:white}`;对话框以 MainWindow 为 parent,
- * 这条规则会顺着 parent 链漏进去,而标准对话框的底是白的 —— 白底白字。
- * `QMessageBox::aboutQt()` 是静态函数,没法只给它一个人套样式,所以 About Qt
- * 改成自己建 QMessageBox 再调这里。
+ * The style sheet of MainWindow contains `QWidget{color:white}`; the dialog box uses MainWindow as parent,
+ * This rule will leak in along the parent chain, and the bottom of the standard dialog box is white - white text on a white background.
+ * `QMessageBox::aboutQt()` is a static function and cannot only style a single dialog box, so About Qt
+ * Create QMessageBox yourself and then call here.
  */
 void applyAboutQtStyle(QMessageBox& box);
 
@@ -175,8 +175,8 @@ public:
     QList<tePictureFile*> shownMultiTagFiles;
     ~MainWindow();
     void save();
-    /// 同步 nsfw 开关:改 nsfwMode、把 nsfw 编辑器排进/移出第二栏、保存配置。
-    /// rebuildLayout 为 false 时只同步显隐(启动时用,分栏已由 load_config 决定)。
+    /// Synchronize the nsfw switch: change nsfwMode, move the nsfw editor into/out of the second column, and save the configuration.
+    /// When rebuildLayout is false, it is only displayed and hidden synchronously (used at startup, the columns have been determined by load_config).
     void applyNsfwMode(bool on, bool rebuildLayout);
     int saveState(bool ifRunning=true);
     int loadState();
@@ -193,22 +193,22 @@ public:
     /// the same thing. Nothing here (or anywhere else) may call setGeometry while
     /// the window is maximized — see the comment on the implementation.
     void toggleMaximize();
-    /// 最大化时中间那颗按钮换成"还原"图形(LW-06)。
+    /// When maximizing, the middle button is replaced with the "Restore" graphic (LW-06).
     void updateWindowGlyphs();
-    /// 最大化时窗口矩形会比工作区每边多出"看不见的边框"(实测 9 物理像素)。客户区
-    /// 不能靠 WM_NCCALCSIZE 收窄(半透明窗口会把 Qt 的画布钉死在旧尺寸、只剩左上角
-    /// 一块有画面),所以让内容自己往里让这么多。
+    /// When maximized, the window rectangle will have more "invisible borders" (measured 9 physical pixels) than each side of the workspace. client area
+    /// You cannot rely on WM_NCCALCSIZE to narrow it (the translucent window will nail the Qt canvas to the old size, leaving only the upper left corner
+    /// There is a picture in one piece), so let the content move in by itself.
     void updateMaximizedContentInset();
     void changeEvent(QEvent* event) override;
     /// Rounded mask for the fake title bar so item hover/selection and the
     /// window buttons cannot paint outside the QMenuBar corner radius.
     void updateMenuBarMask();
     bool eventFilter(QObject* watched, QEvent* event) override;
-    /// 2026-12-13 unified keyboard: Left/Right switch the picture, Up/Down move
-    /// the cursor of the tag list that is on screen, Ctrl+C copies its
-    /// selection - wherever the focus is, except while text is being edited
-    /// (a line edit, or the inline editor of the picture list). False = the key
-    /// is none of ours, the caller passes it on.
+    /// Unified keyboard: Left/Right switch the picture, Up/Down move the cursor
+    /// of the tag list that is on screen, Ctrl+C copies its selection - wherever
+    /// the focus is, except while text is being edited (a line edit, or the
+    /// inline editor of the picture list). False = the key is none of ours, the
+    /// caller passes it on.
     ///
     /// `source` is the widget the key was sent to when that is known (the window's
     /// own event filter passes the receiver); empty means "ask the focus widget".
@@ -217,14 +217,13 @@ public:
     /// the plain/Ctrl/Shift walk of its keyPressEvent. Direct calls, never a
     /// synthetic key event: QApplication::notify() redirects every key event
     /// sent through sendEvent() into the *focus widget* chain, so with the
-    /// preview window focused a synthetic Up/Down was handed straight back to
-    /// the preview's canvas - which re-emitted it and overflowed the stack
-    /// (2026-12-14).
+    /// preview window focused a synthetic Up/Down is handed straight back to the
+    /// preview's canvas, which re-emits it and overflows the stack.
     void moveTagListCursor(int delta,Qt::KeyboardModifiers mods);
     /// One ↑/↓ step of the keyboard target list, including Shift/Ctrl (which
     /// extend or keep the selection). Used by the native key filter, which sees
-    /// the key before Qt decides that a window without the activation has no use
-    /// for it (2026-12-14).
+    /// the key before Qt decides that a window without activation has no use for
+    /// it.
     void moveKeyboardTargetCursor(int delta,Qt::KeyboardModifiers mods);
     /// Ctrl+C: copies the selection of the tag list that is on screen (the same
     /// list moveTagListCursor() moves), never of whatever widget has the focus.
@@ -234,7 +233,7 @@ public:
      *
      * The tab decides, not the focus: the "All" tab shows the global multi tag
      * list, the "Select" tab shows the selection list while several pictures are
-     * selected and the single picture's list otherwise (2026-12-14).
+     * selected and the single picture's list otherwise.
      */
     QWidget* visibleTagListWidget() const;
     /**
@@ -242,10 +241,9 @@ public:
      *
      * The list the user last clicked wins; when no tag list was clicked in (or
      * something else in the window was clicked last), the middle list of the shown
-     * page does. Focus alone was not enough: clicking a reftag list does not always
-     * leave QApplication::focusWidget() on that list (its scroll area can take the
-     * click), and the window then moved the *other* list's cursor - the reported
-     * "I clicked a reftag and ↑/↓ moved the taglist cursor" (2026-12-14).
+     * page does. Focus alone is not enough: clicking a reftag list does not
+     * always leave QApplication::focusWidget() on that list (its scroll area can
+     * take the click), and the window would then move the other list's cursor.
      */
     QWidget* keyboardTargetList() const;
     /**
@@ -263,10 +261,10 @@ public:
     void emitloadlists(const QItemSelection &selected, const QItemSelection &deselected);
     LRESULT OnTestBorder(const QPoint &pt);
     void checkForUpdate();
-    /// Asks every queued thumbnail decode to return without decoding. Called from
-    /// main() before the pool is drained, so closing a folder of images does not
-    /// make the process wait for the rest of the folder (the old shutdown waited
-    /// for all of them, which is also why a single stuck task hung it forever).
+    /// Asks every queued thumbnail decode to return without decoding. Called
+    /// from main() before the pool is drained, so closing a folder of images does
+    /// not make the process wait for the rest of the folder; without it a single
+    /// stuck task would block shutdown forever.
     void cancelPendingWork();
     /// Makes the log window an owned window of this one: above it, and destroyed
     /// with it (see common/logwidget).
@@ -295,7 +293,7 @@ public slots:
      */
     void enterMergeMode(const QString& planPath);
     bool mergeModeActive() const { return mergeMode; }
-    /// Options -> NSFW Mode: 开关 nsfw 编辑器并把它排到(或移出)第二栏
+    /// Options -> NSFW Mode: Switch the nsfw editor and move it to (or move out of) the second column
     void onNsfwModeToggled(bool on);
     /// Options -> "Tag Edit Popup": the right-hand popup follows every row, or
     /// only previews a selected sentence / over-long tag (see TagListView).
@@ -377,8 +375,7 @@ private:
      *
      * MERGE-04: the list shows A only - and within A, only the pictures whose
      * tags really take part in the merge (RemoveB, plus RemoveA for a
-     * caption-only plan). Images that were jumped or never paired used to sit in
-     * the list and made the review look like it had failed.
+     * caption-only plan). Jumped or unpaired images are left out.
      */
     void applyMergePictureFilter(bool active);
     /// Every loaded picture that takes part in the merge (the plan's A files).

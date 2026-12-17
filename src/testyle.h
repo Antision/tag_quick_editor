@@ -2,23 +2,23 @@
 #define TESTYLE_H
 
 /*
- * 样式表集中管理。
+ * Style sheets are centrally managed.
  *
- * 这个程序过去把 QSS 分散在十几处:R"()" 字面量塞在构造函数里、塞在信号控件里、
- * 甚至单独一个 stylesheet.cpp 只为了放一个字符串(还被叫成 "liststyle")。结果是
- * 想改一处配色要 grep 半个工程,而且有些样式写死了只为某一个控件服务,换到别处
- * 就不对。
+ * This program used to scatter QSS in more than a dozen places: R"()" literals were stuffed in the constructor, stuffed in the signal control,
+ * There is even a single stylesheet.cpp just to hold a string (also called "liststyle"). The result is
+ * If you want to change the color of one place, it takes grep half a project, and some styles are hard-coded to only serve a certain control, so change them elsewhere.
+ * That's not right.
  *
- * 现在样式表放 `res/style/*.qss`(编进 qrc),用名字取:
+ * Now put `res/style/*.qss` in the style sheet (edited into qrc) and take it by name:
  *
  *   widget->setStyleSheet(teStyle::sheet("list"));
- *   widget->setStyleSheet(teStyle::list(11));      // 需要填参数的少数几份
+ * widget->setStyleSheet(teStyle::list(11)); // A few copies of parameters that need to be filled in
  *
- * 读取只发生一次并缓存(QSS 解析才是贵的那一步,这个是纯 I/O)。
- * 名字就是文件名去掉 .qss:res/style/list.qss -> teStyle::sheet("list")。
+ * Reading only happens once and is cached (QSS parsing is the expensive step, this is pure I/O).
+ * The name is the file name with .qss:res/style/list.qss -> teStyle::sheet("list") removed.
  *
- * 约定:能写进 .ui 的样式写进 .ui(designer 里能直接看见效果),
- * 只有"运行时才知道参数"或"被许多控件共用"的才放这里。
+ * Agreement: The style that can be written into .ui is written into .ui (the effect can be directly seen in designer),
+ * Only parameters that are "known at runtime" or "shared by many controls" are put here.
  */
 #include <QString>
 
@@ -32,8 +32,8 @@ const QString& sheet(const QString& name);
  *
  * The secondary button's own colours are a separate file because the add widget
  * (a window with its own legacy palette) hosts the same buttons but never gets
- * controls.qss. Everything that used to apply controls.qss and can contain a
- * SecondaryButton asks for this instead.
+ * controls.qss. Anywhere that applies controls.qss and can contain a
+ * SecondaryButton requests this instead.
  */
 QString controls();
 
@@ -46,11 +46,11 @@ QString controls();
 QString list(int wordFontSizePt);
 
 /**
- * @brief 滚动条那一份(箭头 + 滑块 + 两端按钮)。
+ * @brief The scroll bar (arrow + slider + buttons at both ends).
  *
- * 主窗口的 TagListView 是 QListView,它原本什么样式都没拿,所以滚动条用的是
- * Qt 默认箭头——深色主题下几乎看不见。这一份只动滚动条,不碰列表边框和字号。
- * list() 把它拼在 list.qss 前面,ref list / 编辑器页拿到的还是原来那一套。
+ * The TagListView in the main window is QListView. It has no original format, so the scroll bar uses
+ * Qt The default arrow is almost invisible in dark theme. This style only adjusts the scroll bar and does not change the list border and
+ * Font size; list() Put it in front of list.qss, ref list and the editor page keep the original style.
  */
 QString scrollbar();
 

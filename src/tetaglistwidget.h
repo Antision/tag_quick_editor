@@ -29,8 +29,8 @@ public:
     teTagListWidgetBase(int wordsize,QWidget *parent);
     ~teTagListWidgetBase();
     /**
-     * @brief ClickFocus:点击任何 tag(focusOwningList)都会把焦点交给列表,
-     *        keyPressEvent 的快捷键(Ctrl+W / Ctrl+X / Enter / F2 ...)才工作。
+     * @brief ClickFocus: Clicking on any tag (focusOwningList) will give the focus to the list,
+     * The shortcut keys of keyPressEvent (Ctrl+W / Ctrl+X / Enter / F2...) only work.
      */
     QVBoxLayout* wlayout=nullptr;///< Main layout of the widget
     QVBoxLayout* layout=nullptr;///< Layout for scroll area
@@ -70,38 +70,37 @@ public:
     QAction* mergeAction=nullptr;
 
     /**
-     * @brief 右键菜单的 "delete":把选中的 tag 从它所属的列表里删掉。
+     * @brief "delete" in the right-click menu: delete the selected tag from the list to which it belongs.
      *
-     * 基类只会丢 widget(tagErase);编辑器侧的 ref list 覆写成 tagDestroy(),
-     * 从 taglistwidget->showing_list 删 core —— 与 Ctrl+D/del 一致。
-     * (只丢 widget 会让 tag 继续留在 tag list 里。)
+     * The base class will only lose widget(tagErase); ref list on the editor side is overwritten as tagDestroy(),
+     * Removed core from taglistwidget->showing_list - consistent with Ctrl+D/del.
+     * (Lost only widget will keep tag in tag list.)
      */
     virtual void deleteSelection(){ tagErase(); }
     /**
-     * @brief 该列表是否提供手动合并(右键菜单的 merge)。
+     * @brief Whether this list provides manual merging (merge in the right-click menu).
      *
-     * 自动合并被多人规则收紧后,手动合并是唯一的补充入口;目前只有 H&E 的
-     * 颜色列表和 clothes 列表实现了它。快捷键 Tab / Shift+M 在构造时挂好
-     * (WidgetWithChildrenShortcut,焦点在列表内才生效),触发时再问这一句。
+     * After automatic merging is tightened by multiplayer rules, manual merging is the only supplementary entrance; currently there are only H&E
+     * The color list and clothes list implement it. Shortcut keys Tab / Shift+M are hung during construction
+     * (WidgetWithChildrenShortcut, the focus only takes effect in the list), ask this sentence again when triggered.
      */
     virtual bool manualMergeSupported() const { return false; }
     /**
-     * @brief 执行手动合并。多选 = 按列表顺序链式合并;单选 = 级联
-     *        (先向上、后向下,直到没有可合并的邻居)。见 ClothesList /
-     *        hair_and_eyes_color_list 的实现。
+     * @brief performs manual merge. Multiple selection = chain merge in list order; single selection = cascade
+     * (First up, then down, until there are no more neighbors to merge). See ClothesList/
+     * Implementation of hair_and_eyes_color_list.
      */
     virtual void manualMerge() {}
 
-    /// 选中的 tag,按布局顺序(从上到下)排列——手动合并的处理顺序。
+    /// The selected tag is arranged in layout order (from top to bottom) - the processing order of manual merging.
     QVector<std::shared_ptr<teTag>> selectedCoresInVisualOrder() const;
 
     /**
      * @brief Drops `widget` from the selection bookkeeping.
      *
      * The selection addresses tags by widget pointer. A widget handed back to the
-     * pool (or deleted) must not stay in it: setUnselect()/clear() compared and
-     * re-styled that pointer later, which was a use-after-free on the picture
-     * switch that followed a merge.
+     * pool (or deleted) must not stay in it: setUnselect()/clear() would compare
+     * and re-style that pointer later, after a merge and picture switch.
      */
     void forgetSelection(teTagWidgetBase* widget){
         if(!widget)
@@ -123,9 +122,8 @@ public slots:
 
     /**
      * @brief Ctrl+↑/↓: moves the keyboard cursor to `tag` without touching the
-     *        selection. The old current row just loses its highlight ("Ctrl
-     *        neither deselects the selected tags nor selects the one it left"),
-     *        and the anchor keeps its main-selection style.
+     *        selection. The previous current row loses its highlight, and the
+     *        anchor keeps its main-selection style.
      */
     void setCursorOnly(teTagWidgetBase* tag);
 
@@ -158,11 +156,9 @@ public slots:
     virtual bool isSelected(teTagWidgetBase*in);
 
     /* -- selection addressed by tag core ------------------------------------
-     * The editors know only the tag *core* they are linked to, so they used to
-     * reach into it with `core->widget` and pass the widget they found. That
-     * assumption breaks as soon as a tag has no widget of its own (a tag that
-     * is scrolled out of view, or any model/view based list), and it also
-     * dereferenced the pointer without checking it.
+     * The editors know only the tag *core* they are linked to. A core does not
+     * necessarily have a widget of its own (a tag scrolled out of view, or any
+     * model/view based list), so widgets are resolved through these helpers.
      *
      * These helpers are the single place where a core is turned into a widget
      * for the widget based implementation; a model/view based implementation

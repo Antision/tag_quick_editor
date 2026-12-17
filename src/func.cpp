@@ -78,8 +78,8 @@ void setStateTextColor(QWidget* widget,const QColor& color)
     widget->setProperty(kStateColor,color);
     // Through the widget's own sheet, not through the palette: a sheet colour
     // always wins over a palette one, and the editors' page sheet sets
-    // `*{color:white}` for every widget inside it - which is why the palette this
-    // used to set was invisible and a captured tag no longer turned green.
+    // `*{color:white}` for every widget inside it, which would hide a palette
+    // colour and stop a captured tag from turning green.
     //
     // setStyleSheetOnce() is what keeps it cheap: the sheet is only re-parsed
     // when the colour really changes (Qt re-parsing one costs about 6 ms per
@@ -121,9 +121,9 @@ void editorLayoutFix(editorListLayout&layout){
     for(int i=0;i<size;++i){
         if(ifExist[i])
             continue;
-        // nsfw 编辑器单独占第二栏:它和常规 tag 编辑器不是同一套工作流,塞进第一栏会把
-        // 那一栏挤到横向溢出(通过成人认证后的首次启动拿到的就是这个默认布局)。
-        // 已经有配置的用户不受影响——这里只处理"配置里完全没有"的编辑器。
+        // The nsfw editor occupies the second column alone: it is not the same workflow as the regular tag editor. Putting it into the first column will
+        // That column is squeezed to the point where it overflows horizontally (this is the default layout you get when you start it for the first time after passing adult authentication).
+        // Users who already have a configuration are not affected - only editors "not at all in the configuration" are processed here.
         if(editorNames[i]==QStringLiteral("nsfw") && nsfwMode>0){
             if(layout.editors.size()<2)
                 layout.editors.push_back({});
@@ -337,9 +337,8 @@ int save_config() {
     if(!wikiSettings.apiKey.isEmpty())
         configObj.insert("danbooruApiKey", wikiSettings.apiKey);
     configObj.insert("wikiProxy", wikiSettings.proxy);
-    // The splitter sizes and the geometry can only be read while the window exists.
-    // A save that runs after it was destroyed used to dereference freed memory and
-    // took the process down with an unhandled win32 exception on exit.
+    // The splitter sizes and the geometry can only be read while the window
+    // exists; saving after destruction would dereference freed memory.
     if (global_window) {
         QJsonArray mainWindowSplitterLengthArr;
         QList<int> mainwindowSplitterSizes = static_cast<MainWindow*>(global_window)->splitter->sizes();
@@ -348,8 +347,8 @@ int save_config() {
         }
         configObj.insert("mainWindowSplitterLength", mainWindowSplitterLengthArr);
 
-        // 最大化状态下 x()/y()/width()/height() 是铺满工作区的那个矩形,存下来下次
-        // 启动就变成一个铺满屏幕的普通窗口:存普通状态的矩形。
+        // In the maximized state, x()/y()/width()/height() is the rectangle covering the work area, save it for next time
+        // Upon startup, it becomes a normal window that fills the screen: a rectangle that stores the normal state.
         const QRect windowGeom = global_window->isMaximized() ? global_window->normalGeometry()
                                                               : global_window->geometry();
         QJsonArray mainWindowSizeArr;
@@ -395,10 +394,10 @@ int save_config() {
 }
 
 void MainWindow::checkForUpdate() {
-    // Asynchronous on purpose. This used to run its own QEventLoop before
-    // a.exec() started: the window was already on screen, but for as long as the
-    // request lasted (seconds on a slow answer) it could not be closed - the close
-    // button's quit() only ended that nested loop, so the click did nothing.
+    // Asynchronous on purpose: running a nested QEventLoop before a.exec()
+    // would leave the visible window unable to close for as long as the request
+    // lasts (on a slow answer, seconds), because quit() would only end the nested
+    // loop.
     QNetworkAccessManager *manager = new QNetworkAccessManager(this);
     const QVersionNumber currentVersion = QVersionNumber::fromString(qApp->applicationVersion());
 
@@ -412,20 +411,20 @@ void MainWindow::checkForUpdate() {
         reply->deleteLater();
 
         if (reply->error()) {
-            qDebug() << "Update error:" << reply->errorString();
+            telog(QStringLiteral("update check failed: %1").arg(reply->errorString()));
             return;
         }
 
         QJsonParseError parseError{};
         QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
         if (parseError.error != QJsonParseError::NoError) {
-            qDebug() << "JSON parse error:" << parseError.errorString();
+            telog(QStringLiteral("update check: invalid JSON: %1").arg(parseError.errorString()));
             return;
         }
 
         QJsonObject json = doc.object();
         if (!json.contains("tag_name") || !json["tag_name"].isString()) {
-            qDebug() << "Invalid release data";
+            telog(QStringLiteral("update check: release data has no tag name"));
             return;
         }
 
@@ -449,7 +448,7 @@ void MainWindow::checkForUpdate() {
 }
 double getWindowScale(HWND hwnd)
 {
-    // 动态获取 GetDpiForWindow（Windows 10/1607+），兼容低版本
+    // Dynamically obtain GetDpiForWindow (Windows 10/1607+), compatible with lower versions
     typedef UINT(WINAPI *GetDpiForWindow_t)(HWND);
     static GetDpiForWindow_t pGetDpiForWindow = reinterpret_cast<GetDpiForWindow_t>(
         GetProcAddress(GetModuleHandleW(L"user32"), "GetDpiForWindow"));
@@ -458,7 +457,7 @@ double getWindowScale(HWND hwnd)
     if (pGetDpiForWindow) {
         dpi = pGetDpiForWindow(hwnd);
     } else {
-        // fallback: 从设备上下文读取 DPI（旧方法）
+        // fallback: Read DPI from device context (old method)
         HDC hdc = GetDC(hwnd);
         if (hdc) {
             dpi = GetDeviceCaps(hdc, LOGPIXELSX);

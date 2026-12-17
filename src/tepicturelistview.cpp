@@ -45,7 +45,7 @@ void tePictureFileModel::append(const QList<tePictureFile *> &files) {
         file->taglist.teConnect(teCallbackType::edit, this, &tePictureFileModel::updatePicturefile, file);
         // ... and once when the thumbnail has been decoded. The connection is
         // made here (once per file) instead of from the delegate's sizeHint,
-        // which used to connect thousands of times while the view was laid out.
+        // which would connect repeatedly while the view is laid out.
         file->teConnect(teCallbackType::loading_finished, this, &tePictureFileModel::updatePicturefile, file);
     }
     endInsertRows();
@@ -213,7 +213,7 @@ QSize tePictureFileDelegate::sizeHint(const QStyleOptionViewItem &option, const 
         return QSize(200, 100);
 
     // Fixed metric objects: this function runs for every visible row on every
-    // layout pass and used to construct a QFont/QFontMetrics each time.
+    // layout pass, so QFont/QFontMetrics must not be rebuilt each time.
     static const QFont nameFont(appFontFamily(), 14);
     static const QFontMetrics nameMetrics(nameFont);
     return {image.width() + 2 + nameMetrics.horizontalAdvance(file->name()), image.height() + 2};
@@ -321,8 +321,7 @@ void tePictureListView::openInExplorer(tePictureFile* file)
 {
     if (!file)
         return;
-    // Shared with the dataset manager: SHOpenFolderAndSelectItems. The old
-    // `explorer.exe /select,` form could not even locate M://test_trainset//a.
+    // Shared with the dataset manager: SHOpenFolderAndSelectItems.
     commonui::revealInExplorer(file->filepath.qstring);
 }
 

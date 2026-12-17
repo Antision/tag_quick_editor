@@ -83,8 +83,8 @@ private:
      *
      * The sheet is not opaque, so every dirty pixel also repaints whatever is
      * below it. Repainting the whole splitter on every scroll event would repaint
-     * the picture list's thumbnails 60 times a second; the union of the old and
-     * the new line bounds is a far smaller region.
+     * the picture list's thumbnails 60 times a second; painting only the union
+     * of the previous and new line bounds is far cheaper.
      */
     void repaintArea(const QRect& previous);
     /// Collects the segments for the current hover state, in this widget's coords.
@@ -112,7 +112,7 @@ private:
     Hover m_hover=Hover::None;
     int m_hoverPage=-1;
     /// The control under the pointer while it is over a column. Only this one
-    /// draws its links (hovering the column used to fan out every claim in it).
+    /// draws its links, not every control in the column.
     QWidget* m_hoverControl=nullptr;
     /// The row under the pointer while it is over the tag list. A weak pointer:
     /// the list can be reloaded between two paints.

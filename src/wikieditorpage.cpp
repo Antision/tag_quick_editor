@@ -64,7 +64,7 @@ public:
         // still shows eleven characters. The tag text yields to the pills; if it
         // becomes elided, the tag-list popup preview still opens for it.
         const int aliasTextWidth=chipMetrics.horizontalAdvance(
-            QStringLiteral("一二三四五六七八九十十"))
+            QString(11, QChar(0x4e00)))
             +chipMetrics.horizontalAdvance(QStringLiteral("…"))+2;
         const int shownCount=std::min(kMaxShown,int(shown.size()));
         for(int i=0;i<shownCount;++i){

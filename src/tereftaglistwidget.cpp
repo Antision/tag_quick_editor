@@ -47,8 +47,7 @@ void teRefTagWidget::load(){
     // The decoration is recomputed first: it is a function of the tag text, and
     // the tag's own edit callbacks (this one included) run *before* the list
     // announces tagEdited, so waiting for the editor would draw the old colours.
-    // A widget built during read() got its core after the control asked for it,
-    // which is why the colour used to appear only on the next click.
+    // A widget built during read() gets its core after the control asked for it.
     if(core)
         refreshTagDecoration(core);
     setStyle(teTagStyle(currentStyle<0?normal:currentStyle));
@@ -160,7 +159,7 @@ void teRefTagListWidget::moveSelectionRow(int delta,Qt::KeyboardModifiers modifi
     };
     int from=select_current?findindex(select_current):-1;
     if(from<0){
-        // 没有选中:第一下落在端点上(向下 -> 第一行,向上 -> 最后一行)。
+        // Unchecked: The first drop is on the endpoint (down -> first row, up -> last row).
         int row=delta>0?0:count-1;
         const int step=delta>0?1:-1;
         while(row>=0&&row<count){
@@ -173,11 +172,11 @@ void teRefTagListWidget::moveSelectionRow(int delta,Qt::KeyboardModifiers modifi
             }
             row+=step;
         }
-        return;                             // 整列都不可用
+        return;                             // The entire column is unavailable
     }
     int to=from+delta;
     const int step=delta>0?1:-1;
-    // merge 划掉的行(setEnabled(false))不接键盘,跳过它们。
+    // The crossed out lines merge (setEnabled (false)) are not connected to the keyboard, skip them.
     while(to>=0&&to<count){
         teTagWidgetBase* widget=widgetAt(to);
         if(widget&&widget->isEnabled())
@@ -185,18 +184,18 @@ void teRefTagListWidget::moveSelectionRow(int delta,Qt::KeyboardModifiers modifi
         to+=step;
     }
     if(to<0||to>=count)
-        return;                             // 已经在这一端
+        return;                             // Already at this end
     teTagWidgetBase* target=widgetAt(to);
     if(!target)
         return;
     if(modifiers&Qt::ControlModifier){
-        // Ctrl:只有光标走,已选中的行一个都不动,上一行也不变成选中。
-        // anchor 跟着光标走:Ctrl 跳到位后,接下来的 Shift 就从这里扩。
+        // Ctrl: Only the cursor moves, none of the selected lines move, and the previous line does not become selected.
+        // anchor Follow the cursor: Ctrl jumps to the position, and the next Shift will expand from here.
         setCursorOnly(target);
         select_anchor=target;
     }else if(modifiers&Qt::ShiftModifier){
-        // Shift:从 anchor 到目标之间的每一行都选上(只增不减);anchor
-        // 保持主选中样式,不跟到移动端。
+        // Shift: Select every line between anchor and the target (only increase, not decrease); anchor
+        // Keep the main selection style and do not follow the mobile version.
         teTagWidgetBase* anchor=select_anchor?select_anchor:select_current;
         const int anchorIndex=anchor?findindex(anchor):-1;
         if(anchorIndex<0){
@@ -247,14 +246,14 @@ void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
         // The same thing the "+" of this list does: the add widget for a new tag.
         addButtonClicked();
     } else if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
-        // ↑/↓ 切换选中项;Shift/Ctrl 的行为见 moveSelectionRow()。
+        // ↑/↓ Switch the selected item; see moveSelectionRow() for the behavior of Shift/Ctrl.
         moveSelectionRow(event->key()==Qt::Key_Up?-1:1,event->modifiers());
         event->accept();
     } else if ((event->key() == Qt::Key_Tab
                 || (event->key() == Qt::Key_M && event->modifiers() == Qt::ShiftModifier))
                && manualMergeSupported()) {
-        // 手动合并(H&E / clothes):多选按列表顺序链式合并,单选级联。
-        // 只有实现了合并的列表才吃这两个键,别的列表的 Tab 照常做焦点切换。
+        // Manual merge (H&E / clothes): Multiple selections are chained and merged in list order, single selections are cascaded.
+        // Only the list that has been merged will use these two keys. Tab in other lists will switch focus as usual.
         manualMerge();
     } else {
         QWidget::keyPressEvent(event);
@@ -270,9 +269,8 @@ int teRefTagListWidget::setSelectRange(teTagWidgetBase *in, bool ifclear){
         }
         select.clear();
     }
-    // Both indexes used to be read uninitialised when the anchor or the clicked
-    // row was not a direct layout child (a recycled widget), which walked the
-    // layout backwards from a garbage index.
+    // Both indexes must be initialised: the anchor or clicked row is not always
+    // a direct layout child (recycled widgets).
     int in_index=-1,select_current_index=-1;
     for(int i =0;i<tags.size();++i){
         QWidget*w = layout->itemAt(i)->widget();
@@ -481,16 +479,16 @@ void teRefTagListWidget::applyAdaptiveHeight()
     }
     if (rowHeight <= 0)
         rowHeight = fontMetrics().height() + 10;
-    // 0 条也留一行:6px 的空条读起来像被压扁的边框,而列表始终要能接住拖进来的 tag。
-    // 高度规则(2026-11-24 用户定):
-    //   最多 4 行,行外层留 10px;不足 4 条时按实际条数 × 行高 + 10;
-    //   0 条时只占一行、不加那 10px(空列表不该比一个 tag 还高)。
+    // Leave one line for 0 entries: 6px's empty entries read like a squashed border, and the list must always be able to catch the dragged in tag.
+    // High rules:
+    //   Maximum of 4 rows, leave 10px on the outside of the row; if there are less than 4 rows, the actual number of rows × row height + 10;
+    //   When there are 0 items, it only occupies one line and does not add 10px (the empty list should not be higher than one tag).
     const int rows = qMin(qMax(widgets, 1), 4);
     const int wanted = rows * rowHeight + (widgets == 0 ? 0 : 10);
-    // Both halves matter: the scroll area is what shows the rows, but the control
-    // itself is what the editor row lays out. Fixing only the scroll area left the
-    // row at the height it got while the list was empty - the visible height lagged
-    // one tag behind until the page was rebuilt by switching images.
+    // Both halves matter: the scroll area shows the rows, and the control itself
+    // is what the editor row lays out. Setting only the scroll area leaves the
+    // row at the height it had while the list was empty, so the visible height
+    // lags one tag behind until the page is rebuilt.
     sc->setFixedHeight(wanted);
     // The control also carries the title + "+/-" row above the scroll area; a
     // fixed height of just `wanted` would take those pixels away from the tags.
@@ -510,9 +508,9 @@ void teRefTagListWidget::applyAdaptiveHeight()
     }
     setFixedHeight(wanted + chrome);
     updateGeometry();
-    // Ask the editor page to lay out again. The control is one widget in a row,
-    // and a row inside a page that was built while this list was empty kept the
-    // old geometry until the page was rebuilt (switching images "fixed" it).
+    // Ask the editor page to lay out again. The control is one widget in a row;
+    // a row inside a page built while this list was empty would otherwise keep
+    // its old geometry until the page is rebuilt.
     for (QWidget* parent = parentWidget(); parent; parent = parent->parentWidget()) {
         parent->updateGeometry();
         if (QLayout* layout = parent->layout())
@@ -550,7 +548,7 @@ void teRefTagListWidget::Destroy(teRefTagWidget *tag){
         return;
     auto it=tags.find(tag);
     if(it==tags.end())
-        return;                 // 已经不在:它的 destroy 回调收走过它
+        return;                 // No longer there: its destroy callback has collected it
     teTagList* parentlist = it->second;
     if(!parentTagListWidget||parentlist!=parentTagListWidget->showing_list){
         parentlist->erase(tag->core);
@@ -624,8 +622,8 @@ void teRefTagListWidget::tagDestroy(std::shared_ptr<teTag> tag){
 extern QWidget*global_window;
 void teRefTagListWidget::tagInsertAbove(bool edit, std::shared_ptr<teTag>newtag,int removeDuplicate){
     if(!newtag){
-        // 右键菜单的 "insert above":打开新增窗口,由它把 tag 写到当前 tag 上方。
-        // 旧代码把 edit(bool) 当成 index 传给 taginsert(),还带着空 tag —— 直接崩。
+        // "insert above" in the right-click menu: Open a new window, which writes tag above the current tag.
+        // The old code passed edit(bool) as index to taginsert(), with an empty tag - it crashed directly.
         if(edit)
             insertRequested(false);
         return;

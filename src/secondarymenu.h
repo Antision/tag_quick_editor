@@ -34,7 +34,7 @@ struct SecondaryAction {
     QString submenuPath;
     /// Display family only (the trap aliases): the entry that opens the submenu
     /// borrows the label of whichever member is captured, and is highlighted when
-    /// any member is. It no longer means "exclusive" - these are multi-select.
+    /// any member is. These are multi-select, not exclusive.
     QString group;
     /// "This entry and everything in its submenu are one family" (`family="true"`
     /// in the .ui). The body-part entries use it without a group: `stomach` and
@@ -154,7 +154,7 @@ signals:
     /// The right button was pressed on an entry (opens a third-level menu).
     void entryRightPressed(const QString& id);
     /// Left press on an entry: a pinned menu uses this to preview the entry's
-    /// submenu while the button is held, then pick on release (2026-12-16).
+    /// submenu while the button is held, then pick on release.
     void entryPressed(const QString& id);
     void entryDragged(const QString& id,const QPoint& globalPos);
     void entryReleased(const QString& id,const QPoint& globalPos);

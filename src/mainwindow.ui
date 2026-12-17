@@ -15,7 +15,7 @@
   </property>
   <property name="styleSheet">
    <string notr="true">QMainWindow{
-    border-radius: 10px;             /*四角圆角的直径*/
+    border-radius: 10px;             /*The diameter of the four-corner fillets*/
     border:1px solid rgb(27,27,27);
 }
 QWidget{
