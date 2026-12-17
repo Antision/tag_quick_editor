@@ -878,9 +878,18 @@ void SecondaryButton::activateAction(SecondaryAction action, bool fromSubmenu, b
 
     // Pointing at another entry of the *second* level means the user is done with
     // whatever hung below it: a child menu never survives a click somewhere else
-    // in its parent.
-    if (!fromSubmenu)
-        dropChildrenOf(owner);
+    // in its parent. Clicking the entry whose own level is already open is not
+    // "somewhere else", though: dropping and reopening that child made the menu
+    // flash (appears, disappears, appears again). Let activateFamilyEntry()
+    // decide - it reuses the child when switching the family on and drops it
+    // when switching the family off.
+    if (!fromSubmenu) {
+        SecondaryMenu* existing = childOf(owner);
+        const bool ownLevel = existing && !action.submenuPath.isEmpty()
+                              && existing->uiPath() == action.submenuPath;
+        if (!ownLevel)
+            dropChildrenOf(owner);
+    }
 
     // The add widget composes one tag. An entry selected there must not insert
     // anything by itself (`sailor collar` used to land in the tag list the moment
@@ -1581,14 +1590,22 @@ void SecondaryButton::handleEntryRelease(SecondaryMenu* menu, const QString& id,
     child->setHoverIndex(-1);
     if (m_entryDragHadChild) {
         child->setPreview(false);
-    } else if (onLauncher && launcher && !launcher->checkable
-               && launcher->tags.isEmpty()) {
-        // A plain click on a pure launcher: the click could only open the level
-        // the press already showed. Keep that level (pinned in place) and swallow
-        // the click - dropping the preview and re-opening it flashed the menu
-        // (2026-12-16).
+    } else if (onLauncher && launcher) {
+        // The press already showed the level below. Dropping it here and letting
+        // the click open it again flashed the menu "appears, disappears, appears
+        // again" - for a pure launcher (which was fixed first) and just as much
+        // for an activatable one (`checkable` family entry: the click toggles the
+        // family tag on, then activateFamilyEntry() reuses the child that is
+        // still here; switching it off drops the child itself).
         child->setPreview(false);
-        m_swallowEntryId = id;
+        // A pure launcher's click would either toggle the child away again or
+        // delete its captured tag: toggle-off has to be swallowed (the level
+        // stays open until the next click, when m_entryDragHadChild is true);
+        // the one-shot tag delete is a real action and keeps its click.
+        const bool clickWouldToggleChildAway =
+            !launcher->checkable && !entryCaptured(*launcher);
+        if (clickWouldToggleChildAway)
+            m_swallowEntryId = id;
     } else {
         dropChildrenOf(menu);
     }

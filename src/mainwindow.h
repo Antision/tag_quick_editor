@@ -396,6 +396,11 @@ private:
     /// Rebuilds A's image_features.tscch in the background (MERGE-12).
     void rebuildMergeCache();
     tePictureFile* findPictureByPath(const QString& path) const;
+    /// The dataset manager renamed an image group on disk: follow the new path
+    /// in the picture list so the row name and later saves target the new file.
+    void onExternalImageRenamed(const QString& oldPath,const QString& newPath);
+    /// The dataset manager renamed a folder: rewrite every picture below it.
+    void onExternalFolderRenamed(const QString& oldPath,const QString& newPath);
     /// The single opened root folder, or empty when several are open.
     QString openedRootFolder() const;
     /// Path of `filePath` relative to the common parent of the opened folders.

@@ -43,6 +43,9 @@ struct Breast_Buttongroup : public teTagButtonGroup {
               {qsl("small"),qsl("small"),true,true,false},
               {qsl("medium"),qsl("medium"),true,true,false},
               {qsl("large"),qsl("large"),true,true,false},
+              // flat chest 是 Danbooru 的另一种胸部大小，没有与
+              // small/medium/large 的重叠空间：单人模式下和它们互斥。
+              {qsl("flat"),qsl("flat"),true,true,false},
               // "breasts" 现在是一个真正的按钮:单独点亮 = 捕获裸 "breasts"
               // (没有更具体的描述);它与尺寸词一起点亮时,合并后的
               // "<size> breasts" 正好点亮两个按钮。
@@ -51,9 +54,9 @@ struct Breast_Buttongroup : public teTagButtonGroup {
         {
             layout->setSpacing(1);
             // 尺寸互斥不再走 rules/reform:单人时由 onClicked() 手工执行
-            // (多人 girls>1 时互斥放宽,三个尺寸各写各的 tag)。
+            // (多人 girls>1 时互斥放宽,各尺寸按钮各写各的 tag)。
         }
-        enum { b_small=0, b_medium=1, b_large=2, b_breasts=3 };
+        enum { b_small=0, b_medium=1, b_large=2, b_flat=3, b_breasts=4 };
 
     std::shared_ptr<teTag>breasts_ptr=nullptr;
     /// girls > 1(只数 girl,不含 boy/other)时尺寸互斥放宽。纯查询,现算。
@@ -61,12 +64,13 @@ struct Breast_Buttongroup : public teTagButtonGroup {
         return countNounTags(taglistwidget?taglistwidget->showing_list:nullptr,
                              QStringLiteral("girl"))>1;
     }
-    /// 一个按钮负责的 tag 文本("small breasts" / "breasts")。
+    /// 一个按钮负责的 tag 文本("small breasts" / "flat chest" / "breasts")。
     QString tagTextForButton(int buttonId) const override {
         switch(buttonId){
         case b_small:   return qsl("small breasts");
         case b_medium:  return qsl("medium breasts");
         case b_large:   return qsl("large breasts");
+        case b_flat:    return qsl("flat chest");
         case b_breasts: return qsl("breasts");
         }
         return QString();
@@ -81,7 +85,7 @@ struct Breast_Buttongroup : public teTagButtonGroup {
         if(!tag)
             return false;
         const QString text=*tag;
-        if(text==qsl("breasts"))
+        if(text==qsl("breasts")||text==qsl("flat chest"))
             return true;
         for(const QString& size:{qsl("small"),qsl("medium"),qsl("large")})
             if(text==size+qsl(" breasts"))
@@ -106,21 +110,23 @@ struct Breast_Buttongroup : public teTagButtonGroup {
             return false;
 
         if (static_cast<QString>(*tag) == qsl("breasts")) {
-            if (!linked_tags.empty()) {
-                auto linked = *linked_tags.begin();
-                if (linked && !linked->words.empty()
-                    && (*linked->words.begin())->text != qsl("breasts")) {
-                    // "breasts" gives way to the size already there - unless the two
-                    // were merged once and undo brought both back.
-                    if(!mergeAllowed(*linked,*tag)){
-                        breasts_ptr = tag;
-                        return false;
-                    }
-                    markMerged(*linked,*tag);
-                    tag->retired=true;
-                    breasts_ptr.reset();
-                    return true;
+            // 找一条具体的尺寸 tag（包括 flat chest）把通称并进去；不能拿
+            // 通称自己当目标，也不能依赖 set 里第一个元素的指针顺序。
+            for (const std::shared_ptr<teTag>& linked : linked_tags) {
+                if (!linked || linked == tag || linked->words.empty())
+                    continue;
+                if ((*linked->words.begin())->text == qsl("breasts"))
+                    continue;
+                // "breasts" gives way to the size already there - unless the two
+                // were merged once and undo brought both back.
+                if(!mergeAllowed(*linked,*tag)){
+                    breasts_ptr = tag;
+                    return false;
                 }
+                markMerged(*linked,*tag);
+                tag->retired=true;
+                breasts_ptr.reset();
+                return true;
             }
             breasts_ptr = tag;
             return false;
@@ -165,8 +171,8 @@ struct Breast_Buttongroup : public teTagButtonGroup {
             eraseTagsForButton(id);
         }else{
             if(id!=b_breasts&&!multiTagMode()){
-                for(int other=0;other<3;++other)
-                    if(other!=id)
+                for(int other=0;other<buttons.size();++other)
+                    if(other!=id&&other!=b_breasts)
                         eraseTagsForButton(other);
             }
             insertTagForButton(id);
