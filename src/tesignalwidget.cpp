@@ -1,4 +1,4 @@
-#include "tesignalwidget.h"
+﻿#include "tesignalwidget.h"
 
 #include "secondarybutton.h"   // the menu buttons of a dialog (kind / capture)
 #include "mainwindow.h"     // editTagDecorations(): the one decorations entry point
@@ -24,7 +24,7 @@ QLabel* makeSectionHeading(const QString& text, QWidget* parent)
 {
     auto* label = new QLabel(text, parent);
     label->setProperty("type","sectionHeading");
-    label->setStyleSheet(qsl("QLabel{color:#c8c8c8;font-size:12px;font-style:italic;border:none;background:transparent;}"));
+    label->setStyleSheet(qsl("QLabel{color:#c8c8c8;font-size:14px;font-style:italic;border:none;background:transparent;}"));
     return label;
 }
 
@@ -77,13 +77,9 @@ void addButtonsToGridLayout(QGridLayout *gridLayout, QButtonGroup *buttonGroup,
 void colorsWidget::addSectionToContent(QLayout* sectionLayout,const QString& heading,int column)
 {
     QBoxLayout* target = (column>=0&&column<int(columns.size()))?columns[column]:content_layout;
-    // A delimiter between tag groups, never inside one. Only the top level layout
-    // gets one: inside a column the sections are already separated by their own
-    // captions, and a line there would cut the column in half.
-    if(target==content_layout&&target->count()>0){
-        target->addWidget(target->direction()==QBoxLayout::TopToBottom
-                              ? makeRowSeparator(this) : makeColumnSeparator(this));
-    }
+    // No delimiter rule between button groups any more: the two add widgets
+    // that used to draw a short blue tick now keep the groups apart with plain
+    // spacing (set by the caller on content_layout / columns).
     if(heading.isEmpty()){
         target->addLayout(sectionLayout);
         return;
@@ -91,8 +87,8 @@ void colorsWidget::addSectionToContent(QLayout* sectionLayout,const QString& hea
     // A caption is purely visual: it is wrapped together with its section so it
     // is never part of a composed tag.
     QVBoxLayout* wrapper = new QVBoxLayout;
-    wrapper->setContentsMargins(0,2,0,0);
-    wrapper->setSpacing(0);
+    wrapper->setContentsMargins(0,0,0,0);
+    wrapper->setSpacing(2);
     wrapper->addWidget(makeSectionHeading(heading,this));
     wrapper->addLayout(sectionLayout);
     target->addLayout(wrapper);
@@ -211,7 +207,7 @@ void colorsWidget::chooseComposedType(const QString& tagText, bool toggle)
     emit editingTagChanged(m_composedType);
 }
 
-colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget *parent, int colorListPos, std::optional<QStringList> extraButtons, QVector<QString> headings, QButtonGroup* sharedExclusiveGroup, bool verticalSections, QVector<int> sectionColumns, QHash<QString,QString> buttonCaptions):LiteWidget2(parent){
+colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget *parent, int colorListPos, std::optional<QStringList> extraButtons, QVector<QString> headings, QButtonGroup* sharedExclusiveGroup, bool verticalSections, QVector<int> sectionColumns, QHash<QString,QString> buttonCaptions, QVector<int> sectionGroups):LiteWidget2(parent){
     applyLiteWindowStyle(this);
     // 每个窗口类各自记住自己上次的尺寸/位置。颜色窗和服饰窗都是 colorsWidget,
     // 内容差得多,用第一段的第一个词当后缀区分开。
@@ -254,6 +250,10 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
 
     const bool sharedGroup = (sharedExclusiveGroup != nullptr);
     shared_group = sharedExclusiveGroup;
+    // Sections that share an exclusive group by slot id (the object list splits
+    // one column into several captioned categories but still wants one choice
+    // per column). Wired once per slot; slots are independent of each other.
+    QHash<int,QButtonGroup*> sectionGroupTable;
 
     for(int sectionIndex=0;sectionIndex<objects.size();++sectionIndex){
         auto&[stringlist,ifExclusive]=objects[sectionIndex];
@@ -270,9 +270,33 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
             continue;
         }
         // Sections that must be mutually exclusive across the whole dialog share
-        // one QButtonGroup; the rest get their own.
-        const bool reuseShared = sharedGroup && ifExclusive;
-        QButtonGroup*object_buttongroup = reuseShared ? sharedExclusiveGroup : new QButtonGroup(this);
+        // one QButtonGroup; the rest get their own - or, with `sectionGroups`,
+        // share one by slot with the other sections of the same column.
+        const int groupSlot = sectionGroups.value(sectionIndex, -1);
+        QButtonGroup* object_buttongroup = nullptr;
+        bool reuseShared = false;
+        if(groupSlot >= 0 && ifExclusive){
+            object_buttongroup = sectionGroupTable.value(groupSlot, nullptr);
+            if(!object_buttongroup){
+                object_buttongroup = new QButtonGroup(this);
+                sectionGroupTable.insert(groupSlot, object_buttongroup);
+            }
+            reuseShared = true;                 // already handled / wired below
+            if(!object_buttongroup->property("teSectionGroupWired").toBool()){
+                object_buttongroup->setProperty("teSectionGroupWired", true);
+                object_buttongroup->setExclusive(false);
+                connect(object_buttongroup,&QButtonGroup::buttonToggled,this,[object_buttongroup](QAbstractButton*btn,bool checked){if(checked)buttons_mutual_exclusion(btn,checked,object_buttongroup);},Qt::DirectConnection);
+                if(extraButtons)
+                    connect(object_buttongroup,&QButtonGroup::buttonToggled,this,[this](QAbstractButton*btn,bool checked){
+                        if(checked)
+                        {foreach (QAbstractButton *button, extra_buttongroup->buttons()) {
+                                button->setChecked(false);}
+                        }},Qt::DirectConnection);
+            }
+        } else {
+            reuseShared = sharedGroup && ifExclusive;
+            object_buttongroup = reuseShared ? sharedExclusiveGroup : new QButtonGroup(this);
+        }
         if(!reuseShared){
             object_buttongroup->setExclusive(false);
             if(ifExclusive)

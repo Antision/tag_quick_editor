@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>sexual_positions_bondage_arms_menu</class>
+ <widget class="QWidget" name="sexual_positions_bondage_arms_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>37</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_bound_arms">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound arms</string></property>
+     <property name="tags" stdset="0"><string>bound arms</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_bound_elbows">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound elbows</string></property>
+     <property name="tags" stdset="0"><string>bound elbows</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_bound_fingers">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound fingers</string></property>
+     <property name="tags" stdset="0"><string>bound fingers</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_bound_wrists">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound wrists</string></property>
+     <property name="tags" stdset="0"><string>bound wrists</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

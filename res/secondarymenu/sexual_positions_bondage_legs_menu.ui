@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>sexual_positions_bondage_legs_menu</class>
+ <widget class="QWidget" name="sexual_positions_bondage_legs_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>66</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_bound_legs">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound legs</string></property>
+     <property name="tags" stdset="0"><string>bound legs</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_bound_calves">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound calves</string></property>
+     <property name="tags" stdset="0"><string>bound calves</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_bound_feet">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound feet</string></property>
+     <property name="tags" stdset="0"><string>bound feet</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_bound_knees">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound knees</string></property>
+     <property name="tags" stdset="0"><string>bound knees</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_bound_thighs">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound thighs</string></property>
+     <property name="tags" stdset="0"><string>bound thighs</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_bound_toes">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bound toes</string></property>
+     <property name="tags" stdset="0"><string>bound toes</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

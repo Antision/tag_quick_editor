@@ -1,0 +1,96 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>after_menu</class>
+ <widget class="QWidget" name="after_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>95</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_after_vaginal">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after vaginal</string></property>
+     <property name="tags" stdset="0"><string>after vaginal</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_after_anal">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after anal</string></property>
+     <property name="tags" stdset="0"><string>after anal</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_after_rape">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after rape</string></property>
+     <property name="tags" stdset="0"><string>after rape</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_after_fellatio">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after fellatio</string></property>
+     <property name="tags" stdset="0"><string>after fellatio</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_after_ejaculation">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after ejaculation</string></property>
+     <property name="tags" stdset="0"><string>after ejaculation</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_after_paizuri">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after paizuri</string></property>
+     <property name="tags" stdset="0"><string>after paizuri</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_afterglow">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>afterglow</string></property>
+     <property name="tags" stdset="0"><string>afterglow</string></property>
+    </widget>
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="chk_after_masturbation">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>after masturbation</string></property>
+     <property name="tags" stdset="0"><string>after masturbation</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_morning_after">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>morning after</string></property>
+     <property name="tags" stdset="0"><string>morning after</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_pov_across_bed">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>pov across bed</string></property>
+     <property name="tags" stdset="0"><string>pov across bed</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_implied_after_sex">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>implied after sex</string></property>
+     <property name="tags" stdset="0"><string>implied after sex</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

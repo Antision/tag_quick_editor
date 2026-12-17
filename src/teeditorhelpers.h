@@ -1,4 +1,4 @@
-/*
+﻿/*
  * teeditorhelpers.h - editor wide state and small helpers that the control
  * classes share. They used to live at the top of teeditor_derive.cpp, which made
  * every control that moved to its own header depend on that file.
@@ -28,5 +28,5 @@ inline const QSet<QString> preposwords{
 };
 
 /// Object list vocabulary (used by its filter()).
-    inline QSet<QString> object1 {qsl("cum"),qsl("erection"),qsl("tentacle"),qsl("egg"),qsl("slime"),qsl("worm"),qsl("insect")};
-    inline QSet<QString> bodyparts{qsl("pussy"),qsl("ass"),qsl("body"),qsl("face"),qsl("mouth"),qsl("breasts"),qsl("uterus"),qsl("clothes"),qsl("panties"),qsl("penis"),qsl("nipples"),qsl("urethra")};
+    inline QSet<QString> object1 {qsl("cum"),qsl("erection"),qsl("tentacle"),qsl("egg"),qsl("slime"),qsl("worm"),qsl("insect"),qsl("penis"),qsl("penetration")};
+    inline QSet<QString> bodyparts{qsl("pussy"),qsl("ass"),qsl("body"),qsl("face"),qsl("mouth"),qsl("breasts"),qsl("uterus"),qsl("clothes"),qsl("panties"),qsl("penis"),qsl("nipples"),qsl("urethra"),qsl("stomach"),qsl("pantyhose"),qsl("shoes"),qsl("cervix")};

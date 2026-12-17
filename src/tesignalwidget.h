@@ -1,4 +1,4 @@
-#ifndef TESIGNALWIDGET_H
+﻿#ifndef TESIGNALWIDGET_H
 #define TESIGNALWIDGET_H
 #include "tepicturelistview.h"
 #include "litewidget2.h"
@@ -159,7 +159,8 @@ public:
                  QButtonGroup* sharedExclusiveGroup=nullptr,
                  bool verticalSections=false,
                  QVector<int> sectionColumns={},
-                 QHash<QString,QString> buttonCaptions={});
+                 QHash<QString,QString> buttonCaptions={},
+                 QVector<int> sectionGroups={});
 
 
     /**

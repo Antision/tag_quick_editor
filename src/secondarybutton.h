@@ -1,4 +1,4 @@
-#ifndef SECONDARYBUTTON_H
+﻿#ifndef SECONDARYBUTTON_H
 #define SECONDARYBUTTON_H
 
 #include "secondarycaption.h"
@@ -61,6 +61,11 @@ public:
 
     /// How many lines the caption may use. 1 by default; the faces button uses 2.
     void setMaxCaptionLines(int lines);
+
+    /// A generic tag that gives way to any of `specifics` when both are captured
+    /// (`animal penis` next to `dog penis`). The specific tag survives; the
+    /// generic one is retired as a merge, whichever was read/added first.
+    void setGenericMergeRule(const QString& generic, const QStringList& specifics);
     int maxCaptionLines() const { return m_maxLines; }
 
     /**
@@ -301,6 +306,9 @@ private:
     /// whose own tag is captured while some child of its family is captured too
     /// has that tag retired (merged into the child spelling).
     void mergePureSecondaryParents();
+    /// Generic-tag merge rules (setGenericMergeRule): retire the generic tag
+    /// whenever one of its specific spellings is captured too.
+    void mergeGenericTags();
     /// A press that lands inside one of the menus (the preview is click-through, so
     /// those arrive at the button).
     void handleMenuPress(const QPoint& global, bool right);
@@ -398,6 +406,12 @@ private:
     int m_maxLines = 1;
     /// Builds a tag from an entry's text; empty means teTag(text).
     std::function<std::shared_ptr<teTag>(const QString&)> m_tagBuilder;
+    struct GenericMergeRule {
+        QString generic;
+        QStringList specifics;
+    };
+    QVector<GenericMergeRule> m_genericMergeRules;
+    bool m_mergingGeneric = false;
     /// The entries of the first menu and of every third-level menu it declares.
     QVector<Action> m_actions;
     /// The same for the second menu (SC-05).

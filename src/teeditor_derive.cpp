@@ -1,4 +1,4 @@
-#include "teeditor_derive.h"
+﻿#include "teeditor_derive.h"
 #include "teeditorcontrol.h"
 // The controls live in these headers now; they used to be declared inside the
 // editor constructors below, which made this file a 2400 line wall.
@@ -27,6 +27,51 @@ bool is_shade(const QString& shade_word){
     return shades.contains(shade_word);
 }
 QStringList editorNames{qsl("custom"),qsl("pretreat"),qsl("hair and eyes"),qsl("clothes"),qsl("nsfw"),qsl("decorations"),qsl("wiki")};
+
+namespace {
+/// Vertical gray dashed separator between two add-widget columns. A solid rule
+/// read like part of the grid; the dashed gray line only divides the columns.
+class DashedColumnSeparator : public QWidget {
+public:
+    explicit DashedColumnSeparator(QWidget* parent = nullptr) : QWidget(parent) {
+        setFixedWidth(1);
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Expanding);
+    }
+protected:
+    void paintEvent(QPaintEvent*) override {
+        QPainter painter(this);
+        QPen pen(QColor(0x70, 0x70, 0x70));
+        pen.setStyle(Qt::DashLine);
+        pen.setDashPattern({4, 4});
+        painter.setPen(pen);
+        const int x = width() / 2;
+        painter.drawLine(x, 0, x, height());
+    }
+};
+
+/// Give a column-arranged add widget its final geometry: generous horizontal
+/// gap with a dashed rule between columns, tight vertical gaps inside a
+/// column, and a bottom stretch so sections hug the top instead of spreading
+/// their spare height between a caption and its buttons.
+void finishColumnLayout(colorsWidget* widget, int horizontalSpacing, int verticalSpacing)
+{
+    if (!widget)
+        return;
+    if (auto* box = qobject_cast<QHBoxLayout*>(widget->content_layout)) {
+        box->setSpacing(horizontalSpacing);
+        for (int i = 1; i < widget->columns.size(); ++i)
+            box->insertWidget(i * 2 - 1, new DashedColumnSeparator(widget));
+    }
+    for (QVBoxLayout* column : widget->columns) {
+        column->setSpacing(verticalSpacing);
+        // Equal stretch above and below: each column's content is centred
+        // vertically while captions still hug their own button group.
+        column->insertStretch(0, 1);
+        column->addStretch(1);
+    }
+}
+} // namespace
 
 QPair<int,int> is_color(const teTag& tag,int offset) {
     // The whole colour phrase, not only its first colour: "blue and white",
@@ -363,11 +408,14 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     // sit at 0 shade, 1 colours, 2 pattern, 3 inner, 4 hair/eyes. An off-by-one
     // here made the fallback fire on the inner column and composed
     // "grey hair hair".
+    // Pattern (gradient / streaked) and inner share one column; hair/eyes is
+    // the next column. Dashed gray rules divide the three columns.
     auto* hairPalette = new colorsWidget({{{qsl("gradient"),qsl("streaked")},true},
                                           {{qsl("inner")},false},
                                           {{qsl("hair"),qsl("eyes")},true}},
-                                         nullptr);
+                                         nullptr, 0, {}, {}, nullptr, false, {1, 1, 2});
     hairPalette->setFallbackCategory(4,qsl("hair"));
+    finishColumnLayout(hairPalette, 12, 8);
     // "streaked" / "gradient" turn the colour grid into the same draggable
     // colour queue the clothes add widget uses ("blue and white streaks",
     // "white to blue gradient hair").
@@ -1100,7 +1148,51 @@ private:
 } // namespace
 
 teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidget *parent):teEditor_standard(in_taglistwidget,name, QStringLiteral("nsfw"), parent){
-    addControl(new Object_list(new colorsWidget({{QStringList{object1.begin(),object1.end()},true},{QStringList{preposwords.begin(),preposwords.end()},true},{QStringList{bodyparts.begin(),bodyparts.end()},true}},nullptr,-1),taglistwidget));
+    // Object insertion-ish words: three columns (object / preposition / body
+    // part) with the long columns split into visual categories. Sections of one
+    // column still share one exclusive button group, so the composed tag has
+    // one word from each column. `sectionGroups` ties them together.
+    const QVector<QStringList> objectGroups{
+        {qsl("penis"),qsl("erection"),qsl("penetration")},
+        {qsl("cum"),qsl("slime")},
+        {qsl("tentacle"),qsl("egg"),qsl("worm"),qsl("insect")},
+    };
+    const QVector<QStringList> prepositionGroups{
+        {qsl("in"),qsl("on"),qsl("under"),qsl("onto"),qsl("inside"),
+         qsl("beneath"),qsl("underneath"),qsl("at"),qsl("beside"),qsl("between")},
+        {qsl("from"),qsl("through"),qsl("into"),qsl("across"),qsl("around"),
+         qsl("against"),qsl("past"),qsl("toward"),qsl("towards")},
+    };
+    const QVector<QStringList> bodyPartGroups{
+        {qsl("body"),qsl("breasts"),qsl("nipples"),qsl("stomach")},
+        {qsl("pussy"),qsl("ass"),qsl("penis"),qsl("urethra"),qsl("uterus"),qsl("cervix")},
+        {qsl("face"),qsl("mouth")},
+        {qsl("clothes"),qsl("panties"),qsl("pantyhose"),qsl("shoes")},
+    };
+    QVector<QPair<QStringList,bool>> objectSections;
+    QVector<QString> objectHeadings;
+    QVector<int> objectColumns;
+    QVector<int> objectGroupIds;
+    const auto appendGroups=[&](const QVector<QStringList>& groups,
+                                const QStringList& headings,int column,int groupId){
+        for(int i=0;i<groups.size();++i){
+            objectSections.append({groups[i],true});
+            objectHeadings.append(headings.value(i));
+            objectColumns.append(column);
+            objectGroupIds.append(groupId);
+        }
+    };
+    appendGroups(objectGroups,{qsl("body"),qsl("fluids"),qsl("creatures")},0,0);
+    appendGroups(prepositionGroups,{qsl("position"),qsl("direction")},1,1);
+    appendGroups(bodyPartGroups,{qsl("torso"),qsl("lower body / internal"),
+                                  qsl("face"),qsl("clothing")},2,2);
+    auto* objectWidget=new colorsWidget(std::move(objectSections),nullptr,-1,{},
+                                        objectHeadings,nullptr,false,
+                                        objectColumns,{},objectGroupIds);
+    // Dashed gray rules between the three columns; inside a column the caption
+    // hugs its group and sections are separated by a small vertical gap only.
+    finishColumnLayout(objectWidget, 12, 8);
+    addControl(new Object_list(objectWidget,taglistwidget));
 
     // Body parts: one button, three regions, and every part with variants opens
     // one more level (region -> part -> variant, four in all).
@@ -1108,6 +1200,12 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
         QStringLiteral(":/secondarymenu/body_parts_menu.ui"), qsl("(body part)"));
     bodyParts->setObjectName(qsl("body_parts"));
     bodyParts->setMaxCaptionLines(2);
+    // `animal penis` is a real tag but not one tqe recommends next to a species:
+    // keeping it automatically gives way to any specific animal penis tag.
+    bodyParts->setGenericMergeRule(qsl("animal penis"),{
+        qsl("bull penis"),qsl("cat penis"),qsl("dog penis"),qsl("dolphin penis"),
+        qsl("duck penis"),qsl("goat penis"),qsl("horse penis"),qsl("knotted penis"),
+        qsl("pig penis"),qsl("snake penis"),qsl("spiked penis"),qsl("beaded penis")});
     addControl(bodyParts);
 
     addRow({{qsl("type")},{},{new teTagCheckBox({ "sex" }),
@@ -1116,19 +1214,26 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
                                 new teTagCheckBox({ "anal" }),
                                 new teTagCheckBox({ "oral" })}});
 
-    addRow({{},{},{new teTagButtonGroup{{{qsl("aft"),qsl("after"),true},{qsl("imm"),qsl("imminent"),true},{qsl("vaginal"),qsl("vaginal"),false}}},
-                    new teTagButtonGroup{{{qsl("aft"),qsl("after"),true},{qsl("imm"),qsl("imminent"),true},{qsl("rape"),qsl("rape"),false}}}}}); 
-
     addRow({{},{},{new teTagCheckBox({ "paizuri" }),
                     new teTagCheckBox({ "footjob" }),
                     new teTagCheckBox({ "fingering" }),
                     new teTagCheckBox({ "group","group sex" })}});
 
-    addControl(new teTagCheckBox({ "cervical penetration" }));
-
     addRow({{},{},{new teTagCheckBox({"(female)", "female masturbation" }),
                     new teTagCheckBox({ "(male)", "male masturbation"  }),
                     new teTagCheckBox({ "masturbation" })}});
+
+    // after / imminent moved down to the last row of the type block: two pure
+    // secondary buttons, each grouping the tags that start with its word.
+    {
+        auto* after = new SecondaryButton(QStringLiteral(":/secondarymenu/after_menu.ui"),
+                                          qsl("after"));
+        after->setObjectName(qsl("after"));
+        auto* imminent = new SecondaryButton(QStringLiteral(":/secondarymenu/imminent_menu.ui"),
+                                             qsl("imminent"));
+        imminent->setObjectName(qsl("imminent"));
+        addRow({{},{},{after,imminent}});
+    }
 
     addRow({{qsl("liquid")},{},{new teTagCheckBox({ "cum inside" }),
                                   new teTagCheckBox({ "lactation" }),
@@ -1140,9 +1245,9 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     // orgasm / moaning and the worked-up expressions live in the faces menu now
     // (`orgasm face` is not a danbooru tag - it is `orgasm`).
 
-    addRow({{qsl("comic elements")},{},{new teTagCheckBox({ "trembling" })}});
-    addRow({{},{},{new teTagCheckBox({ "twitching" }),
-                    new teTagCheckBox({ "speech bubble" }),
+    addRow({{qsl("comic elements")},{},{new teTagCheckBox({ "trembling" }),
+                                        new teTagCheckBox({ "twitching" })}});
+    addRow({{},{},{new teTagCheckBox({ "speech bubble" }),
                     new teTagCheckBox({ "sound effects" })}});
     // "text" is not a danbooru tag: the button only opens the menu of the tags
     // that say what kind of text it is (2026-12-15).
@@ -1155,27 +1260,25 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
         cutaway->setObjectName(qsl("cutaway"));
         addRow({{},{},{textMenu, cutaway}});
     }
-    addRow({{},{},{new teTagCheckBox({ "emphasis lines" })}});
-
-    addRow({{qsl("physical traits")},{},{new teTagCheckBox({ "(female)", "female pubic hair" }),
-                                             new teTagCheckBox({  "(male)","male pubic hair" }),
-                                             new teTagCheckBox({ "pubic hair" })}});
+    {
+        auto* emphasis = new SecondaryButton(
+            QStringLiteral(":/secondarymenu/emphasis_lines_menu.ui"),
+            qsl("(emphasis lines)"));
+        emphasis->setObjectName(qsl("emphasis_lines"));
+        addRow({{},{},{emphasis}});
+    }
 
     addRow({{},{},{new teTagCheckBox({ "smalldom" }),
-                    new teTagCheckBox({ "size diff","size difference" }),
-                    new teTagCheckBox({ "mounting" })}});
+                    new teTagCheckBox({ "size diff","size difference" })}});
 
     addRow({{},{},{new teTagCheckBox({ "pregnant" }),
                     new teTagCheckBox({ "cum inflation" })}});
 
-    addRow({{qsl("object")},{},{new teTagCheckBox({"ride","riding machine" }),
-                                  new teTagCheckBox({"machine","sex machine" }),
-                                  new teTagCheckBox({"toy", "sex toy"  }),
-                                  new teTagCheckBox({ "gap","gaping"  })}});
-
     // The two insertion buttons share a row: the generic one (capture only) on
-    // the left, the objects that can actually be added on the right.
-    addRow({{},{},{new ObjectInsertionButton,
+    // the left, the objects that can actually be added on the right. The four
+    // object buttons (riding machine / sex machine / sex toy / gaping) moved
+    // into the (objects) menu with their full names.
+    addRow({{qsl("object")},{},{new ObjectInsertionButton,
                     [] {
                         auto* objects = new SecondaryButton(
                             QStringLiteral(":/secondarymenu/objects_menu.ui"),
@@ -1186,8 +1289,7 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
                     }()}});
 
     addRow({{},{},{new teTagCheckBox({ "giving birth" }),
-                    new teTagCheckBox({ "unbirth" }),
-                    new teTagCheckBox({ "prolapse" })}});
+                    new teTagCheckBox({ "unbirth" })}});
 
     // Bestiality is one button whose menu holds the animals (and zoophilia):
     // a click writes `bestiality` itself, a menu pick adds the animal word.
@@ -1218,8 +1320,10 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     positions->setMaxCaptionLines(2);
     addControl(positions);
 
-    addRow({{qsl("misc")},{},{new teTagCheckBox({ "toddlercon" }),
-                              new teTagCheckBox({ "diaper" })}});
+    addRow({{qsl("misc")},{},{new teTagCheckBox({ "cervical penetration" }),
+                              new teTagCheckBox({ "prolapse" })}});
+    addRow({{},{},{new teTagCheckBox({ "toddlercon" }),
+                    new teTagCheckBox({ "diaper" })}});
     addRow({{},{},{new teTagCheckBox({"fisting"}),
                     new teTagCheckBox({"omorashi"}),
                     new teTagCheckBox({"peeing"}),
@@ -1230,7 +1334,7 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
                     new teTagCheckBox({"scat"})}});
 
     addRow({{},{},{new teTagCheckBox({"guro"}),
-                    new teTagCheckBox({"snuff"}),
+                    new teTagCheckBox({"incest"}),
                     new teTagCheckBox({"amputee"}),
                     new teTagCheckBox({"netorare"})}});
 

@@ -1,4 +1,4 @@
-#include "teeditorlistpageview.h"
+﻿#include "teeditorlistpageview.h"
 #include "testyle.h"
 #include "func.h"
 
@@ -27,95 +27,120 @@ bool teEditorListPageModel::setData(const QModelIndex &index, const QVariant &va
 }
 
 QMimeData *teEditorListPageModel::mimeData(const QModelIndexList &indexes) const {
-    if (indexes.isEmpty()) return nullptr;
+    if (indexes.isEmpty() || !layout || myPageIdx < 0 || myPageIdx >= layout->editors.size())
+        return nullptr;
     QMimeData *mimeData = new QMimeData;
 
     QByteArray encodedData;
     QDataStream stream(&encodedData, QIODevice::WriteOnly);
+    QStringList rows;
+    const int rowCount = layout->editors[myPageIdx].size();
     for (const QModelIndex &index : indexes) {
-        if (index.isValid()) {
-            stream << myPageIdx << index.row();
-        }
+        if (!index.isValid() || index.row() < 0 || index.row() >= rowCount)
+            continue;
+        stream << myPageIdx << index.row();
+        rows.append(layout->editors[myPageIdx][index.row()]);
+    }
+    if (rows.isEmpty()) {
+        delete mimeData;
+        return nullptr;
     }
     mimeData->setData("application/x-qabstractitemmodeldatalist", encodedData);
-
-    QString finalStr;
-    for (const QModelIndex &index : indexes) {
-        finalStr.append(layout->editors[myPageIdx][index.row()]);
-        finalStr.append(qsl(", "));
-    }
-    finalStr.chop(2);
-    mimeData->setText(finalStr);
+    mimeData->setText(rows.join(QStringLiteral(", ")));
     return mimeData;
 }
 
+bool teEditorListPageModel::removeRows(int row, int count, const QModelIndex &parent) {
+    Q_UNUSED(parent);
+    if (!layout || myPageIdx < 0 || myPageIdx >= layout->editors.size() || count <= 0)
+        return false;
+    QStringList &rows = layout->editors[myPageIdx];
+    if (row < 0 || row + count > rows.size())
+        return false;
+    beginRemoveRows(QModelIndex(), row, row + count - 1);
+    for (int i = 0; i < count; ++i)
+        rows.removeAt(row);
+    endRemoveRows();
+    return true;
+}
+
 bool teEditorListPageModel::dropMimeData(const QMimeData *data, Qt::DropAction action, int row, int column, const QModelIndex &parent) {
-    QByteArray encodedData = data->data(QStringLiteral("application/x-qabstractitemmodeldatalist"));
-    QDataStream stream(&encodedData, QIODevice::ReadOnly);
-    if(stream.atEnd())return false;
-    QVector<QPair<int,int>>pageAndIndex;
-    int pageIndex,sourceRow;
+    Q_UNUSED(action);
+    Q_UNUSED(column);
+    if (!data || !layout || !parentLayoutWidget || myPageIdx < 0 || myPageIdx >= layout->editors.size())
+        return false;
+
+    const QByteArray encodedData = data->data(QStringLiteral("application/x-qabstractitemmodeldatalist"));
+    QDataStream stream(encodedData);
+    if (stream.atEnd())
+        return false;
+    QVector<QPair<int, int>> pageAndIndex;
     while (!stream.atEnd()) {
+        int pageIndex = -1, sourceRow = -1;
         stream >> pageIndex >> sourceRow;
-        pageAndIndex.push_back({pageIndex,sourceRow});
+        if (stream.status() != QDataStream::Ok)
+            return false;
+        // Stale or malformed payloads (e.g. a page model rebuilt while the
+        // drag was in flight) must not index into the widget vectors.
+        if (pageIndex < 0 || pageIndex >= layout->editors.size()
+            || pageIndex >= parentLayoutWidget->listviews.size())
+            return false;
+        if (sourceRow < 0 || sourceRow >= layout->editors[pageIndex].size())
+            continue;
+        const QPair<int, int> item{pageIndex, sourceRow};
+        if (!pageAndIndex.contains(item))
+            pageAndIndex.append(item);
     }
+    if (pageAndIndex.isEmpty())
+        return false;
+
     if (row == -1) {
-        if(parent.row()>-1)
+        if (parent.isValid() && parent.model() == this && parent.row() >= 0)
             row = parent.row();
         else
-            row = rowCount();
+            row = layout->editors[myPageIdx].size();
+    }
+    const int targetSize = layout->editors[myPageIdx].size();
+    row = qBound(0, row, targetSize);
+
+    // Collect the names first: removing rows from any page shifts the vectors.
+    std::sort(pageAndIndex.begin(), pageAndIndex.end());
+    QStringList movedNames;
+    movedNames.reserve(pageAndIndex.size());
+    for (const auto &[pageIndex, sourceRow] : pageAndIndex)
+        movedNames.append(layout->editors[pageIndex][sourceRow]);
+
+    int removedBeforeRow = 0;
+    QMap<int, QList<int>> rowsByPage;
+    for (const auto &[pageIndex, sourceRow] : pageAndIndex) {
+        rowsByPage[pageIndex].append(sourceRow);
+        if (pageIndex == myPageIdx && sourceRow < row)
+            ++removedBeforeRow;
     }
 
-    QList<std::pair<int, int>> samePageItems;
-    std::function<bool(const std::pair<int, int>&,const std::pair<int, int>&)>f = [](const std::pair<int, int>&l,const std::pair<int, int>&r)->bool{
-        if(l.first!=r.first)
-            return l.first<r.first;
-        else
-            return l.second>r.second;
-    };
-    QList<std::pair<int, int>> otherPageItems;
-    for (const auto& item : pageAndIndex) {
-        parentLayoutWidget->listviews[item.first].first->model()->removeRow(sourceRow);
-        if (item.first == myPageIdx) {
-            samePageItems.append(item);
-        } else {
-            otherPageItems.append(item);
+    // Remove one page at a time from the bottom up, through the model so the
+    // matching QListView receives proper begin/endRemoveRows signals. The old
+    // path fired removeRows without changing the backing list and then took
+    // the item out silently; repeating a drag corrupted the view's indexes.
+    for (auto it = rowsByPage.begin(); it != rowsByPage.end(); ++it) {
+        QList<int> &rows = it.value();
+        std::sort(rows.begin(), rows.end(), std::greater<int>());
+        rows.erase(std::unique(rows.begin(), rows.end()), rows.end());
+        QAbstractItemModel *sourceModel = nullptr;
+        if (it.key() >= 0 && it.key() < parentLayoutWidget->listviews.size())
+            sourceModel = parentLayoutWidget->listviews[it.key()].second;
+        if (!sourceModel)
+            continue;
+        for (int sourceRow : rows) {
+            if (!sourceModel->removeRow(sourceRow))
+                sourceModel->removeRows(sourceRow, 1);
         }
     }
 
-    int countBeforeRow = 0;
-    for (const auto& [page, index] : samePageItems) {
-        if (index < row) {
-            countBeforeRow++;
-        }
-    }
-
-    int adjustedRow = row - countBeforeRow;
-
-    std::sort(samePageItems.begin(), samePageItems.end(),
-              [](const auto& a, const auto& b) { return a.second > b.second; });
-    std::sort(otherPageItems.begin(), otherPageItems.end(),
-              [](const auto& l, const auto& r) {
-        if(l.first!=r.first)
-            return l.first<r.first;
-        else
-            return l.second>r.second; });
-    QStringList movedEditors;
-
-    for (const auto& [page, index] : samePageItems) {
-        movedEditors.prepend(layout->editors[page].takeAt(index));
-        parentLayoutWidget->listviews[page].first->model()->removeRows(index,1);
-    }
-
-    for (const auto& [page, index] : otherPageItems) {
-        movedEditors.append(layout->editors[page].takeAt(index));
-        parentLayoutWidget->listviews[page].first->model()->removeRows(index,1);
-    }
-
-    beginInsertRows(QModelIndex(), adjustedRow, adjustedRow + movedEditors.size() - 1);
-    for (const QString& editorName : movedEditors) {
-        layout->editors[myPageIdx].insert(adjustedRow, editorName);
-    }
+    const int insertAt = qBound(0, row - removedBeforeRow, int(layout->editors[myPageIdx].size()));
+    beginInsertRows(QModelIndex(), insertAt, insertAt + movedNames.size() - 1);
+    for (int i = 0; i < movedNames.size(); ++i)
+        layout->editors[myPageIdx].insert(insertAt + i, movedNames[i]);
     endInsertRows();
     return true;
 }
@@ -128,10 +153,9 @@ void teEditorListPageDelegate::updateEditorGeometry(QWidget *editor, const QStyl
 
 void teEditorListPageDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
     painter->save();
-    const QString* editorNamePtr = static_cast<QString*>(index.internalPointer());
-    // Same two states as the tag list (TagDelegate): purple when it is just there,
-    // green once it is the selection. The row itself stays black in both cases -
-    // a filled green block read as a button, not as a selected row.
+    const QString editorName = index.data(Qt::DisplayRole).toString();
+    // Rows are rounded yellow cards: 2 px border, bold 13 pt label (2 pt smaller
+    // than the old 15 pt). Selection keeps the tag-list green as the state cue.
     const bool selected=option.state&QStyle::State_Selected;
     const bool hovered=option.state&QStyle::State_MouseOver;
     QColor borderColor;
@@ -140,20 +164,24 @@ void teEditorListPageDelegate::paint(QPainter *painter, const QStyleOptionViewIt
         borderColor=QColor(0x00,0xd9,0x6d);
         textColor=QColor(0x00,0xd9,0x6d);
     }else{
-        borderColor=hovered?QColor(0xc9,0xaa,0xff):QColor(0xb2,0x88,0xff);
+        borderColor=hovered?QColor(0xff,0xe0,0x66):QColor(0xff,0xd4,0x3b);
         textColor=QColor(Qt::white);
     }
-    QRect rect = option.rect;
+    const QRect rect = option.rect;
+    painter->setRenderHint(QPainter::Antialiasing,true);
     painter->setPen(Qt::NoPen);
     painter->setBrush(QColor(0,0,0));
     painter->drawRect(rect);
 
-    painter->setPen(QPen(borderColor, 1));
-    painter->drawRect(rect.adjusted(1, 1, -1, -1));
+    painter->setPen(QPen(borderColor, 2));
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRoundedRect(QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0), 5.0, 5.0);
 
+    QFont font(appFontFamily(), 13);
+    font.setBold(true);
+    painter->setFont(font);
     painter->setPen(textColor);
-    painter->setFont(QFont(appFontFamily(), 15));
-    painter->drawText(rect.adjusted(3, 0, 0, 0), Qt::AlignVCenter | Qt::AlignLeft, *editorNamePtr);
+    painter->drawText(rect.adjusted(8, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft, editorName);
     painter->restore();
 }
 
@@ -166,7 +194,11 @@ EditorListLayoutWidget::EditorListLayoutWidget(editorListLayout *in_editorlistla
     layout->setSpacing(2);
     addPageButton = new QPushButton;
     addPageButton->setStyleSheet(addButtonStyle);
+    addPageButton->setFixedWidth(48);
     addPageButton->setSizePolicy(QSizePolicy::Fixed,QSizePolicy::Expanding);
+    // The icon pass that replaced the old bin/tick/plus PNGs left this button
+    // empty: re-attach the green plus (same hover-glow icon as the add widgets).
+    applySignalButtonIcons(nullptr, addPageButton, nullptr);
     connect(addPageButton,&QPushButton::clicked,this,&EditorListLayoutWidget::addList,Qt::DirectConnection);
 }
 
@@ -180,13 +212,22 @@ void EditorListLayoutWidget::addList(bool notAddPageInLayout){
     newlistview->setEditTriggers(QAbstractItemView::NoEditTriggers);
     newlistview->setSelectionMode(QAbstractItemView::ExtendedSelection);
     newlistview->setDragDropMode(QAbstractItemView::DragDrop);
-    newlistview->setDefaultDropAction(Qt::MoveAction);
+    // The model implements the move itself in dropMimeData and returns true.
+    // Announcing MoveAction here also made QAbstractItemView call
+    // clearOrRemove() after the drop, deleting a second row from the source
+    // model; with CopyAction the view leaves the move entirely to the model.
+    newlistview->setDefaultDropAction(Qt::CopyAction);
     newlistview->setDragDropOverwriteMode(false);
     newlistview->setDragEnabled(true);
     newlistview->setAcceptDrops(true);
     newlistview->setDropIndicatorShown(true);
+    // List columns share the window width, growing/shrinking with it. Rows fill
+    // the viewport, so the horizontal bar is only a 2px border-overflow
+    // artifact; disable it rather than let a fixed 200px column show it.
+    newlistview->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    newlistview->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
     listviews.push_back({newlistview,neweditorlistpagemodel});
     newlistview->setStyleSheet(teStyle::list(0));
-    layout->addWidget(newlistview);
-    layout->addWidget(addPageButton);
+    layout->addWidget(newlistview, 1);
+    layout->addWidget(addPageButton, 0);
 }

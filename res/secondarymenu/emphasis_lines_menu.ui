@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>emphasis_lines_menu</class>
+ <widget class="QWidget" name="emphasis_lines_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>153</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_emphasis_lines">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>emphasis lines</string></property>
+     <property name="tags" stdset="0"><string>emphasis lines</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_notice_lines">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>notice lines</string></property>
+     <property name="tags" stdset="0"><string>notice lines</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_caret_caret_caret">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>^^^</string></property>
+     <property name="tags" stdset="0"><string>^^^</string></property>
+    </widget>
+   </item>
+   <item row="0" column="3">
+    <widget class="QPushButton" name="chk_plus_plus_plus">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>+++</string></property>
+     <property name="tags" stdset="0"><string>+++</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_shout_lines">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>shout lines</string></property>
+     <property name="tags" stdset="0"><string>shout lines</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_squeans">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>squeans</string></property>
+     <property name="tags" stdset="0"><string>squeans</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+    <widget class="QPushButton" name="chk_loving_aura">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>loving aura</string></property>
+     <property name="tags" stdset="0"><string>loving aura</string></property>
+    </widget>
+   </item>
+   <item row="1" column="3">
+    <widget class="QPushButton" name="chk_anger_vein">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>anger vein</string></property>
+     <property name="tags" stdset="0"><string>anger vein</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_spoken_ellipsis">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken ellipsis</string></property>
+     <property name="tags" stdset="0"><string>spoken ellipsis</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_spoken_question_mark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken question mark</string></property>
+     <property name="tags" stdset="0"><string>spoken question mark</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+    <widget class="QPushButton" name="chk_spoken_interrobang">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken interrobang</string></property>
+     <property name="tags" stdset="0"><string>spoken interrobang</string></property>
+    </widget>
+   </item>
+   <item row="2" column="3">
+    <widget class="QPushButton" name="chk_spoken_exclamation_mark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spoken exclamation mark</string></property>
+     <property name="tags" stdset="0"><string>spoken exclamation mark</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_sweatdrop">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sweatdrop</string></property>
+     <property name="tags" stdset="0"><string>sweatdrop</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/emphasis_lines_sweatdrop_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_star">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>star (symbol)</string></property>
+     <property name="tags" stdset="0"><string>star (symbol)</string></property>
+    </widget>
+   </item>
+   <item row="3" column="2">
+    <widget class="QPushButton" name="chk_heart">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>heart</string></property>
+     <property name="tags" stdset="0"><string>heart</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/emphasis_lines_heart_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="3" column="3">
+    <widget class="QPushButton" name="chk_cross">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cross</string></property>
+     <property name="tags" stdset="0"><string>cross</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_squiggle">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>squiggle</string></property>
+     <property name="tags" stdset="0"><string>squiggle</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/emphasis_lines_squiggle_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

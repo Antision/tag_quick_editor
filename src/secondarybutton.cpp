@@ -1,4 +1,4 @@
-#include "secondarybutton.h"
+﻿#include "secondarybutton.h"
 #include <QTimer>
 extern bool autoMerge;
 
@@ -1106,8 +1106,46 @@ void SecondaryButton::rebuildCaption()
         setCaptured(!tags.isEmpty());
 }
 
+void SecondaryButton::setGenericMergeRule(const QString& generic, const QStringList& specifics)
+{
+    if(generic.isEmpty() || specifics.isEmpty())
+        return;
+    m_genericMergeRules.append({generic, specifics});
+}
+
+void SecondaryButton::mergeGenericTags()
+{
+    if(m_genericMergeRules.isEmpty() || m_mergingGeneric || m_compose || m_palette)
+        return;
+    if(!taglistwidget || !taglistwidget->showing_list)
+        return;
+    for(const GenericMergeRule& rule : m_genericMergeRules){
+        std::shared_ptr<teTag> genericTag;
+        std::shared_ptr<teTag> specificTag;
+        const std::set<std::shared_ptr<teTag>> linked = linked_tags;
+        for(const std::shared_ptr<teTag>& tag : linked){
+            if(!tag || tag->retired)
+                continue;
+            const QString text = static_cast<QString>(*tag);
+            if(text == rule.generic)
+                genericTag = tag;
+            else if(rule.specifics.contains(text) && !specificTag)
+                specificTag = tag;
+        }
+        if(!genericTag || !specificTag)
+            continue;
+        if(!mergeAllowed(*specificTag, *genericTag))
+            continue;                       // undo restored both: do not re-merge
+        m_mergingGeneric = true;
+        markMerged(*specificTag, *genericTag);
+        taglistwidget->retire(genericTag);
+        m_mergingGeneric = false;
+    }
+}
+
 void SecondaryButton::refreshState()
 {
+    mergeGenericTags();
     // Pure-secondary family rule (2026-12-08): the moment any member below a
     // submenu parent is captured, the parent's own tag merges away - the child
     // spelling says everything the parent did. Without this a captured
