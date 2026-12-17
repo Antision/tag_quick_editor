@@ -18,8 +18,8 @@ class TagListView;
  *
  * The result counts the editors that stay above the drop point, which is the
  * index to insert at *after* the dragged editor has been taken out. Counting the
- * dragged one as well is what used to push a same-column drop one row too far
- * (A dropped on B's lower half jumped past C instead of landing between B and C).
+ * dragged one as well would push a same-column drop one row too far (A dropped
+ * on B's lower half would jump past C instead of landing between B and C).
  *
  * Pure on purpose: the drop handler only has to feed it the geometry it sees.
  */

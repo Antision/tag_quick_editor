@@ -10,12 +10,10 @@ class teEditorList;
 /**
  * @brief One line of an editor page: an optional caption and the controls on it.
  *
- * A control used to be added with two hand-written lines in two places - one
- * adding it to the layout, one pushing it into `controls` - and a control that
- * got only the first one never saw a tag at all, silently. A row owns both
- * halves: it is the only thing that knows about its controls, and it registers
- * them in the order they are written here (which is also the order read() offers
- * tags to them, so the row *is* the priority list).
+ * A row owns both halves (layout and `controls`), so a control cannot be added
+ * to one and missed by the other. It registers controls in the order they are
+ * written here, which is also the order read() offers tags to them, so the row
+ * is the priority list.
  */
 struct teEditorRow {
     QString title;                        ///< caption above the row, optional
@@ -51,8 +49,7 @@ public:
      * @brief Everything that folds away when the editor is collapsed.
      *
      * The rows go into contentLayout, which lives in this one widget, so folding
-     * is a single setVisible() - it used to walk the layout tree recursively and
-     * hide every widget it found.
+     * is a single setVisible().
      */
     QWidget* content = new QWidget(this);
     QVBoxLayout *contentLayout = new QVBoxLayout(content);

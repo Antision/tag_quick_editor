@@ -13,9 +13,9 @@
  * The canvas and the window live in common/imageview now; only the stylesheet is
  * program-specific, so this class exists just to apply it.
  *
- * Keyboard semantics are tqe's own (2026-12-13, unified with the main window):
- * Left/Right switch the picture, but Up/Down belong to the tag list cursor and
- * Ctrl+C copies the displayed tag list - the base ImageView maps every arrow to
+ * Keyboard semantics are tqe's own (unified with the main window): Left/Right
+ * switch the picture, while Up/Down belong to the tag list cursor and Ctrl+C
+ * copies the displayed tag list. The base ImageView maps every arrow to
  * prev/next, so this class intercepts before the base sees anything.
  */
 class teImageWidget : public ImageView {
@@ -33,8 +33,8 @@ public:
     }
 
     /// The preview is a viewer beside the window, not a prompt: opening it must
-    /// not take the keyboard away from the tag lists (2026-12-14). Clicking into
-    /// it still focuses it, and its arrows then work as before.
+    /// not take the keyboard away from the tag lists. Clicking into it still
+    /// focuses it, and its arrows then work as expected.
     bool activatesOnShow() const override { return false; }
 
     void keyPressEvent(QKeyEvent *event) override
@@ -65,10 +65,9 @@ private:
     {
         // Only the window the user is actually working in owns the arrows. The
         // preview tool window can receive key events while the main window is
-        // still the active one (the serialised key log: native pass with the
-        // inline editor focused, yet the tag list moved - the keys reached this
-        // canvas). Never drive the tag list / picture switch from an inactive
-        // preview - 2026-12-15.
+        // still the active one (for example with the inline editor focused, the
+        // keys can reach this canvas). Never drive the tag list or picture
+        // switch from an inactive preview.
         if (!isActiveWindow())
             return false;
         switch (event->key()) {

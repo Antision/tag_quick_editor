@@ -17,9 +17,6 @@ ctag::ctag(std::ifstream &f) {
             f.read((char*)&frequency, sizeof(unsigned int));
         }
     }
-    else{
-        std::cout << "read flag should be binary\n";
-    }
 }
 
 bool ctag::operator<(const ctag &other) const {
@@ -139,68 +136,11 @@ map<tag_read*, int> ref_tags;
 void removeunderline(string&str) {
     std::replace(str.begin(), str.end(), '_', ' ');
 }
-void load(string& str) {
-    if (str.back() == '\r')
-        str.pop_back();
-    if (str.back() == '"')
-        str.pop_back();
-    // else if (str.back() != ',')
-    //     telog("");
-
-    static int b_pos = 0;
-    static int n_pos = 0;
-    n_pos = str.find(',');
-    if (n_pos == -1) {
-        telog("");
-        n_pos == str.size() - 1;
-    }
-    tag_read* reftagptr = new tag_read(str.substr(0, n_pos));
-    removeunderline(reftagptr->text);
-    read_tags.push_back(reftagptr);
-    b_pos = str.find(',', n_pos+1)+1;
-    if (b_pos == 0) {
-        reftagptr->frequency = 1;
-        telog("");
-        return;
-    }
-    n_pos = str.find('"', b_pos) - 1;
-    if (n_pos == -2) {
-        n_pos== str.find(',', b_pos);
-        if(n_pos==-1)
-        {
-            telog("");
-            n_pos = str.size() - 1;
-        }
-    }
-    static int frequency;
-    frequency = atoi(str.substr(b_pos, n_pos - b_pos).c_str());
-    reftagptr->frequency = frequency;
-    static string nstr;
-    b_pos = n_pos + 2;
-    if (b_pos == 0)return;
-    while (true)
-    {
-        n_pos = str.find(',', b_pos + 1);
-        if (n_pos == -1) {
-            nstr = str.substr(b_pos);
-            removeunderline(nstr);
-            read_tags.push_back(new tag_read{ std::move(nstr),frequency, reftagptr });
-            return;
-        }
-        else {
-            nstr = str.substr(b_pos, n_pos - b_pos);
-            removeunderline(nstr);
-            read_tags.push_back(new tag_read{ std::move(nstr),frequency ,reftagptr });
-        }
-        b_pos = str.find(',', b_pos + 1) + 1;
-        if (b_pos >= str.length()) return;
-    }
-}
 /**
  * @brief One line of the HDiffusion/historical-danbooru-tag-counts CSV:
  *        `tag,<category>,<count>,"syn1,syn2,..."`.
  *
- * The count is the THIRD field (the old GitHub list had it second), and the
+ * The count is the third field, and the
  * synonyms ride in a single quoted field. Category is not used here; the
  * frequency propagation to synonyms goes through the ref_tag mechanism that
  * readCSV already applies.
@@ -209,9 +149,9 @@ void load_hf(string& str) {
     if (!str.empty() && str.back() == '\r')
         str.pop_back();
     const size_t p1 = str.find(',');
-    if (p1 == string::npos) { telog(""); return; }
+    if (p1 == string::npos) return;
     const size_t p2 = str.find(',', p1 + 1);
-    if (p2 == string::npos) { telog(""); return; }
+    if (p2 == string::npos) return;
     const size_t p3 = str.find(',', p2 + 1);
     if (p3 == string::npos) {
         // `tag,<category>,<count>` - no synonym field at all.
@@ -265,7 +205,6 @@ void readCSV(stringstream&& ss) {
     read_tags.reserve(262144);
     string buffer;
     buffer.reserve(1024);
-    string folder("./");
     while (getline(ss, buffer, '\n')) {
         load_hf(buffer);
     }
@@ -279,8 +218,6 @@ void readCSV(stringstream&& ss) {
                 reftagpos = reftag_it->second;
             else {
                 reftagpos = binarySearch(0, size, read_tags[i]->ref_tag);
-                if (reftagpos == size)
-                    telog("");
                 ref_tags[read_tags[i]->ref_tag] = reftagpos;
             }
             read_tags[i]->ref_tag_pos = reftagpos;
@@ -387,7 +324,7 @@ void download_tags(){
             return;
         }
     }
-    qDebug() << "failed to download danbooru tags from HF";
+    tewarn(QStringLiteral("failed to download danbooru tags from HF"));
 }
 void load_tags(){
     std::ifstream inf("./tag.tag", std::ios::binary);

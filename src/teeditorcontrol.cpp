@@ -230,7 +230,7 @@ void teTagButtonGroup::reset(){
 void teTagButtonGroup::onClicked(int id){
 
     if(!taglistwidget->showing_list)return;
-    // -- 多人放宽:每个按钮各自成 tag(见 ButtonRuleSet 上方的通用规则)。
+    // -- Multiplayer Relaxation: Each button becomes tag (see general rules above ButtonRuleSet).
     if(multiTagMode()){
         ifrefreshState=false;
         onClickedMulti(id);
@@ -239,9 +239,9 @@ void teTagButtonGroup::onClicked(int id){
         edited();
         return;
     }
-    // -- 顺从 tag list:列表里已有两条以上本组 tag 时,不再整组重写成一个
-    //    词串。点灭的按钮只删自己的 tag;点亮的按钮恢复互斥——其余按钮
-    //    (及其 tag)一起灭掉,然后走正常的单 tag 组合路径。
+    // -- Based on tag list: when there are more than two tag of this group in the list, the whole group will not be rewritten into one
+    //    string of words. The button that is turned off will only delete its own tag; the button that is turned on will restore mutual exclusion - the other buttons
+    //    (and tag) are extinguished together, and then take the normal single tag combination path.
     if(linked_tags.size()>1&&id>=0&&id<buttons.size()){
         const bool turnedOn=buttons[id]->isChecked();
         ifrefreshState=false;
@@ -289,16 +289,14 @@ void teTagButtonGroup::onClicked(int id){
             }
             // A button group is not a tag list, so it has no widget of its own:
             // the composed text goes straight to the tag core, and the lists
-            // showing that tag pick it up through the core's edit signal. (This
-            // used to write to core->widget - the single image tag list's widget,
-            // which does not exist any more.)
+            // showing that tag pick it up through the core's edit signal.
             (*linked_tags.begin())->read(final_string,true);
         }
     }else{
         while(!linked_tags.empty())
             taglistwidget->tagErase(*linked_tags.begin());
-        // 恢复这个开关再返回:漏掉它会让控件从此不再 refreshState
-        // (按钮停在旧状态,后续 unlink 也不再刷新)。
+        // Restore this switch and return: otherwise the control will no longer be refreshState
+        // (The button stops in the old state, and subsequent unlink will not be refreshed).
         ifrefreshState=true;
         refreshState();
         edited();
@@ -379,8 +377,8 @@ bool teTagButtonGroup::multiTagMode() const
 
 QString teTagButtonGroup::tagTextForButton(int buttonId) const
 {
-    // onClicked() 的同一套组合规则,只是"只点亮这一个按钮":ifbutton==false
-    // 的项是共享词,照旧附在后面("open mouth" / "cat ears" / "mature male")。
+    // The same set of combination rules for onClicked(), except "only light this one button": ifbutton==false
+    // The items are shared words and are still attached at the end ("open mouth" / "cat ears" / "mature male").
     QString text;
     for(int i=0;i<int(allwidgets.size());++i){
         const item& entry=allwidgets[i];
@@ -400,8 +398,8 @@ void teTagButtonGroup::insertTagForButton(int buttonId)
     const QString text=tagTextForButton(buttonId);
     if(text.isEmpty()||!taglistwidget||!taglistwidget->showing_list)
         return;
-    // 同文 tag 已经在列表里:不再插入(link 一个被列表拒收的 tag 会让
-    // 按钮亮在一条看不见的 tag 上)。
+    // The same text tag is already in the list: no longer inserted (linking a tag that is rejected by the list will make
+    // The button lights up on an invisible line tag).
     for(const std::shared_ptr<teTag>& tag:taglistwidget->showing_list->getTags())
         if(tag&&!tag->retired&&static_cast<QString>(*tag)==text)
             return;
@@ -611,9 +609,8 @@ void teTagCheckBoxPlus::unlinkCounted(std::shared_ptr<teTag>tag){
     // The box says "multiple <nouns>" *because* it counts tags ("2girls"). When a
     // noun has no count left there is nothing left to be multiple about, so the tag
     // the box wrote for *that* noun goes with it: taking girls from 2 to 1 on a
-    // "1girl"+"3boys" picture has to drop "multiple girls" and keep "multiple boys".
-    // (The old rule waited until the last count of any noun was gone, so that same
-    // edit left "multiple girls" claiming several girls.)
+    // A "1girl"+"3boys" picture has to drop "multiple girls" and keep
+    // "multiple boys": the rule is per noun, not per counted tag.
     if(!noun.isEmpty()){
         bool nounStillCounted=false;
         for(const std::shared_ptr<teTag>& other:counted_tags)
@@ -751,7 +748,7 @@ void teTagListControl::onAddButtonClicked(){
 }
 
 void teTagListControl::insertRequested(bool below){
-    // 右键 insert above / below:和 "+" 同一个窗口,只是记住插到哪一侧。
+    // Right click insert above / below: and "+" in the same window, just remember which side to insert.
     ifedit=false;
     m_editingCore.reset();
     m_insertBelow=below;
@@ -779,9 +776,9 @@ void teTagListControl::reciveWidgetSignal(QString data, bool ifadd){
             taglistwidget->tagInsertBelow(false,tag,true);
         else
             taglistwidget->tagInsertAbove(false,tag,true);
-        // 添加完 tag 立刻选中它(ref 面板与主列表同步):连续添加时下一条插
-        // 在它旁边,Tab 合并 / 删除也从它开始。tag 可能被编辑器合并掉了,那就
-        // 选中主列表现在的 current(合并进的那条)。
+        // After adding tag, select it immediately (the ref panel is synchronized with the main list): when adding continuously, the next insert
+        // Next to it, Tab merge/delete also starts from it. tag may have been merged by the editor, then
+        // Select the current current in the main list (the one that was merged).
         if(taglistwidget&&taglistwidget->currentIndex().isValid()){
             const std::shared_ptr<teTag> current=taglistwidget->currentCore();
             if(current)
@@ -814,13 +811,12 @@ void teTagListControl::tagEdit(teTagWidgetBase *tag, teWordWidgetBase *word){
 }
 
 // The three overrides below mirror the editor's selection into the main tag
-// list. They address the tag by its core now: the editor only knows cores, and
-// a core does not necessarily own a widget (which is what the old
-// `in->core->widget` assumed - and it dereferenced it unchecked).
+// list. They address the tag by its core: the editor only knows cores, and a
+// core does not necessarily own a widget.
 void teTagListControl::setSelectCurrent(teTagWidgetBase *in, bool ifclear){
-    // Forward `ifclear`: dropping it made every right-click (which calls this
-    // with false to keep the multi selection for the menu) clear the selection,
-    // so the merge action only ever saw one tag.
+    // Forward `ifclear`: without it every right-click (which passes false to
+    // keep the multi selection for the menu) would clear the selection, so the
+    // merge action would only see one tag.
     teRefTagListWidget::setSelectCurrent(in,ifclear);
     if(!taglistwidget)
         return;

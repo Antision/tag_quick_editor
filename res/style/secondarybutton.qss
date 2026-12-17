@@ -1,12 +1,12 @@
-/* ---- 二级按钮(SC-01) ----
- * 常态:黄色虚线框 + 淡青底;悬停深一档;捕获:绿边绿字 + 更深的青底;
- * 按下再深一档;禁用整体降透明度。
- * 文字颜色只在这里出现——控件构造函数不再写颜色(SC-09),paintEvent() 从被
- * 样式表改过的 palette 里取。
+/* ---- Secondary button (SC-01) ----
+ * Normal: yellow dotted frame + light green background; hover one level deeper; Capture: green border with green text + deeper green background;
+ * Press one step deeper; disable overall transparency reduction.
+ * The text color only appears here - the control constructor no longer writes the color (SC-09), paintEvent() is no longer
+ * Take the modified style sheet from palette.
  *
- * 单独一份而不是留在 controls.qss:add widget(colorsWidget)有自己的一套窗口
- * 配色,它不在编辑器列/菜单里,拿不到 controls.qss。按钮的配色是按钮自己的事,
- * 所以两处都从这份取(见 teStyle::controls())。 */
+ * Instead of leaving a separate copy controls.qss:add widget (colorsWidget) has its own set of windows
+ * Color matching, it's not in the editor bar/menu, you can't get controls.qss. The color matching of the button is the button’s own business.
+ * So both places are taken from this (see teStyle::controls()). */
 SecondaryButton{
     border: 1px dotted #d8b13a;
     border-radius: 6px;
@@ -42,13 +42,13 @@ SecondaryButton:disabled{
     color: rgba(255,255,255,102);
 }
 
-/* ---- 可激活 / 纯二级按钮(SC-01, v3) ----
- * add widget 里两者必须一眼分得开:
- *   · 可激活(kind="activatable"):实线黄框、圆角、**透明底** —— 点它本身就会
- *     选中/取消它自己的 tag(例:leotard),菜单只是它的补充;
- *   · 纯(kind="pure",默认):黄色虚线圆角框 + 极淡的绿色透明底 —— 点它只开菜单,
- *     本体不是 tag(例:top / sleeves / clothes)。
- * 捕获态(menuSelected / captured)沿用上面的青色高亮。 */
+/* ---- Activatable / pure secondary button (SC-01, v3) ----
+ * In add widget the two must be distinguished at a glance:
+ * · Activable (kind="activatable"): solid yellow frame, rounded corners, **transparent bottom** - click on it to activate
+ * Select/uncheck its own tag (example: leotard), the menu is just its supplement;
+ * · Pure (kind="pure", default): yellow dotted rounded frame + very light green transparent bottom - click it to only open the menu,
+ * The main body is not tag (for example: top / sleeves / clothes).
+ * The capture state (menuSelected / captured) continues to use the cyan highlight above. */
 SecondaryButton[kind="activatable"]{
     border: 1px solid #d8b13a;
     border-radius: 6px;
@@ -73,15 +73,15 @@ SecondaryButton[kind="activatable"][captured="true"]:hover{
     background-color: rgba(0,190,120,60);
 }
 
-/* 纯二级按钮:虚线 + 极淡的绿底(比上面那条通用规则更明确,避免和激活态混)。
- * 绿底 10/255:可见但几乎不占颜色,捕获态的青色一上来就分得清 —— 18 时两者太像。 */
+/* Pure secondary button: dotted line + very light green background (more clear than the general rule above, to avoid confusion with the active state).
+ * Green background 10/255: Visible but barely accounting for the color, the cyan in the captured state can be clearly distinguished as soon as it comes up - the two are too similar at 18. */
 SecondaryButton[kind="pure"]{
     border: 1px dotted #d8b13a;
     border-radius: 6px;
     background-color: rgba(0,190,120,10);
 }
-/* 捕获态必须压过上面这条:两条选择器特异性相同,后写的赢 —— 少这一条,纯按钮
- * 捕获后仍是那层几乎看不见的绿底,和未捕获分不开。 */
+/* The capture state must prevail over the above one: the two selectors have the same specificity, and the one written later wins - without this one, it will be a pure button
+ * After capture, there is still that almost invisible green background, which is inseparable from the fact that it has not been captured. */
 SecondaryButton[kind="pure"][captured="true"]{
     border: 1px dotted #00b059;
     background-color: rgba(0,190,140,58);

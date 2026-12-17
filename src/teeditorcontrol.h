@@ -17,12 +17,12 @@ struct anytype{
 };
 
 /**
- * @brief 数一数 tag list 里某种"人数"tag 的合计。
+ * @brief Count the total number of "people" tag in tag list.
  *
- * 纯函数,每次询问现算。识别三种写法:"1girl"/"2girls"(计数)、
- * "6+girls"/"10+others"(数字就取 "+" 前的整数)、"multiple girls"
- * (用户明确写下多人,按 2 计)。breasts 组用它判断 girls>1;
- * mouth/hair length 组用 isMultiPeople()。
+ * Pure function, calculated every time it is asked. Recognize three writing methods: "1girl"/"2girls" (counting),
+ * "6+girls"/"10+others" (the number is the integer before "+"), "multiple girls"
+ * (If the user clearly writes down multiple people, it will be counted as 2). breasts group uses it to judge girls>1;
+ * mouth/hair length Group uses isMultiPeople().
  */
 inline int countNounTags(teTagList* list,const QString& noun)
 {
@@ -45,10 +45,10 @@ inline int countNounTags(teTagList* list,const QString& noun)
 }
 
 /**
- * @brief 这张图是不是"多人"图(girl+boy+other 合计 > 1)。
+ * @brief Is this picture a "multiplayer" picture (girl+boy+other total > 1).
  *
- * mouth 与 hair length 的多人放宽条件。"multiple girls" 等 tag 已经把 2
- * 计入对应名词,所以不需要单独判断"multiple peoples"框。
+ * Multiplayer relaxation for mouth and hair length. "multiple girls" etc. tag has already put 2
+ * Counted into the corresponding noun, there is no need to judge the "multiple peoples" box separately.
  */
 inline bool isMultiPeople(teTagList* list)
 {
@@ -133,8 +133,7 @@ public:
     /**
      * @brief Brings the control's own display in line with its linked tags.
      *
-     * Not pure: several controls have nothing to show beyond what the base does
-     * (they used to write an empty override just to satisfy the pure virtual).
+     * Not pure: several controls have nothing to show beyond what the base does.
      */
     virtual void refreshState(){}
     virtual bool linked(std::shared_ptr<teTag>tag);
@@ -142,10 +141,9 @@ public:
     /**
      * @brief The widget that displays `core` in this editor's tag list.
      *
-     * The editors used to reach a tag's widget with `core->widget`, which was
-     * the single image tag list's widget. That list draws its tags through a
-     * delegate now and owns no widget per tag, so the editor has to resolve the
-     * widget it made itself (returns nullptr when the tag is not shown here).
+     * The main image tag list draws tags through a delegate and owns no widget
+     * per tag, so editors resolve the widget they created themselves (returns
+     * nullptr when the tag is not shown here).
      */
     teTagWidgetBase* tagWidgetFor(std::shared_ptr<teTag> core) const;
     /**
@@ -264,35 +262,34 @@ public:
 /**
  * @brief The "which buttons may be on together" rules of a button group, as data.
  *
- * Every group used to encode the same three ideas in its own if-chain over
- * button indices: "only one of these may be on", "this one implies that one",
- * and "that one is meaningless on its own". Written down instead of coded, the
- * rules can be read as a whole and applied by one function (applyButtonRules),
- * which is also what makes them checkable without clicking anything.
+ * Every group expresses the same three ideas: "only one of these may be on",
+ * "this one implies that one", and "that one is meaningless on its own". Kept
+ * as data, the rules can be read as a whole and applied by one function
+ * (applyButtonRules), and they can be tested without clicking anything.
  *
  * A group fills `rules` in its constructor and needs no reform() at all; the two
  * groups whose rules are order dependent (ponytail, hair length) keep their own
  * pure functions and are pinned by the regression harness.
  *
- * -- 互斥按钮的通用规则(2026-11-23 定案,所有 teTagButtonGroup 遵守) ----------
+ * -- General rules for mutually exclusive buttons (observed by all teTagButtonGroup) ---------------------------
  *
- * 1. **tag list 违反互斥时,顺从 tag list。** 列表里同时存在本组的两条以上
- *    tag(多人图、自动合并被撤销/禁止造成)时,控件不再把它们重写成一个词串:
- *    每条 tag 点亮自己的按钮,用户点灭其中一个只删除它自己的 tag,对其它按钮
- *    的激活态没有任何影响;用户点亮一个灭掉的按钮时,互斥语义恢复——其它按钮
- *    (及其 tag)一起灭掉。
- * 2. **依赖控件的多人放宽。** 一个组可以声明依赖其它控件/人数状态
- *    (multiTagMode()):条件满足时互斥暂时失效,每个点亮的按钮各自维护一个
- *    tag,互不删除;组内仍然有效的自动合并(如 breasts 通称)照常进行。
- *      - breasts:girls > 1(只数 girl,不含 boy/other)时 large/medium/small
- *        互不排斥;"breasts" 是全组通称,点灭它删除整个家族的 tag。
- *      - open/closed mouth:girl+boy+other > 1,或 multiple peoples 激活。
- *      - very long/short/medium hair:同 mouth 条件;multiTagMode() 下 very 与
- *        long 解绑——very 只写 "very long hair",long 只写 "long hair"。
- *        非多人时保持原逻辑:互斥、very 隐含 long、自动合并 very long hair
- *        和 long hair,禁止 "long short hair"。
- * 3. 人数以 countNounTags() 计("1girl"/"2girls"/"6+girls"/"multiple girls"),
- *    每次点击时重新计算,不缓存——人数变化后下一次点击就生效。
+ * 1. **tag list When mutual exclusion is violated, tag list shall prevail. ** More than two items of this group exist in the list at the same time
+ * When tag (caused by multi-player images and automatic merging being revoked/prohibited), the control does not rewrite them into a word string:
+ * Each tag lights up its own button. If the user clicks off one of them, only its own tag will be deleted. Other buttons will be deleted.
+ * The activation state has no effect; when the user lights an extinguished button, the mutually exclusive semantics are restored - other buttons
+ * (and tag) will be destroyed together.
+ * 2. **Multiplayer relaxation that relies on controls. ** A group can declare dependence on other controls/number of people status
+ * (multiTagMode()): When the conditions are met, the mutual exclusion is temporarily invalid. Each lit button maintains a
+ * tag, do not delete each other; the automatic merge that is still valid in the group (such as breasts) will proceed as usual.
+ * - When breasts:girls > 1 (only girl, excluding boy/other) large/medium/small
+ * They are not mutually exclusive; "breasts" is the common name of the whole group. Clicking it deletes the entire family of tag.
+ * - open/closed mouth:girl+boy+other > 1, or multiple peoples activated.
+ * - very long/short/medium hair: is the same as mouth condition; multiTagMode() is under very
+ * long Unbundling - very only writes "very long hair", long only writes "long hair".
+ * Keep the original logic when there are not multiple people: mutual exclusion, very implies long, automatic merge very long hair
+ * and long hair, prohibit "long short hair".
+ * 3. The number of people is calculated by countNounTags() ("1girl"/"2girls"/"6+girls"/"multiple girls"),
+ * Recalculate each time you click and do not cache - it will take effect on the next click after the number of people changes.
  */
 struct ButtonRuleSet {
     /// At most one member of each group may be on. The one that was clicked wins.
@@ -420,25 +417,25 @@ public:
     virtual void getDefaultFiltStrings();
 
     /**
-     * @brief 多人放宽:该组此刻是否"每个按钮各写一个 tag"。
+     * @brief Multiplayer relaxation: Whether the group should "write one tag for each button" at the moment.
      *
-     * 见 ButtonRuleSet 上方的通用规则。默认关闭;依赖人数的组(breasts、
-     * mouth、hair length)按 countNounTags()/isMultiPeople() 现算,不缓存。
+     * See ButtonRuleSet above for general rules. Off by default; groups that depend on the number of people (breasts,
+     * mouth, hair length) press countNounTags()/isMultiPeople() to calculate now and not cache.
      */
     virtual bool multiTagMode() const;
     /**
-     * @brief multiTagMode() 下一个按钮对应的 tag 文本。
+     * @brief multiTagMode() tag text corresponding to the next button.
      *
-     * 默认按"只点亮这一个按钮"组合(onClicked() 的同一套词序,共享的 label
-     * 词照旧附在后面,得到 "open mouth" / "cat ears");组合规则特殊的组
-     * (hair length 的 "very long hair")覆写它。
+     * By default, press the "only light this one button" combination (onClicked()'s same set of word order, shared label
+     * The words are still attached at the end, resulting in "open mouth" / "cat ears"); a group with special combination rules
+     * ("very long hair" of hair length) overwrites it.
      */
     virtual QString tagTextForButton(int buttonId) const;
-    /// multiTagMode() 的点击:点亮 = 写入该按钮的 tag,点灭 = 只删它。
+    /// Click of multiTagMode(): on = write tag to the button, off = only delete it.
     void onClickedMulti(int buttonId);
-    /// 写入 `tagTextForButton(buttonId)`(已存在同文 tag 时不写)。
+    /// Write `tagTextForButton(buttonId)` (do not write when the same text tag already exists).
     void insertTagForButton(int buttonId);
-    /// 删除该按钮负责的 tag(与 tagTextForButton(buttonId) 同文的 linked tag)。
+    /// Delete the tag responsible for this button (linked tag in the same text as tagTextForButton (buttonId)).
     void eraseTagsForButton(int buttonId);
 };
 class teTagCheckBox : public QPushButton, public EditorControl{
@@ -578,7 +575,7 @@ public:
     virtual void onAddButtonClicked();
     /// Ctrl+W in the list is the keyboard form of the "+" button.
     void addButtonClicked()override{ onAddButtonClicked(); }
-    /// 右键 insert above / below:打开新增窗口,记住插入方向。
+    /// Right-click insert above / below: to open the new window, remember the insertion direction.
     void insertRequested(bool below)override;
     /// The add-tag window produced `data`. Virtual: a control may normalise the
     /// wording before it becomes a tag (the hair list writes "[colour] streaks").

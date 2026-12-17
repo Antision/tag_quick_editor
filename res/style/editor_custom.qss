@@ -1,9 +1,9 @@
 /*
- * 自定义标签页(custom editor)的样式。
+ * Customize the style of the tab page (custom editor).
  *
- * 这一个页面和其余页面结构不同:它的按钮是一整排可拖拽的自定义标签,没有
- * editor_switch 标题栏,所以样式也自成一份(原来就写死在 teeditor_derive.cpp
- * 的 teEditor_custom_style 里)。
+ * The structure of this page is different from other pages: its buttons are a row of custom labels that can be dragged and dropped, and there are no
+ * editor_switch title bar, so the style is also its own (it was originally written in teeditor_derive.cpp
+ * of teEditor_custom_style).
  */
 QPushButton#addNewTagButton{
     font-size:11pt;color:white;

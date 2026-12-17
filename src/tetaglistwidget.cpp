@@ -22,7 +22,7 @@
 QStringList ClipBoard;
 
 teTagListWidgetBase::teTagListWidgetBase(int wordsize,QWidget *parent): QWidget{parent}{
-    // 列表吃键盘(focusOwningList 把焦点送到这里):ClickFocus,不参与 Tab 链。
+    // The list eats the keyboard (focusOwningList sends the focus here): ClickFocus, does not participate in the Tab chain.
     setFocusPolicy(Qt::ClickFocus);
     lineedit=new SuggestionEdit(suggestionBox,this);
     plaintextedit = new teInputWidget;
@@ -65,9 +65,9 @@ teTagListWidgetBase::teTagListWidgetBase(int wordsize,QWidget *parent): QWidget{
     cutAction = menu->addAction(svgicon::menuIcon(":/icons/scissors.svg"),"cut (Ctrl+X)");
     copyAction = menu->addAction(svgicon::menuIcon(":/icons/copy.svg"),"copy (Ctrl+C)");
     pasteAction = menu->addAction(svgicon::menuIcon(":/icons/clipboard-list.svg"),"paste (Ctrl+V)");
-    // 手动合并(layers-2)的菜单项在 onTagRightButtonClicked() 里按需创建;
-    // 快捷键 Tab / Shift+M 由列表的 keyPressEvent 处理(见 teRefTagListWidget),
-    // 没实现合并的列表不会吞掉 Tab。
+    // The menu item for manual merging (layers-2) is created on demand in onTagRightButtonClicked();
+    // The shortcut keys Tab / Shift+M are handled by keyPressEvent of the list (see teRefTagListWidget),
+    // Lists that are not merged will not swallow Tab.
     menu->setStyleSheet(
         R"(QMenu {
         background-color: transparent;
@@ -83,7 +83,7 @@ teTagListWidgetBase::teTagListWidgetBase(int wordsize,QWidget *parent): QWidget{
         border: 1px solid #8b9ac6;
     }
     QMenu::item:selected {background-color: #3d258f;}
-    /* 分隔线:不写这条时平台样式给它一整行的默认高度,merge 前面就空出一大块 */
+    /* Separator line: If you don’t write this line, the platform style will give it the default height of a whole line. A large space will be left in front of merge. */
     QMenu::separator {
         height: 1px;
         background: #8b9ac6;
@@ -143,8 +143,7 @@ teTagWidgetBase* teTagListWidgetBase::ensureWidgetFor(std::shared_ptr<teTag> cor
         return nullptr;
     if(teTagWidgetBase* existing = widgetForCore(core))
         return existing;
-    // The widget pool belongs to the list that shows the widgets, not to the tag:
-    // this is the call that used to be teTag::load() (core->widget = pool.getTag()).
+    // The widget pool belongs to the list that shows the widgets, not to the tag.
     auto* built = widgetpool.getTag(core);
     registerWidgetFor(core,built);
     return built;
@@ -156,7 +155,7 @@ void teTagListWidgetBase::releaseWidgetFor(std::shared_ptr<teTag> core)
         return;
     if(teTagWidgetBase* widget = widgetForCore(core)){
         unregisterWidgetFor(core);
-        widgetpool.give_back(widget);           // used to be teTag::unload()
+        widgetpool.give_back(widget);
     }
 }
 
@@ -487,8 +486,8 @@ void teTagListWidgetBase::onTagRightButtonClicked(teTagWidgetBase *tag, QPoint p
     if(action==editAction){
         tagEdit();
     }else if(action == deleteAction){
-        // 与 Ctrl+D/del 一致:从所属列表删除(ref list 覆写成 tagDestroy),
-        // 而不是只把 ref widget 收回池子——后者会让 tag 留在 tag list 里。
+        // Consistent with Ctrl+D/del: delete from the ownership list (ref list overwrites to tagDestroy),
+        // Instead of just taking ref widget back into the pool - the latter would leave tag in tag list.
         deleteSelection();
     }else if(action==insertAction){
         tagInsertAbove(true,nullptr);
@@ -525,18 +524,16 @@ void teTagListWidgetBase::onTagLeftButtonClicked(teTagWidgetBase *tag, QPoint po
             setUnselect(tag);
     }else{
         /*
-         * A plain left click ALWAYS collapses the selection to this tag.
-         *
-         * It used to do nothing when the clicked tag was already part of a
-         * multi selection, so with Ctrl+A nothing could be narrowed down again
-         * and the clicked row never became the current one (the user could not
-         * choose the survivor of a manual merge by clicking). Clicking inside a
-         * group means "this one".
+         * A plain left click ALWAYS collapses the selection to this tag, even
+         * when the clicked tag was already part of a multi selection: with
+         * Ctrl+A a range must still be narrowable, and the clicked row must
+         * become the current one (e.g. to choose the survivor of a manual
+         * merge). Clicking inside a group means "this one".
          */
         if(select_current!=tag||!select.empty())
             setSelectCurrent(tag,true);
     }
-    // Clicking a tag is what opens the magnified popup (it used to appear after
-    // hovering for a while, which got in the way of clicking and scrolling). The
-    // widget based lists do not want it at all.
+    // Clicking a tag opens the magnified popup; hovering must not, because it
+    // gets in the way of clicking and scrolling. Widget-based lists do not want
+    // the popup at all.
 }

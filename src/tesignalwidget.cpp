@@ -8,8 +8,8 @@
 #include <QFileInfo>
 #include <QIcon>
 
-// 一组互斥按钮里只留一个勾选;colorsWidget 的构造函数里的 lambda 要用,
-// 所以先声明(定义在文件后半段)。
+// Only one check is left in a group of mutually exclusive buttons; lambda in the constructor of colorsWidget needs to be used,
+// So declare it first (defined in the second half of the file).
 static void buttons_mutual_exclusion(QAbstractButton* btn, bool checked, QButtonGroup* btn_gop);
 
 QString buttonTagText(const QAbstractButton* button)
@@ -77,9 +77,8 @@ void addButtonsToGridLayout(QGridLayout *gridLayout, QButtonGroup *buttonGroup,
 void colorsWidget::addSectionToContent(QLayout* sectionLayout,const QString& heading,int column)
 {
     QBoxLayout* target = (column>=0&&column<int(columns.size()))?columns[column]:content_layout;
-    // No delimiter rule between button groups any more: the two add widgets
-    // that used to draw a short blue tick now keep the groups apart with plain
-    // spacing (set by the caller on content_layout / columns).
+    // No separator rule between button groups: the add widgets keep groups
+    // apart with plain spacing (set by the caller on content_layout / columns).
     if(heading.isEmpty()){
         target->addLayout(sectionLayout);
         return;
@@ -185,8 +184,8 @@ void colorsWidget::chooseComposedType(const QString& tagText, bool toggle)
     // Clicking the choice that is already in force turns it off. "Already in
     // force" includes a child spelling: with "halter dress" composed, the dress
     // button and the dress entry are lit, and clicking either must clear the
-    // type instead of degrading it to "dress" (2026-12-15). A menu entry is
-    // passed with toggle=false, so the test is the composition, not the gesture.
+    // type instead of degrading it to "dress". A menu entry is passed with
+    // toggle=false, so the test is the composition, not the gesture.
     const bool sameChoice = next == m_composedType
         || (sameType && !m_composedType.isEmpty() && sameType(m_composedType, next));
     if (sameChoice)
@@ -209,8 +208,8 @@ void colorsWidget::chooseComposedType(const QString& tagText, bool toggle)
 
 colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget *parent, int colorListPos, std::optional<QStringList> extraButtons, QVector<QString> headings, QButtonGroup* sharedExclusiveGroup, bool verticalSections, QVector<int> sectionColumns, QHash<QString,QString> buttonCaptions, QVector<int> sectionGroups):LiteWidget2(parent){
     applyLiteWindowStyle(this);
-    // 每个窗口类各自记住自己上次的尺寸/位置。颜色窗和服饰窗都是 colorsWidget,
-    // 内容差得多,用第一段的第一个词当后缀区分开。
+    // Each window class remembers its last size/position. The color window and clothing window are both colorsWidget,
+    // The content is much different, and the first word of the first paragraph is used as a suffix to distinguish it.
     {
         QString geometryKey = QStringLiteral("colorsWidget");
         if (!objects.isEmpty() && !objects.first().first.isEmpty())
@@ -223,7 +222,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
     //    column (the clothes dialog puts the colours/features left and the
     //    clothes types right, so the window stays square instead of a strip);
     //  - verticalSections: every section on its own line;
-    //  - otherwise: every section in its own column (the old default).
+    //  - otherwise: every section in its own column (the default).
     int columnCount = 0;
     for(int column:sectionColumns)
         columnCount = std::max(columnCount,column+1);
@@ -315,7 +314,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
         }
         else if(stringlist.size()>=2&&!ifExclusive){
             // Independent toggles (the clothes modifiers) read better in two
-            // columns than as a tall single column (2026-12-15).
+            // columns than as a tall single column.
             auto* grid=new QGridLayout;
             for(int i=0;i<stringlist.size();++i){
                 QString&str=stringlist[i];
@@ -487,7 +486,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
     m_destroyButton = destroy_btn;
     destroy_btn->setStyleSheet(destroyButtonStyle);
     connect(destroy_btn,&QPushButton::clicked,this,[this](){
-        // 编辑现有 tag:垃圾桶 = 删掉它;新增:叉号 = 取消(什么都不写)。
+        // Edit existing tag: trash bin = delete it; add: cross = cancel (write nothing).
         if(m_editingTag)
             emit destroySignal();
         else
@@ -514,7 +513,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
     signal_button_layout->addWidget(destroy_btn);
     signal_button_layout->addWidget(Ok_btn);
     signal_button_layout->addWidget(add_btn);
-    // 对勾/加号绿、x 红,带外发光(旧 bin/tick/plus PNG 已删除)。
+    // Check/plus green, x red, with out-of-band light (old bin/tick/plus PNG has been deleted).
     applySignalButtonIcons(Ok_btn,add_btn,destroy_btn);
 
     layout->addLayout(content_layout);
@@ -572,8 +571,7 @@ void colorsWidget::setTypeFamily(std::function<bool(const QString&,const QString
 void colorsWidget::showNearCursor()
 {
     // These windows are opened with the mouse, so they belong next to the
-    // pointer - but a long one used to be pushed off the screen (and then stayed
-    // there), so it is clamped onto the screen it appears on.
+    // pointer and are clamped onto the screen they appear on.
     adjustSize();
     const QPoint cursor = QCursor::pos();
     QScreen* screen = QGuiApplication::screenAt(cursor);
@@ -601,17 +599,15 @@ void colorsWidget::sendString(bool ifadd){
         }
     }
     int objectLayoutListSize = objectLayoutList.count();
-    // Where the words go that no button of this dialog stands for (they are what
-    // the tag had beyond the buttons: "short", "sleeveless", ...). They used to
-    // be appended just before the *last* section, which is right for a dialog
-    // whose last section is the variant word ("<colour> <other> hair") - but the
-    // clothes dialog has one type section per garment family, all sharing one
-    // exclusive group, so a type button can sit anywhere. Appending the leftover
-    // words after it produced "blue swimsuit short sleeveless": the type word in
-    // the middle then no longer identified the tag as a clothes tag, so the
-    // editor never sorted it back and the wrong order stuck.
-    // With a shared group, the words belong in front of its first section - that
-    // is exactly in front of the type word.
+    // Where the words go that no button of this dialog stands for (what the
+    // tag had beyond the buttons: "short", "sleeveless", ...). For a dialog
+    // whose last section is the variant word ("<colour> <other> hair"), they are
+    // appended just before that last section. The clothes dialog has one type
+    // section per garment family, all sharing one exclusive group, so a type
+    // button can sit anywhere: appending leftovers after it would produce
+    // "blue swimsuit short sleeveless", where the type word is in the middle and
+    // no longer identifies a clothes tag. With a shared group, put the words in
+    // front of its first section - in front of the type word.
     int otherWordsBefore = objectLayoutListSize-1;
     if(shared_group){
         for(int i=0;i<objectLayoutListSize;++i){
@@ -670,16 +666,15 @@ void colorsWidget::sendString(bool ifadd){
         }
     }
     if(!sendData.isEmpty())sendData.chop(1);
-    // Nothing chosen: `+` must not insert an empty tag (the empty row used to be
-    // how a stray click on the add button blanked the list).
+    // Nothing chosen: `+` must not insert an empty tag.
     if(sendData.isEmpty()){
         uncheckAllButtons();
         return;
     }
     emit stringSignal(sendData,ifadd);
     uncheckAllButtons();
-    // The composition belongs to the tag that was just written. A palette that
-    // kept its old type lit would add the same tag again on the next `+`.
+    // The composition belongs to the tag that was just written. Keeping the
+    // previous type lit would add the same tag again on the next `+`.
     for(SecondaryButton* button:findChildren<SecondaryButton*>())
         if(!isGlobalControl(button))
             button->setCaptureFromTag(QString());
@@ -693,12 +688,11 @@ void colorsWidget::input_and_show(std::shared_ptr<teTag> in_tag)
 }
 
 void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
-    // 有 tag 要编辑 = 垃圾桶(删掉它);没有 = 新增,红按钮是叉号(取消)。
+    // There is tag to edit = trash can (delete it); there is no = add, the red button is a cross (cancel).
     m_editingTag = bool(in_tag);
     applyDestroyMode();
-    // The dialog edits *one* tag: whatever was ticked for the previous one (or
-    // for a new tag that was never composed) goes away first, otherwise a stale
-    // "skirt" would stay lit while a pair of gloves is being edited.
+    // The dialog edits *one* tag: clear whatever was ticked for the previous
+    // one, otherwise a stale "skirt" would stay lit while editing gloves.
     uncheckAllButtons();
     const QString edited = in_tag ? static_cast<QString>(*in_tag) : QString();
     if(in_tag){
@@ -837,12 +831,11 @@ QString colorsWidget::multiColorPhrase() const
     if(m_multiColorTrigger.isEmpty()||m_colorQueue.isEmpty())
         return QString();
     // "blue and white striped" / "white to blue gradient": the colours, their
-    // connector and the pattern word *as one run*. The trigger used to be left to
-    // its own button, which sits behind the other modifiers in the column - so
-    // "blue and white" + frilled + striped came out as
-    // "blue and white frilled striped", and once the clothes editor sorted that
-    // the phrase was torn in half. sendString() skips the trigger's button now
-    // that the phrase carries it.
+    // connector and the pattern word as one run. The trigger sits behind the
+    // other modifiers in the column, so letting its own button emit the word
+    // would produce "blue and white frilled striped" and tear the phrase apart
+    // when the clothes editor sorts it. sendString() skips the trigger's button
+    // because the phrase already carries it.
     return m_colorQueue.join(m_multiColorTrigger==qsl("gradient")?qsl(" to ")
                                                                :qsl(" and "))
            +QLatin1Char(' ')+m_multiColorTrigger;
@@ -883,7 +876,7 @@ void colorsWidget::onColorButtonClicked(const QString& word)
     if(!multiColorActive()||word.isEmpty())
         return;
     // The queue owns the colours: a click appends, it does not select. A colour
-    // may appear more than once ("blue to white to blue gradient" - 2026-12-17).
+    // may appear more than once ("blue to white to blue gradient").
     m_colorQueue.append(word);
     for(QAbstractButton* button:colors_buttongroup->buttons())
         if(buttonTagText(button)==word)
@@ -1128,7 +1121,7 @@ background-color:rgb(35,35,35);
 border-radius:4px;
 border:1px solid rgb(100,100,100);
 }
-/* License 窗用的是只读 QTextEdit:它自己按调色板画底,不写这条会是白底白字。 */
+/* The License window uses read-only QTextEdit:. It draws the bottom according to the palette. If you don't write this, it will be white text on a white background. */
 QTextEdit{
 background-color:rgb(27,27,27);
 color:white;
@@ -1237,10 +1230,10 @@ background-color:rgba(25,235,130,150);
 
 namespace {
 /**
- * @brief 常态不发光、悬停才发光的图标。
+ * @brief An icon that does not emit light normally and only emits light when hovering.
  *
- * QIcon 的 Active 模式在 QStyleSheetStyle 里不一定按 hover 选,所以这里直接监听
- * Enter/Leave 换图标:两套 pixmap 都是 32x32(光晕版四周留边),按钮尺寸不变。
+ * The Active mode of QIcon is not necessarily selected as hover in QStyleSheetStyle, so it is monitored directly here
+ * Enter/Leave Change the icon: the two sets of pixmap are both 32x32 (leaving edges around the halo version), and the button size remains unchanged.
  */
 class GlowOnHover : public QObject {
 public:
@@ -1264,13 +1257,13 @@ private:
     QIcon m_glow;
 };
 
-/// 32x32 画布 + 居中的 20x20 图标;`glow` 版由 svgicon 自带光晕和留边。
+/// 32x32 canvas + centered 20x20 icon; `glow` version by svgicon comes with halo and margins.
 QIcon signalIcon(const QString& path, const QColor& color, bool glow)
 {
     const QSize iconSize(20, 20);
     const QSize slot(32, 32);
     if (glow)
-        return svgicon::icon(path, color, iconSize, 1.2);   // 光晕别太重
+        return svgicon::icon(path, color, iconSize, 1.2);   // Don’t make the halo too heavy
     QPixmap plain(slot);
     plain.fill(Qt::transparent);
     QPainter painter(&plain);
@@ -1284,7 +1277,7 @@ void setHoverGlowIcon(QPushButton* button, const QString& path, const QColor& co
 {
     if (!button)
         return;
-    // 换图标(垃圾桶 <-> 叉号)时拆掉旧过滤器,否则两个过滤器会抢着设图标。
+    // Remove the old filter when changing the icon (trash bin <-> cross), otherwise the two filters will compete to set the icon.
     const QObjectList children = button->children();
     for (QObject* child : children)
         if (auto* filter = dynamic_cast<GlowOnHover*>(child))
@@ -1303,7 +1296,7 @@ void colorsWidget::applyDestroyMode()
 }
 
 void applySignalButtonIcons(QPushButton* ok,QPushButton* add,QPushButton* destroy){
-    // 常态不发光,鼠标经过才发光(用户明确要求)。
+    // Normally it does not emit light, it only emits light when the mouse passes over it (clearly required by the user).
     setHoverGlowIcon(ok, QStringLiteral(":/icons/check.svg"), QColor(25,235,130));
     setHoverGlowIcon(add, QStringLiteral(":/icons/plus.svg"), QColor(25,235,130));
     if(destroy)
@@ -1358,11 +1351,11 @@ static void applyLiteWindowStyleImpl(QWidget* window, QWidget* content)
 {
     if (!window || !content)
         return;
-    // 旧的整套窗口配色(深色底、白字、滚动条、按钮)搬到内容面板上。
-    // `QWidget#content` 那条规则不会再命中 —— 面板不叫 content,
-    // 所以不会在窗口自己的轮廓里再套一圈紫色边框。
-    // 二级按钮的配色单独一份(liteWindowStyle 是通用 QPushButton 规则,没有
-    // captured/kind 这几态):没有它,add widget 里的基按钮点选后不会亮。
+    // The entire set of window colors (dark background, white text, scroll bars, buttons) is applied to the content panel.
+    // The panel name is not content, so the rule of `QWidget#content` will not hit, nor will it appear in the window
+    // Add a purple border inside the outline.
+    // The color matching of the secondary button is a separate copy (liteWindowStyle only has the general QPushButton rule,
+    // No captured/kind status): When it is missing, the base button in add widget will not light up after being clicked.
     content->setStyleSheet(liteWindowStyle + teStyle::sheet(QStringLiteral("secondarybutton")));
     window->setWindowIcon(QIcon(":/res/icon.ico"));
 }

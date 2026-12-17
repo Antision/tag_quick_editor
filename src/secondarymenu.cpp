@@ -108,8 +108,8 @@ bool SecondaryMenu::loadUi(const QString& path)
         //     entry itself writes the group's base tag);
         //   · everything else          -> pure (dotted border, faint green: the
         //     click only opens the level below). A non-checkable parent with tags
-        //     (`symbol-shaped pupils`) is the 2026-12-08 pure kind: the click
-        //     never writes its own tag, so a solid "activatable" border lied.
+        //     (`symbol-shaped pupils`) is the pure kind: the click never writes
+        //     its own tag, so it must not draw a solid "activatable" border.
         // A plain entry keeps the list's purple border: it writes a tag.
         if (!action.submenuPath.isEmpty()) {
             button->setProperty("entry", (action.checkable && !action.tags.isEmpty())
@@ -131,7 +131,7 @@ bool SecondaryMenu::loadUi(const QString& path)
             });
         }
         // Press/drag/release of an entry: the owner uses them for the "hold the
-        // mouse on a launcher" gesture inside a pinned menu (2026-12-16).
+        // mouse on a launcher" gesture inside a pinned menu.
         button->installEventFilter(this);
         connect(button, &QAbstractButton::pressed, this, [this, button] {
             m_pressedEntryId = idOf(button);
@@ -444,11 +444,11 @@ void SecondaryMenu::showAt(const QRect& anchor)
     const QRect available = screen->availableGeometry();
     const int maxHeight = int(available.height() * kMaxScreenFraction) + kRoundingSlack;
 
-    // First from the page's hint as it stands, then - once the window is up and the
-    // page has been laid out at its real width - from the hint it reports then. The
-    // two differ by a few pixels in both directions (the grid's hint is computed on
-    // the geometry it has, and QSS borders are only counted after polishing), and
-    // that difference is exactly what used to make every menu scroll a little.
+    // First from the page's hint as it stands, then - once the window is up and
+    // the page has been laid out at its real width - from the hint it reports
+    // then. The two can differ by a few pixels in either direction (the grid's
+    // hint is computed on the geometry it has, and QSS borders are only counted
+    // after polishing), which would leave a menu with a small scroll range.
     QSize wanted = sizeHint();
     wanted.setWidth(qMax(wanted.width(), 60));
     wanted.setHeight(qMin(wanted.height(), maxHeight));
@@ -457,11 +457,10 @@ void SecondaryMenu::showAt(const QRect& anchor)
     show();
     raise();
 
-    // Once the window exists the page has been laid out at its real width, and its
-    // hint is what the content actually needs. Pin that as the page's minimum size:
-    // QScrollArea keeps the page at its minimum, so with the window sized to the
-    // same number the scrollbars have nothing to scroll - which is the whole reason
-    // every menu used to grow a two pixel scrollbar it could never move.
+    // Once the window exists the page has been laid out at its real width, and
+    // its hint is what the content actually needs. Pin that as the page's minimum
+    // size: QScrollArea keeps the page at its minimum, so sizing the window to
+    // the same number leaves the scrollbars nothing to scroll.
     if (m_page) {
         const QSize need = m_page->sizeHint().expandedTo(m_page->minimumSizeHint());
         m_page->setMinimumSize(need);

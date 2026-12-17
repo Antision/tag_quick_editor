@@ -10,9 +10,9 @@ namespace {
 /// The tag list draws its words at this point size (see teTagListWidget).
 constexpr int kTagListWordPointSize = 15;
 
-/// 测量字号必须和 teWordWidgetBase 实际渲染的字体同源:QSS 只覆盖字号,
-/// family/weight 继承全局(真实程序里是 QApplication::font() = Ubuntu Light)。
-/// 用 QFont(family) 冷启动会把字重退回 Regular,宽高算错就让词换行。
+/// The measured font size must have the same origin as the font actually rendered by teWordWidgetBase: QSS only covers the font size,
+/// family/weight inherits the global (in the real program, it is QApplication::font() = Ubuntu Light).
+/// Using QFont (family) cold start will return the word weight to Regular, and if the width and height are miscalculated, the word will wrap.
 QFont wordFont(int pointSize)
 {
     QFont f = QApplication::font();
@@ -298,7 +298,7 @@ bool teTagDisplayWidget::eventFilter(QObject* watched,QEvent* event)
             return true;
         }
         // One line of text: the arrows are the editor's own begin/end keys
-        // (there is no suggestion list here) - 2026-12-15.
+        // (there is no suggestion list here).
         if (key==Qt::Key_Up||key==Qt::Key_Down){
             auto* plain = static_cast<QPlainTextEdit*>(m_editor);
             QTextCursor cursor = plain->textCursor();
@@ -382,7 +382,7 @@ void teTagDisplayWidget::placeNextTo(const QPoint& anchor)
     const int maxWidth = std::max(240,available.width()/3);
     const int wanted = std::clamp(std::min(m_naturalWidth,maxWidth),120,maxWidth);
     // setMinimumWidth(0) as well: nothing may keep the popup wide once the cap
-    // shrinks (a leftover minimum is exactly what made the cap ineffective).
+    // shrinks, otherwise a leftover minimum makes the cap ineffective.
     setMinimumWidth(0);
     setMaximumWidth(maxWidth);
     const QFontMetrics metrics(wordFont(displayPointSize()));
@@ -586,8 +586,7 @@ void teTagDisplayWidget::finishEditing(bool accept)
         m_owner->tagEdit(core,text);        // dedupe + undo + editors, all in one place
     // The edit signal normally rebuilds the words (edit_with_layout -> load), but
     // the popup that is being edited must show the new text even when that signal
-    // is suppressed or the tag was rewritten in place - the list already shows it
-    // (2026-12-15).
+    // is suppressed or the tag was rewritten in place - the list already shows it.
     if (accept && core)
         load();
 }

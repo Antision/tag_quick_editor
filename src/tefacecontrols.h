@@ -14,9 +14,9 @@ struct mouth_buttongroup : public teTagButtonGroup {
         rules.exclusive = {{0,1}};
     }
     /**
-     * @brief 多人放宽:girl+boy+other > 1(或 multiple peoples 激活)时,
-     *        open 和 closed 互不排斥,各自写一条 "open mouth" /
-     *        "closed mouth"。单人时保持互斥(rules.exclusive)。
+     * @brief Multiplayer relaxation: When girl+boy+other > 1 (or multiple peoples activated),
+     * open and closed are not mutually exclusive, write "open mouth" /
+     * "closed mouth". Maintain mutual exclusion when single player (rules.exclusive).
      */
     bool multiTagMode() const override {
         return isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);

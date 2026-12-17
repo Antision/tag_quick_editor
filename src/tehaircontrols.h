@@ -24,18 +24,15 @@ inline HairKind classifyHairTag(const teTag& tag)
     // is not a mergeable hair kind at all.
     if(tag.contains(qsl("inner")))
         return HairKind::None;
-    // Every form has to name what it colours. `gradient` used to be enough on its
-    // own, so a garment tag with a multi-colour pattern ("white to blue gradient
-    // gloves") was classified - and then captured - as hair. The new wording
-    // always carries the word it belongs to ("<c1> to <c2> gradient hair"), and
-    // the old one carried it too ("hair gradient from ..."), so requiring it costs
-    // nothing and stops the clothes palette from feeding this editor.
+    // Every form has to name what it colours. Requiring "hair" or "eyes" keeps
+    // garment tags with multi-colour patterns ("white to blue gradient gloves")
+    // out of this editor while accepting both gradient spellings below.
     const bool hairOrEyes = tag.contains(qsl("hair"))||tag.contains(qsl("eyes"));
     if(tag.contains(qsl("with")))
         return hairOrEyes ? HairKind::StreakHair : HairKind::None;
     // "gradient" is a noun ("a white-to-blue gradient"): the merged form is
-    // "white to blue gradient hair". "from" is still recognised so tags written
-    // by the old wording ("hair gradient from white to blue") stay editable.
+    // "white to blue gradient hair". "from" is also accepted for older
+    // spellings ("hair gradient from white to blue").
     if(tag.contains(qsl("gradient"))&&(tag.contains(qsl("to"))||tag.contains(qsl("from"))))
         return hairOrEyes ? HairKind::GradientHair : HairKind::None;
     // Danbooru's raw streak tag is "[colour] streaks" - no "hair", no "streaked".
@@ -139,8 +136,8 @@ inline QStringList streakedHairWords(const QStringList& colors)
 
 /// The text of a merged gradient tag: "yellow to blue gradient hair" /
 /// "yellow to blue gradient eyes". The colours come first because "gradient" is
-/// the noun the phrase is about; the old "hair gradient from yellow to blue"
-/// read it as a verb and put the category word in the middle of the tag.
+/// the noun the phrase modifies; "hair gradient from ..." puts the category
+/// word in the middle of the tag.
 inline QString gradientHairText(const QStringList& colors,bool eyes=false)
 {
     return colors.join(qsl(" to "))+qsl(" gradient ")+(eyes?qsl("eyes"):qsl("hair"));
@@ -158,14 +155,14 @@ inline QString tailWord(bool twintails)
     return twintails?qsl("tails"):qsl("tail");
 }
 
-/// 种类词,顺序 = PonytailShort..PonytailSide(onClicked 按这个顺序把它们写进 tag)。
+/// Category words, order = PonytailShort..PonytailSide (onClicked write them into tag in this order).
 inline const QStringList& ponytailKindWords()
 {
     static const QStringList words{qsl("short"),qsl("low"),qsl("braided"),qsl("side")};
     return words;
 }
 
-/// 一条尾巴 tag 解析出来的东西:是 pony 还是 twin,前面带哪几个种类词。
+/// A tail tag is parsed: is it pony or twin, and which category words are in front of it.
 struct TailTag {
     bool ponytail=false;
     bool twintails=false;
@@ -173,15 +170,13 @@ struct TailTag {
 };
 
 /**
- * @brief 读出 `tag` 说的是哪条尾巴、带哪些种类词。
+ * @brief Read out which tail `tag` is talking about and what kind of words it contains.
  *
- * 最后一个是 "ponytail" / "twintails"(旧写法 "twintail" 也认),前面的每个词
- * 都必须是种类词;否则它就不是这个组的 tag。
+ * The last one is "ponytail" / "twintails" (compatible with "twintail"), each word in front of
+ * It must be a category word, otherwise it does not belong to this group.
  *
- * 以前这件事是拿整条 tag 去查一组预拼好的字符串(getDefaultFiltStrings),
- * 而那组字符串是在构造函数里生成的——那时 label 还是 "tail",所以里面只有
- * "twintail" 没有 "twintails"。真正的 tag 一个都进不来:按钮全灭、
- * "twintails" + "low twintails" 也永远合不了。逐词解析既简单又对。
+ * Word-by-word parsing is more reliable than searching by pre-assembled string collection: when the constructor generates the collection, label or
+ * "tail", there is only "twintail" in the collection but not "twintails", the real tag cannot be claimed.
  * Pure。
  */
 inline TailTag readTailTag(const teTag& tag)
@@ -199,17 +194,17 @@ inline TailTag readTailTag(const teTag& tag)
     for(int i=0;i+1<tag.words.size();++i){
         const int kind=ponytailKindWords().indexOf(tag.words[i]->text);
         if(kind<0)
-            return TailTag();           // 有别的东西:不是这个组能表示的尾巴
+            return TailTag();           // There is something else: a tail that is not represented by this group
         out.kinds[kind]=true;
     }
     return out;
 }
 
 /**
- * @brief 只按了一个种类按钮(还没有尾巴)时,补哪种尾巴。
+ * @brief When only one category button is pressed (no tail yet), what kind of tail will be added?
  *
- * "low twintails" 比 "low ponytail" 常见得多,所以 low 默认配 twin;
- * 其余种类保持 ponytail。Pure。
+ * "low twintails" is much more common than "low ponytail", so low is configured with twin by default;
+ * The remaining categories remain ponytail. Pure.
  */
 inline int defaultTailForKind(int clicked)
 {
@@ -225,11 +220,10 @@ struct PonytailAfterClick {
 /**
  * @brief The button states after the one at `clicked` was toggled.
  *
- * Pure: "twin" excludes pony and side, "pony" excludes twin, and a *kind* button
- * (short/low/braided/side) turns pony on when no tail is chosen yet. Those rules
- * used to be a chain of ifs over button indices, checkable only by clicking in
- * the window. `checkedIn` is the state as Qt delivered it - the clicked button
- * already carries its new state.
+ * Pure: "twin" excludes pony and side, "pony" excludes twin, and a kind button
+ * (short/low/braided/side) turns pony on when no tail is chosen yet.
+ * `checkedIn` is the state as Qt delivered it - the clicked button already
+ * carries its new state.
  */
 inline PonytailAfterClick ponytailAfterClick(int clicked,const QVector<bool>& checkedIn)
 {
@@ -247,7 +241,7 @@ inline PonytailAfterClick ponytailAfterClick(int clicked,const QVector<bool>& ch
             out.checkedIn[i]=false;
     }else if(clicked<PonytailPony&&out.checkedIn[clicked]&&
              !(out.checkedIn[PonytailPony]||out.checkedIn[PonytailTwin])){
-        // 种类按钮补一条尾巴;哪种由 defaultTailForKind() 定(low -> twintails)。
+        // The type button adds a tail; which type is determined by defaultTailForKind() (low -> twintails).
         out.checkedIn[defaultTailForKind(clicked)]=true;
     }
     out.twintails=out.checkedIn[PonytailTwin];
@@ -262,11 +256,9 @@ enum HairLengthButton {
 /**
  * @brief The button states after the one at `clicked` was toggled.
  *
- * Pure. 单人模式下一个长度按钮独占一行 tag:[very] 就是 "very long hair",
- * 不再隐含 [long];点亮一个长度,其余长度全部熄灭。点灭只熄灭自己。
- * (旧版的 `(clicked-1+n)%3+1` 算术会把自己也算进互斥对象,而且 very+long
- * 的词组合在点掉 [long] 后拼出 "very hair" —— 已由 onClicked/refreshState
- * 的整条 tag 语义取代。)
+ * Pure. In single player mode, one length button occupies one row. tag:[very] corresponds to "very long hair",
+ * Not implicit [long]; lights up one length and turns off all other lengths. Extinguishing only extinguishes itself.
+ * The semantics of the entire tag are uniformly maintained by onClicked/refreshState.
  */
 inline QVector<bool> hairLengthAfterClick(int clicked,const QVector<bool>& checkedIn)
 {
@@ -291,10 +283,9 @@ struct hair_and_eyes_color_list : public teTagListControl{
                     yellow_button=(QPushButton*)btn;
                     break;
                 }
-            // "yellow" is the hair colour "blonde" in this dialog. It has to keep
-            // that name for every hair form - "hair", but also "streaked" and
-            // "gradient", which used to leave the button as "yellow" and wrote
-            // "yellow streaks" when the user picked yellow + streaked (2026-12-14).
+            // "yellow" is the hair colour "blonde" in this dialog. It keeps that
+            // name for every hair form ("hair", "streaked", "gradient") so the
+            // colour word is written as part of the tag.
             // Eyes stay yellow: "blonde eyes" is not a tag.
             QPushButton*hair_button=nullptr;
             QPushButton*streaked_button=nullptr;
@@ -346,11 +337,9 @@ struct hair_and_eyes_color_list : public teTagListControl{
                         yellow_button,rename);
                 rename();
             }
-            // The dialog writes "blonde streaks" / "blonde hair"; when it is
-            // opened on one of those tags, the colour word has to light the
-            // (renamed) yellow button and "streaks" the "streaked" button. Without
-            // these aliases both words fell into the leftovers and the tag came
-            // back with a second "streaked" / a stray "streaks" (2026-12-14).
+            // The dialog writes "blonde streaks" / "blonde hair"; when opened on
+            // one of those tags, the colour word must light the renamed yellow
+            // button and "streaks" must light the "streaked" button.
             onEdit_widget->setWordAliases({
                 {qsl("blonde"),{qsl("yellow")}},
                 {qsl("yellow"),{qsl("blonde")}},
@@ -360,8 +349,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
 
         }
 
-        /// Is this a hair (or eyes) tag? Pure: the merge it used to start from
-        /// here is absorb() now, called from link() and onHairTagEdited().
+        /// Is this a hair (or eyes) tag? Pure.
         bool filter(std::shared_ptr<teTag> in_tag) const override{
             if(!in_tag)
                 return false;
@@ -409,9 +397,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
             return false;
         }
         /// The classification lives in classifyHairTag() (pure, testable) and is
-        /// computed from the tag whenever it is needed. It used to be cached in a
-        /// QHash keyed by tag, which had to be kept in step with every edit - the
-        /// cache and the tag could disagree, and the entry kept the tag alive.
+        /// computed from the tag whenever needed; no cached copy can drift out
+        /// of sync with edits or keep tags alive.
         /// True while absorb() is editing the surviving tag (see its guard).
         bool m_merging=false;
         struct MergeGuard{
@@ -429,9 +416,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
             return hairTagsCanMerge(target_type,source_type);
         }
         std::shared_ptr<teTag> find_merge_target(std::shared_ptr<teTag> new_tag,HairKind type) {
-            // Walk every layout item. The old loop started at count()-2, which
-            // silently skipped the last tag when the list had no trailing button;
-            // editing the first tag then found no target at all.
+            // Walk every layout item, including the last one (the list need
+            // not end in a trailing button).
             for(int i = layout->count()-1; i >=0; --i) {
                 teRefTagWidget* widget = dynamic_cast<teRefTagWidget*>(layout->itemAt(i)->widget());
                 std::shared_ptr<teTag> candidate;
@@ -441,9 +427,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
                     continue;
                 if(candidate==new_tag)continue;
                 if(candidate->retired)continue;
-                // Hair and eyes never merge into each other: "blonde streaked
-                // hair" used to be absorbed by "yellow eyes" and produced a
-                // nonsensical "yellow hair with blonde streaks".
+                // Hair and eyes never merge into each other ("blonde streaked
+                // hair" must not absorb into "yellow eyes").
                 if(!sameHairCategory(*candidate,*new_tag))
                     continue;
                 const HairKind candidateType = classify_tag(candidate);
@@ -465,10 +450,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
                 telog("[perform_merge]:couldn't merge tag");
         }
         void merge_streaks(std::shared_ptr<teTag> target, std::shared_ptr<teTag> source,bool source_to_target) {
-            // The wording itself is streakedHairWords() (pure, testable). The old
-            // code built the same sentence by chopping " and " off by four
-            // characters, which left a double space before "streaks"; the words
-            // are simply joined with single spaces now.
+            // The wording itself is streakedHairWords() (pure, testable); the
+            // words are joined with single spaces.
             const QStringList all_colors = source_to_target
                     ? extract_colors(target)+extract_colors(source)
                     : extract_colors(source)+extract_colors(target);
@@ -493,7 +476,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
         /// Mirrors the [n]/[s]/[g] helper buttons to the tag's current text.
         /// A tag edited in the tag list ("blue hair" -> "blue streaks" and back)
         /// changes its kind without the reference list being re-read, so the
-        /// buttons have to follow the edit (2026-12-17).
+        /// buttons have to follow the edit.
         void refreshExtraButtons(const std::shared_ptr<teTag>& tag){
             if(!tag)
                 return;
@@ -585,12 +568,10 @@ struct hair_and_eyes_color_list : public teTagListControl{
                 lineedit->setFocus();
                 lineedit->selectAll();
             }else{
-                // Remember *which* tag the popup edits. This override used to
-                // bypass teTagListControl::tagEdit(), so m_editingCore stayed
-                // empty and reciveWidgetSignal() fell back to `select_current` -
-                // which a double click that never selected the tag does not set,
-                // and the popup then rewrote nothing (the H&E add widget looked
-                // completely dead).
+                // Remember *which* tag the popup edits. Without m_editingCore,
+                // reciveWidgetSignal() falls back to `select_current`, which a
+                // double click that never selected the tag does not set, so the
+                // popup would rewrite nothing.
                 ifedit=true;
                 m_insertBelow=false;
                 m_editingCore=tag->core;
@@ -614,8 +595,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
          * @brief Merges `in_tag` into a hair tag that is already linked.
          *
          * Returns true when it did: `in_tag` is marked as retired and the caller
-         * has to retire it from the list. This is what filter() used to do from
-         * inside its own predicate.
+         * has to retire it from the list.
          */
         /// Eyes only take part in the gradient merge: danbooru has no
         /// "[colour] streaks" for eyes, and the [s] button is not offered there.
@@ -647,10 +627,11 @@ struct hair_and_eyes_color_list : public teTagListControl{
         /**
          * @brief Folds any remaining raw tag into a survivor that just merged.
          *
-         * Adding "brown hair" next to "blue streaks" and "blonde streaks" used to
-         * absorb only the last one: the merge edits the survivor, and that edit
-         * re-enters this control under the merge guard, so the second raw tag was
-         * never looked at. This runs the remaining rounds explicitly.
+         * Adding "brown hair" next to "blue streaks" and "blonde streaks" must
+         * fold all remaining raw tags: the merge edits the survivor, and that
+         * edit re-enters this control under the merge guard, so other raw tags
+         * are not revisited by the normal path. This runs the remaining rounds
+         * explicitly.
          */
         void foldRawSiblings(std::shared_ptr<teTag> survivor) {
             for(int round=0;round<8;++round){
@@ -683,9 +664,9 @@ struct hair_and_eyes_color_list : public teTagListControl{
         bool absorb(std::shared_ptr<teTag> in_tag){
             if(!autoMerge||!MergeSwitch)
                 return false;
-            // 多人图(girl+boy+other > 1)不再自动合并渐变/挑染:两条渐变、
-            // 两条挑染可能属于不同的人。需要合并时用列表右键的 merge
-            // (Tab / Shift+M)手动合并。
+            // Multi-person pictures (girl+boy+other > 1) do not automatically merge gradients/highlights: two gradients or
+            // The two highlights may belong to different people. When you need to merge, use the merge with the right button of the list
+            // (Tab / Shift+M) Manual merge.
             if(isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr))
                 return false;
             // A merge edits the surviving tag, which re-enters this control
@@ -718,12 +699,12 @@ struct hair_and_eyes_color_list : public teTagListControl{
         }
 
         /**
-         * @brief 手动合并(列表右键 merge / Tab / Shift+M)。
+         * @brief Manual merge (right click on list merge / Tab / Shift+M).
          *
-         * 规则与 clothes 列表一致:多选从上到下链式合并;单选级联(先向上、
-         * 后向下)。手动合并不看 autoMerge / mergeSuppressed——多人模式把
-         * 自动合并收紧后,这里是用户显式的补充入口;markMerged 照常,撤销
-         * 仍然整步还原。
+         * The rules are consistent with the clothes list: multiple selections are merged in a chain from top to bottom; single selections are cascaded (first up, then
+         * back downward). Manual merge without viewing autoMerge / mergeSuppressed——Multiplayer mode
+         * After the automatic merging is tightened, here is the user’s explicit supplementary entry; markMerged as usual, cancel
+         * Still restore in full step.
          */
         bool manualMergeSupported() const override { return true; }
         void manualMerge()override{
@@ -735,7 +716,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
             if(chosen.size()>=2){
                 for(int i=1;i<int(chosen.size());++i){
                     const std::shared_ptr<teTag>& tag=chosen[i];
-                    // 幸存者始终是最上面那条;方向由合并矩阵决定颜色次序。
+                    // The survivor is always the one on top; the direction is determined by the merge matrix in color order.
                     if(!tag||tag->retired||chosen[i-1]->retired)
                         continue;
                     if(manualMergePair(chosen[i-1],tag))
@@ -743,9 +724,9 @@ struct hair_and_eyes_color_list : public teTagListControl{
                 }
                 return;
             }
-            // 单选:级联。anchor 是当前活着的 tag;并入上方邻居后它变成邻居。
-            // 每个方向先试"邻居幸存"(上面的幸存,符合从上到下),再试
-            // "anchor 幸存"(矩阵只允许这个方向时)。
+            // Single choice: cascade. anchor is the currently alive tag; it becomes a neighbor after merging into the upper neighbor.
+            // Try "neighbor survival" in each direction (survival above, consistent from top to bottom), and then try again
+            // "anchor survived" (when the matrix only allows this direction).
             std::shared_ptr<teTag> anchor=chosen.first();
             for(int round=0;round<64&&anchor&&!anchor->retired;++round){
                 std::shared_ptr<teTag> neighbour=findManualMergeNeighbour(anchor,true);
@@ -771,7 +752,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
                 break;
             }
         }
-        /// 把 `source` 并进 `target`(方向由类型矩阵决定),成功返回 true。
+        /// Merge `source` into `target` (the direction is determined by the type matrix), and return true successfully.
         bool manualMergePair(std::shared_ptr<teTag> target,std::shared_ptr<teTag> source){
             if(!target||!source||target==source||target->retired||source->retired)
                 return false;
@@ -789,8 +770,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
             perform_merge(target,source,sourceType);
             return true;
         }
-        /// `anchor` 最近的、与它可合并的邻居(向上或向下),没有则 nullptr。
-        /// 纯查找,不改任何东西;合并方向由级联处的矩阵判定。
+        /// `anchor` The nearest neighbor with which it can be merged (up or down), nullptr if there is none.
+        /// Pure search, nothing is changed; the merge direction is determined by the matrix at the cascade.
         std::shared_ptr<teTag> findManualMergeNeighbour(
             const std::shared_ptr<teTag>& anchor,bool up)
         {
@@ -816,7 +797,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
                 const HairKind anchorType=classify_tag(anchor);
                 if(candidateType==HairKind::None||anchorType==HairKind::None)
                     continue;
-                // 任一方向能合并即算可合并;谁幸存由级联处按矩阵决定。
+                // A merger is considered as long as it can be merged in any direction; who survives is determined by the cascade matrix.
                 if(can_merge(candidate,candidateType,anchor,anchorType)
                     ||can_merge(anchor,anchorType,candidate,candidateType))
                     return candidate;
@@ -832,7 +813,7 @@ struct hair_and_eyes_color_list : public teTagListControl{
         void extraWidgetPushBack(std::shared_ptr<teTag>in_tag,teTagWidgetBase*widget){
             const HairKind kind = classify_tag(in_tag);
             // Inner hair classifies as None (it is a category of its own and must
-            // not merge), but it still gets the [n] toggle (2026-12-15).
+            // not merge), but it still gets the [n] toggle.
             const bool innerHair = in_tag->contains(qsl("inner"));
             if(kind!=HairKind::BaseHair&&kind!=HairKind::RawStreakHair
                 &&kind!=HairKind::RawGradientHair&&!innerHair)
@@ -1092,18 +1073,17 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         in_tag->edited_with_layout();
     }
     /**
-     * @brief 认领 `tag`:记下它是 pony 还是 twin、带哪些种类词,并点亮按钮。
+     * @brief Claim `tag`: Write down whether it is pony or twin, what kind of words it contains, and light the button.
      *
-     * 认领和合并是两件事。以前两件都在 merge() 里,而 merge() 只在
-     * autoMerge && MergeSwitch 时才被调用——Auto Merge 关掉时连一条
-     * "twintails" 都认领不了:列表里有 tag,按钮却全灭。
+     * Claiming and merging are two independent steps: claim() is responsible for recording and lighting the button, absorb()
+     * Responsible for merging; Auto Merge will still be claimed when tag is closed.
      */
     void claim(std::shared_ptr<teTag> tag){
         const TailTag tail=readTailTag(*tag);
         const bool twin=tail.twintails;
         std::shared_ptr<teTag>& slot=twin?twintailsTag:ponytailTag;
         if(slot&&slot!=tag)
-            return;                     // 已经有一条同类:合并归 absorb()
+            return;                     // There is already a similar one: merge it into absorb()
         slot=tag;
         clearTailMemeory(twin?twin:pony);
         bool (&kinds)[4]=twin?kindOfTwintails:kindOfPonytail;
@@ -1113,12 +1093,12 @@ struct ponytail_buttongroup : public teTagButtonGroup {
     }
 
     /**
-     * @brief 把第二条同类尾巴并进已经认领的那条(调用方负责 retire `tag`)。
+     * @brief Merge the second tail of the same type into the one that has been claimed (the caller is responsible for retire `tag`).
      *
-     * 结果是两条种类词的并集 + 尾巴本身:"twintails" + "low twintails" 得到
-     * "low twintails","braided twintails" + "low twintails" 得到
-     * "low braided twintails"。短的那条本来就被长的那条包含,合并只是删掉
-     * 重复的一行。返回 true 时 `tag` 已经被标记 retired。
+     * The result is the union of the two category words + the tail itself: "twintails" + "low twintails" gets
+     * "low twintails","braided twintails" + "low twintails" get
+     * "low braided twintails". The short one is already included by the long one, and the merge is just deleted.
+     * Repeated line. When true is returned, `tag` has been marked retired.
      */
     bool absorb(std::shared_ptr<teTag> tag){
         const TailTag tail=readTailTag(*tag);
@@ -1147,9 +1127,7 @@ struct ponytail_buttongroup : public teTagButtonGroup {
     }
     /// A tail tag: a tail word with only kind words in front of it.
     ///
-    /// Pure (see readTailTag) - it used to look the whole tag up in a set of
-    /// strings composed in the constructor, which held "twintail" and never
-    /// "twintails", so no real tag was ever claimed.
+    /// Pure (see readTailTag).
     bool filter(std::shared_ptr<teTag> tag) const override{
         if(!tag)
             return false;
@@ -1174,9 +1152,8 @@ struct ponytail_buttongroup : public teTagButtonGroup {
                 taglistwidget->retire(tag);
             return TagHandling::Consumed;
         }
-        // 一条尾巴也必须认领:按钮要点亮。以前认领躲在 merge() 里,而 merge()
-        // 只在 Auto Merge 打开时才跑,于是关掉自动合并时列表里有 twintails、
-        // 按钮却全灭。
+        // A tail must be claimed in time, otherwise there will be twintails in the list when Auto Merge is closed.
+        // The button won't light up.
         claim(tag);
         if(taglistwidget)
             taglistwidget->ensureWidgetFor(tag);
@@ -1188,10 +1165,10 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         }
         return TagHandling::Linked;
     }
-    /// 这一组不预拼字符串:filter() 逐词解析(readTailTag),拼出来的集合
-    /// 本来也只是把"tail"/"twintails" 的两种词尾混在一起。
+    /// This group does not pre-spell strings: filter() word-by-word analysis (readTailTag), spelled out set
+    /// Originally, it was just a mixture of the two suffixes "tail"/"twintails".
     void getDefaultFiltStrings()override{}
-    /// 按钮状态完全由认领的 tag 决定(而不是 base 的"哪个词在 linked_tags 里")。
+    /// The button state is entirely determined by the claimed tag (rather than "which word is in linked_tags" of base).
     void refreshState()override{
         buttons[twin]->setChecked((bool)twintailsTag);
         buttons[pony]->setChecked((bool)ponytailTag);
@@ -1214,17 +1191,17 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
         layout->setSpacing(1);
         }
     /**
-     * @brief 多人放宽:girl+boy+other > 1(或 multiple peoples 激活)时,
-     *        四个长度互不排斥、不再控制同一条 tag,而且 very 与 long 解绑——
-     *        very 只写 "very long hair",long 只写 "long hair",组内不再自动
-     *        合并两者(absorbLongHair 跳过)。单人时保持原逻辑:互斥、very
-     *        隐含 long、自动合并 very long hair 和 long hair,禁止
+     * @brief Multiplayer relaxation: When girl+boy+other > 1 (or multiple peoples activated),
+     * The four lengths are not mutually exclusive and no longer control the same tag, and very and long are unbound——
+     * very only writes "very long hair", long only writes "long hair", no more automatic in the group
+     * Merge the two (absorbLongHair skipped). Keep the original logic when single player: mutual exclusion, very
+     * Implies long, automatically merges very long hair and long hair, prohibited
      *        "long short hair"。
      */
     bool multiTagMode() const override {
         return isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
     }
-    /// 一个长度按钮负责的整条 tag("very long hair",不是 "very hair")。
+    /// One length button is responsible for the entire tag ("very long hair", not "very hair").
     QString tagTextForButton(int buttonId) const override {
         switch(buttonId){
         case HairVeryLong: return qsl("very long hair");
@@ -1234,7 +1211,7 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
         }
         return QString();
     }
-    /// 本组是否已链接 `text` 这条 tag。Pure。
+    /// Whether this group has linked `text` to tag. Pure.
     bool linkedTextIs(const QString& text) const {
         for(const std::shared_ptr<teTag>& tag:linked_tags)
             if(tag&&static_cast<QString>(*tag)==text)
@@ -1253,12 +1230,12 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
                 buttons[i]->setChecked(after[i]);
     }
     /**
-     * @brief 单人模式的点击:每个长度按钮各管一条完整 tag,互斥。
+     * @brief Single-player mode click: Each length button has a complete tag, mutually exclusive.
      *
-     * [very] 单独控制 "very long hair"(不再经过 very+long 的词组合,所以
-     * 点掉 [long] 也不会出现 "very hair"),[long]/[short]/[medium] 各写
-     * 自己的 tag;点亮一个就熄灭并删掉其余长度的 tag。多人模式沿用基类
-     * 的 onClickedMulti(不互斥,多个人的多种长度并存)。
+     * [very] individually controls "very long hair" (no longer goes through the word combination of very+long, so
+     * Clicking [long] will not appear "very hair"), [long]/[short]/[medium] write each
+     * Own tag; light one and turn it off and delete the remaining length of tag. Multiplayer mode inherits the base class
+     * onClickedMulti (not mutually exclusive, multiple lengths of multiple people coexist).
      */
     void onClicked(int id)override {
         if(multiTagMode()||id<0||id>=HairLengthButtonCount){
@@ -1281,8 +1258,8 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
         edited();
     }
     void refreshState()override{
-        // 单人与多人一致:按钮按整条 tag 对号入座("very long hair" 只点亮
-        // very,不再点亮 long —— [very] 单独控制这条 tag)。
+        // Single person and multi-person are the same: press the whole button tag to check the number ("very long hair" only lights up
+        // very, long will no longer light up - [very] controls this line tag alone).
         for(int i=0;i<HairLengthButtonCount;++i)
             buttons[i]->setChecked(linkedTextIs(tagTextForButton(i)));
     }
@@ -1292,9 +1269,8 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
 
     /// Is this one of the two tags this control writes? Pure.
     ///
-    /// The two iterators this used to compare against were handles into
-    /// defaultFiltStrings; the strings say the same thing and cannot be left
-    /// dangling by a later insert into that set.
+    /// Both iterators compare against defaultFiltStrings directly; its stored
+    /// strings stay valid across later inserts into the set.
     bool filter(std::shared_ptr<teTag> tag) const override{
         if(!tag)
             return false;
@@ -1304,9 +1280,8 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
     /**
      * @brief "very long hair" wins over "long hair": only one of them survives.
      *
-     * This is the merge filter() used to perform, as its own step: the control
-     * only reads tags, and a tag that came back as "long hair" while "very long
-     * hair" is already linked is dropped instead of being shown twice.
+     * The control only reads tags; when a tag came back as "long hair" while
+     * "very long hair" is already linked, it is dropped instead of shown twice.
      */
     void absorbLongHair(std::shared_ptr<teTag> tag){
         const QString text = *tag;
@@ -1350,7 +1325,7 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
         }
         if(!filter(tag))
             return TagHandling::NotMine;
-        // 多人时不自动合并 very long hair / long hair(解绑,见 multiTagMode())。
+        // very long hair / long hair is not automatically merged when there are multiple people (unbind, see multiTagMode()).
         if(autoMerge&&MergeSwitch&&!multiTagMode())
             absorbLongHair(tag);
         if(tag->retired){

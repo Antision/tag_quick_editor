@@ -562,9 +562,8 @@ void WikiStore::pruneMissingImages()
                     continue;
                 if(QFileInfo::exists(imagePath(ref.token)))
                     continue;
-                // The local thumbnail file is gone: the old reference would show
-                // as a load failure. Drop it so the next fetch of the page/post
-                // downloads the image again.
+                // The local thumbnail file is gone; drop the reference so the
+                // next fetch of the page/post downloads the image again.
                 record.images.removeAt(i);
                 m_memoryImages.remove(ref.token);
                 recordChanged=true;

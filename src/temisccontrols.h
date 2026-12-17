@@ -117,7 +117,7 @@
                 return false;
             const int mine=numberIn(static_cast<QString>(*tag));
             if (mine>rivalNumber) {
-                // This one states more people: it survives, the old count goes.
+                // This one states more people: it survives and the lower count is removed.
                 if (!mergeAllowed(*tag,*rival))
                     return false;
                 markMerged(*tag,*rival);

@@ -10,11 +10,10 @@
 /**
  * @brief tqe's SuggestionSource: the `ctags` index (TV-03).
  *
- * The prefix search itself is unchanged - a binary search into the sorted tag
- * array, then the most frequent hits in that range - but it no longer lives in
- * the line edit. The range of every prefix is cached, so typing one more
- * character only narrows the previous range (the refinement the editor used to
- * do with its own l/r members). A range is a property of the prefix, not of the
+ * Prefix search is a binary search into the sorted tag array followed by the
+ * most frequent hits in that range; it lives here rather than in the line edit.
+ * The range of every prefix is cached, so typing one more character only
+ * narrows the previous range. A range is a property of the prefix, not of the
  * editor, which is why two editors can share the cache.
  */
 class CtagsSuggestionSource : public SuggestionSource

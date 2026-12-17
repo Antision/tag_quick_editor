@@ -101,9 +101,9 @@ public:
         pageCount=0;
     }
     void addList(bool notAddPageInLayout);
-    /// 编辑器排版窗:每页列表最小 200px,窗口变宽时各列等分自适应拉伸;
-    /// 推荐宽度随页数收紧(2 页 = 200*2 + 间距 2*2 + 加号 48 = 452),
-    /// 高度沿用 420。
+    /// Editor typesetting window: The minimum list size per page is 200px, and each column is equally and adaptively stretched when the window becomes wider;
+    /// The recommended width tightens with the number of pages (2 pages = 200*2 + spacing 2*2 + plus sign 48 = 452),
+    /// The height follows 420.
     QSize sizeHint() const override {
         const int pages = qMax(1, int(listviews.size()));
         return QSize(qMax(300, pages * 200 + pages * 2 + 48), 420);
@@ -115,7 +115,7 @@ public:
         liteRaiseOnTop(this, true);
     }
 signals:
-    /// 关闭窗口时通知主窗口把编辑器排布还原(不再是 teSignalWidget 的那套)。
+    /// When closing the window, notify the main window to restore the editor layout (no longer the teSignalWidget set).
     void cancelSignal();
     /// A drag/drop between pages changed the order; apply it immediately.
     void pagesChanged();

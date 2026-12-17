@@ -16,9 +16,9 @@ extern QString mergeBRoot;
 /// DS-05: the rename dialog's "auto paste" check box (config.json).
 extern bool datasetAutoPaste;
 
-// 字体注册随 S5 搬进 common/ui/fonts.*,两程序共用。
+// Font registration is moved into common/ui/fonts.* with S5, and is shared by both programs.
 #include "fonts.h"
-#include "tagmarks.h"   // TagMarkOverride:用户自定义的图标/染色
+#include "tagmarks.h"   // TagMarkOverride: user-defined icon/coloring
 
 /// Per-tag icon/colour overrides, edited by the settings dialog and stored in
 /// config.json ("tagDecorations"). Applied by TagMarkRegistry after its rules.
@@ -38,7 +38,7 @@ void applyTagDecorations();
  *
  * Off by default. Off means the popup is a preview for what the row cannot show
  * (a sentence tag or a tag whose text is elided), and only while the pointer is
- * over the *selected* one; on means the old behaviour - it opens on a click and
+ * over the *selected* one; on means the original behaviour - it opens on a click and
  * follows the pointer across every row. Stored in config.json as "tagEditPopup".
  */
 extern bool tagEditPopupAlways;
@@ -128,7 +128,7 @@ int sharedIndexInWeakContainer(const Container& container, const std::shared_ptr
 }
 class MainWindow;
 
-// 日志(target / 宏)已经随 tag 层一起搬进 common/log,两程序共用。
+// The log (target / macro) has been moved into common/log along with the tag layer, and is shared by the two programs.
 #include "log.h"
 
 /// Convenience wrappers kept so existing call sites stay readable.

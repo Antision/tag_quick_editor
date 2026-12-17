@@ -13,15 +13,12 @@ struct teTagListWidgetBase;
  * give_back(), so switching files reuses the existing widgets instead of
  * allocating a fresh set every time.
  *
- * Two things changed compared to the previous implementation, both aimed at the
- * rendering cost that made the tag list feel slow:
+ * Design points that keep tag-list rendering cheap:
  *
- *  - **Nothing is pre-allocated.** The old code built ~1150 hidden widgets at
- *    start-up and parked them in the container layout, so every single layout
- *    pass had to walk a list of more than a thousand items.
- *  - **give_back() actually recycles.** It used to only detach the widget, so
- *    the pool was drained once and every later request allocated (and every
- *    realloc() deleted) a widget.
+ *  - **Nothing is pre-allocated.** Widgets are built on first use instead of
+ *    parking ~1150 hidden widgets in the container layout.
+ *  - **give_back() actually recycles.** A returned widget stays on the free list
+ *    for reuse, so the pool is not drained after the first switch.
  *
  * Ownership
  * ---------

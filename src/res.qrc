@@ -6,11 +6,11 @@
         <file>../res/icon.ico</file>
         <file>../res/icon.png</file>
     </qresource>
-    <!-- 图标:Lucide(ISC 许可,见 LICENSES/lucide-ISC.txt)。线条 SVG,
-         stroke=currentColor,运行时由 common/ui/svgicon.h 着色渲染。
-         旧的 PNG 图标(菜单/加号/垃圾桶/关闭最大化最小化/滚动条箭头)已全部
-         删除:菜单与排序按钮用这里的 SVG,窗口三颗按钮由 WindowGlyphButton
-         直接绘制,滚动条箭头换成 chevron-*.svg(见 list.qss)。 -->
+    <!-- Icon: Lucide (ISC licensed, see LICENSES/lucide-ISC.txt). Line SVG,
+         stroke=currentColor, rendered by common/ui/svgicon.h at runtime.
+         The old PNG icons (menu/plus sign/trash can/close maximize minimize/scroll bar arrows) have all been
+         Delete: The menu and sorting buttons use SVG here, and the three buttons in the window use WindowGlyphButton
+         Draw directly, replace the scroll bar arrow with chevron-*.svg (see list.qss). -->
     <qresource prefix="/icons">
         <file alias="arrow-down-a-z.svg">../res/icons/arrow-down-a-z.svg</file>
         <file alias="arrow-down-wide-narrow.svg">../res/icons/arrow-down-wide-narrow.svg</file>
@@ -63,9 +63,9 @@
         <file alias="check-white.svg">../res/icons/check-white.svg</file>
 
     </qresource>
-    <!-- 样式表:用 teStyle::sheet("list") 取,见 src/testyle.h。
-         alias 是必须的:资源名是 prefix + 相对 .qrc 的路径,直接写
-         ../res/style/list.qss 会变成 :/style/res/style/list.qss。 -->
+    <!-- Style sheet: Use teStyle::sheet("list") to get it, see src/testyle.h.
+         alias is required: the resource name is prefix + the path relative to .qrc, write directly
+         ../res/style/list.qss will become :/style/res/style/list.qss. -->
     <qresource prefix="/style">
         <file alias="list.qss">../res/style/list.qss</file>
         <file alias="editor.qss">../res/style/editor.qss</file>
@@ -73,10 +73,10 @@
         <file alias="controls.qss">../res/style/controls.qss</file>
         <file alias="secondarybutton.qss">../res/style/secondarybutton.qss</file>
     </qresource>
-    <!-- 二级按钮的菜单界面(SC-10)。一个控件一个 .ui,文件名 = 控件 id + _menu;
-         运行时用 QUiLoader 按 :/secondarymenu/<id>_menu.ui 取,不依赖外部文件。
-         在 Designer 里可以直接打开这些文件改布局,代码那边只认按钮的 objectName
-         (btn_<id> / chk_<id>),所以挪位置、改文字都不用动代码。 -->
+    <!-- The menu interface of the secondary button (SC-10). One control .ui, file name = control id + _menu;
+         When running, use QUiLoader and press :/secondarymenu/<id>_menu.ui to get it, without relying on external files.
+         In Designer, you can directly open these files to change the layout. The code only recognizes the button objectName.
+         (btn_<id> / chk_<id>), so you don’t need to change the code to move the position or change the text. -->
     <qresource prefix="/secondarymenu">
         <file alias="angle_menu.ui">../res/secondarymenu/angle_menu.ui</file>
         <file alias="bangs_covered_menu.ui">../res/secondarymenu/bangs_covered_menu.ui</file>

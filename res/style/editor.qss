@@ -1,14 +1,14 @@
 /*
- * 编辑器列的通用样式(teEditor_standard 及其页面共用)。
+ * Common style for editor columns (common to teEditor_standard and its pages).
  *
- * 原来每个 editor 的构造函数里都塞了一份几乎一样的 QSS:title 栏那个
- * editor_switch 按钮的字体、边框、选中态四行完全一致,只有按钮*文字*的渐变
- * (每个页面的主题色)不同。五份复制粘贴的后果是:改一次边框要改五处,而且已经
- * 有一处对不上了。
+ * It turns out that almost the same QSS:title column is stuffed into the constructor of each editor
+ * editor_switch The font, border, and selected state of the button are exactly the same. There is only the gradient of the button*text*
+ * (The theme color of each page) is different. The consequences of copying and pasting five copies are: changing the border once requires changing five places, and it has already been
+ * There is something wrong.
  *
- * 现在颜色抽成一个属性:页面在构造时给自己的 editor_switch 设
+ * Now the color is extracted into an attribute: the page sets its own editor_switch when constructing
  *     editor_switch->setProperty("accent", "nsfw");
- * 具体渐变在下面按 accent 取值分列。加一个页面 = 加一条 accent 规则。
+ * The specific gradients are listed below according to the accent value. Adding a page = adding a accent rule.
  */
 QPushButton#editor_switch{
     font-size:16pt;
@@ -22,13 +22,13 @@ QPushButton#editor_switch:checked{
     border:2px solid #008b46;
 }
 
-/* 装饰页只是一个不可见的 control 的宿主:标题矮一点,不抢画面。 */
+/* The decoration page is just an invisible host of control: the title is shorter and does not steal the screen. */
 QPushButton#editor_switch[small="true"]{
     font-size:9pt;
     padding:0px;
 }
 
-/* 主题色:每个页面的按钮文字渐变 */
+/* Theme color: button text gradient on each page */
 QPushButton#editor_switch[accent="decor"]{
     color:#c8c8c8;
 }

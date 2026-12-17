@@ -16,7 +16,7 @@ struct clothesAddButton {
     const char* tag;
     char kind;
     /// What the button shows when that differs from the tag: "pom pom (clothes)"
-    /// is the tag, "pom pom" the button text (2026-12-15).
+    /// is the tag, "pom pom" the button text.
     const char* display = nullptr;
 };
 

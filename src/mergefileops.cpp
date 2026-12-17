@@ -231,9 +231,8 @@ MergeActionReport executeMergeAction(MergeDecision decision,
             report.ok = report.errors.isEmpty();
             return report;
         }
-        // B wins, but B is read-only: *copy* its image and its own txt into A,
-        // then recycle A's old pair. Moving B was wrong (the user lost the
-        // source picture in the old build).
+        // B wins, but B is read-only: copy its image and its own txt into A,
+        // then recycle A's old pair. B itself must never be modified.
         const QFileInfo aInfo(aImage);
         const QFileInfo bInfo(bImage);
         const QString aDir = aInfo.absolutePath();

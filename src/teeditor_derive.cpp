@@ -1,7 +1,6 @@
 ﻿#include "teeditor_derive.h"
 #include "teeditorcontrol.h"
-// The controls live in these headers now; they used to be declared inside the
-// editor constructors below, which made this file a 2400 line wall.
+// Editor control implementations live in their own headers.
 #include "secondarybutton.h"     // the drop-down buttons (SC-01..SC-11)
 #include "clothesbuttons.h"      // the 77 clothes buttons, generated from the spec
 #include "clothesemoji.h"        // display-only emoji (never part of a tag)
@@ -114,8 +113,8 @@ QPair<int,int> is_color(const teTag& tag,int offset) {
 QStringList extract_colors(std::shared_ptr<teTag> tag) {
     // Every colour word in the tag, in order - not only the leading run.
     // "yellow hair with blue streaks" has two colours (base + streak) and
-    // "gradient from red to blue" starts with no colour at all; stopping at the
-    // first non-colour word used to lose everything after "hair"/"from".
+    // "gradient from red to blue" starts with no colour at all, so scanning must
+    // continue past non-colour words such as "hair" / "from".
     QStringList colors;
     if(!tag)
         return colors;
@@ -148,8 +147,7 @@ teEditor_custom::teEditor_custom(TagListView*in_taglistwidget,QString&& name, QS
     QPushButton* newtagButton = new QPushButton("add custom tags");
     mainLayout->setContentsMargins(1,1,1,1);
     mainLayout->setSpacing(1);
-    // Same 1 px gap as every other editor control keeps; the custom tags used to
-    // sit 5 px / 3 px apart and looked like a different grid.
+    // Same 1 px gap as every other editor control.
     flowLayout->setVerticalSpacing(1);
     flowLayout->setHorizontalSpacing(1);
     newtagButton->setObjectName("addNewTagButton");
@@ -300,20 +298,16 @@ void teEditor_custom::setControls(const QStringList& order){
 /**
  * @brief The people editor: one page, character types in a menu.
  *
- * The page used to be two: a "(nobody)" button opened a sub-page with the three
- * counts and the character-type boxes, and every picture meant opening it and
- * coming back. That sub-page is gone - the types are a secondary menu that stays
- * out of the way, and the three counts are edit boxes with a number pad.
+ * A single page: the character types live in a secondary menu that stays out
+ * of the way, and the three counts are edit boxes with a number pad.
  *
- * The rows below are the whole page. Every control is created and handed to
- * addRow()/addRowTo(), which is what puts it on screen and registers it with the
- * editor - there is no second list to keep in step, and no `controls.push_back`
- * to forget (a forgotten one used to be a control that silently never saw a tag).
+ * Every control is created and handed to addRow()/addRowTo(), which puts it on
+ * screen and registers it with the editor, so no second list has to be kept in
+ * step.
  */
 teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name, QWidget* parent) :teEditor_standard(in_taglistwidget,name, QStringLiteral("pretreat"), parent) {
-    // One page, no sub page: the character types are a menu of their own and the
-    // three counts sit where they are used. The old design put both behind a
-    // "(nobody)" button that had to be opened and closed for every picture.
+    // One page: the character types are a menu of their own and the three
+    // counts sit where they are used.
     auto* characterType = new SecondaryButton(
         QStringLiteral(":/secondarymenu/character_type_menu.ui"),QStringLiteral("(character type)"));
     characterType->setObjectName(qsl("character_type"));
@@ -343,9 +337,7 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
 
     // (image effects) - the entries are buttons in
     // res/secondarymenu/image_effects_menu.ui; the ids here are those buttons'
-    // objectNames without the "btn_" prefix. It replaced the old (quality) menu
-    // completely (2026-12-14): the quality tags are gone, not moved in beside it.
-    // The control sits where (quality) used to be, next to (format).
+    // objectNames without the "btn_" prefix. The control sits next to (format).
     // Two controls per row: a page of full-width bars is a wall, and these
     // four pairs are what is read together (shape + layout, framing + angle,
     // facing + posture, light + place). `multiple views` keeps its own row under
@@ -384,10 +376,9 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     faces->setMaxCaptionLines(2);
     addControl(faces);
 
-    // blush came out of (face): it is its own activatable button now, with the
-    // whole blush family in its menu (blush, light blush, blush stickers,
-    // nose blush, striped/head/hair/ear/full-face/spoken blush; 2026-12-15,
-    // moved nose blush & full-face blush over on 2026-12-16).
+    // blush is its own activatable button, with the whole blush family in its
+    // menu (blush, light blush, blush stickers, nose blush, and the
+    // striped/head/hair/ear/full-face/spoken variants).
     {
         auto* blush = new SecondaryButton(QStringLiteral(":/secondarymenu/blush_menu.ui"),
                                           qsl("(blush)"));
@@ -423,9 +414,8 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     addControl(new hair_and_eyes_color_list(hairPalette,taglistwidget));
 
     // Eye effects: one pure launcher for every eye tag group
-    // (tag_group:eyes_tags, 2026-12-08). heterochromia moved in here from its
-    // own checkbox; `symbol-shaped pupils` lives inside as a pure secondary
-    // entry - it deletes a captured parent tag but never adds one.
+    // (tag_group:eyes_tags). `symbol-shaped pupils` lives inside as a pure
+    // secondary entry - it deletes a captured parent tag but never adds one.
     auto* eyeEffects = new SecondaryButton(QStringLiteral(":/secondarymenu/eye_menu.ui"),
                                            QStringLiteral("(eye effects)"));
     eyeEffects->setObjectName(qsl("eye_effects"));
@@ -513,10 +503,9 @@ SecondaryButton* clothesMenuButton(const QString& tag,char kind,QWidget* parent,
     button->setOwnTag(kind=='T' ? tag : QString());
     button->setDisplayName(clothesLabel(display?QString::fromUtf8(display):tag));
     applyEmojiFont(button);
-    // The name is the point here: let the layout ask for the width the caption
-    // actually needs (with the font the sheet paints) instead of the old
-    // hand-measured +40, which was taken before that font was applied and left
-    // long labels squeezed below their text.
+    // Let the layout ask for the width the caption actually needs with the font
+    // the sheet paints, instead of a hand-measured width that squeezed long
+    // labels below their text.
     button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
     return button;
 }
@@ -571,7 +560,7 @@ protected:
             auto* mouse = static_cast<QMouseEvent*>(event);
             // Left is the list's own tag drag, so this gesture is the right button
             // here. Everything else is the SecondaryButton's own rule: a press
-            // *materialises* the menu (no longer the dimmed click-through preview)
+            // materialises the menu (solid, not the dimmed click-through preview)
             // and the button stays down while the cursor walks onto an entry.
             if(mouse->button()!=Qt::RightButton)
                 break;
@@ -777,9 +766,9 @@ private:
         dismiss();
         // The gesture (a right press / drag, and the right-click menu) works on
         // any tag, so the filter is installed for whatever is under the cursor.
-        // The *preview menu*, though, is only for the tag the user selected: a menu
-        // popping up under every tag the cursor happens to cross is noise on the
-        // way to the one being edited (user, 2026-11-24).
+        // The *preview menu*, though, is only for the tag the user selected: a
+        // menu popping up under every tag the cursor crosses would be noise on
+        // the way to the one being edited.
         m_anchor = tagWidget;
         m_anchor->installEventFilter(this);
         m_anchorShown = false;
@@ -934,7 +923,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     widget->setMultiColorTriggers({qsl("striped"),qsl("gradient")});
     // The modifier column is a little wider than the bare captions ask for: the
     // two-column sections (naked / open / unworn, crotchless / double-breasted /
-    // side slit) and the long trims must not squeeze the labels (2026-12-15).
+    // side slit) and the long trims must not squeeze the labels.
     for (QPushButton* button : widget->findChildren<QPushButton*>())
         if (button->text() == qsl("torn") || button->text() == qsl("naked")
             || button->text() == qsl("see-through") || button->text() == qsl("crotchless")
@@ -960,8 +949,8 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
 
     // One grid for every garment category: the four macro columns hold
     // head/legwear, upper/lower body, feet/full body and accessories, and the two
-    // macro rows start at the same height. A column of stacked sections used to
-    // let each section follow its own height, so `legwear` started halfway down
+    // macro rows start at the same height. Without the shared grid, each
+    // section followed its own height, so `legwear` could start halfway down
     // while `lower body` started at the top.
     auto* blockGrid = new QGridLayout;
     blockGrid->setContentsMargins(0,0,0,0);
@@ -1060,9 +1049,9 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     addRow({{},{},{new teTagCheckBox({ "frills" }),
                     new teTagCheckBox({ "striped clothes" })}});
 
-    // Animal ears are an accessory type now (`ears` + its menu, in the add
-    // widget): the old Ears_Buttongroup captured "X ears" a second time, and
-    // two controls claiming the same tag drew two links for one tag.
+    // Animal ears are an accessory type (`ears` + its menu, in the add widget);
+    // a separate Ears_Buttongroup would claim "X ears" a second time and draw
+    // two links for one tag.
 }
 
 
@@ -1249,8 +1238,8 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
                                         new teTagCheckBox({ "twitching" })}});
     addRow({{},{},{new teTagCheckBox({ "speech bubble" }),
                     new teTagCheckBox({ "sound effects" })}});
-    // "text" is not a danbooru tag: the button only opens the menu of the tags
-    // that say what kind of text it is (2026-12-15).
+    // "text" is not a danbooru tag: the button only opens the menu of tags
+    // that say what kind of text it is.
     {
         auto* textMenu = new SecondaryButton(QStringLiteral(":/secondarymenu/text_menu.ui"),
                                              qsl("(text)"));

@@ -23,10 +23,9 @@ class SettingsDialog;
 /**
  * @brief The decorations editor, inside the program's own window frame.
  *
- * It used to be a QDialog, which meant the system title bar while every other
- * window in the program is a LiteWindow. Same shell as the rest now: the frame,
- * the three glyph buttons and the drag/resize rules come from LiteWindow, and
- * the dialog part (modal, accepted/rejected) is the handful of lines in exec().
+ * It uses the same LiteWindow shell as every other window: the frame, the three
+ * glyph buttons and the drag/resize rules come from LiteWindow, and the dialog
+ * part (modal, accepted/rejected) is the handful of lines in exec().
  */
 class SettingsDialog : public LiteWindow
 {

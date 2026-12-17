@@ -12,7 +12,7 @@ This project is licensed under the [GPL-3.0 License](LICENSE).
 1. **Raw Display**: The program does not hide bracket escapes or weights; escaped brackets will be displayed in their original form.
 2. **Tag Separators**: When reading tag text, the program uses commas, periods, and newlines as separators. However, all separators will be converted to commas upon saving.
 3. **Auto-Merge Tags**: The program automatically merges certain tags. To disable this, uncheck **Options -> Auto Merge Tags** in the menu bar.
-4. **Beta Stage**: This software is in testing and stability is not guaranteed. Please report bugs via GitHub.
+4. **Version 1.0.0**: The first stable release, featuring rebuilt editor controls, the Tag Wiki browser, dataset management tools, image deduplication, and merged-caption review. Please report bugs via GitHub.
 
 ## Basic Usage
 ### Opening Folders

@@ -1,9 +1,8 @@
 ﻿/*
  * teclothescontrol.h - the clothes tag list control and its helpers.
  *
- * Moved out of teeditor_derive.cpp, where the whole clothes editor used to be
- * declared inside the constructor of teEditor_clothes. Nothing but the name
- * changed: what was a local struct is a file scope class now.
+ * The clothes editor implementation, kept in its own header so it can be
+ * included by teeditor_derive.cpp.
  */
 #pragma once
 #include "teeditorhelpers.h"
@@ -27,10 +26,9 @@
 // "tank top" look like a derivation of a base word, which is exactly what §1.2
 // and §1.6 rule out.
 //
-// `sleeves` used to be a pure menu button too; since 2026-12-08 it is a type of
-// its own (T button): a bare "sleeves" tag is a real thing the user wants to
-// write, and "long sleeves" / "detached sleeves" / "purple sleeves" capture as
-// its family (§2.11).
+// `sleeves` is a type of its own (T button): a bare "sleeves" tag is a real
+// thing the user wants to write, and "long sleeves" / "detached sleeves" /
+// "purple sleeves" capture as its family (§2.11).
 inline QStringList headClothesTypes{
     qsl("hat"),qsl("beret"),qsl("witch hat"),qsl("mob cap"),qsl("baseball cap"),
     qsl("peaked cap"),qsl("top hat"),qsl("santa hat"),qsl("tokin hat"),qsl("sun hat"),
@@ -170,17 +168,17 @@ inline QStringList traditionalClothesTypes{
     qsl("hanbok"),qsl("ao dai"),qsl("dirndl")
 };
 inline QStringList accessoryClothesTypes{
-    // sleeves (§2.11) - `sleeves` itself is a type now (T button, 2026-12-08):
-    // a bare "sleeves" tag is written by the button and captured like any
-    // garment; "long sleeves" and friends stay its registered spellings.
+    // sleeves (§2.11) - `sleeves` itself is a type (T button): a bare
+    // "sleeves" tag is written by the button and captured like any garment;
+    // "long sleeves" and friends stay its registered spellings.
     qsl("sleeves"),
     qsl("long sleeves"),qsl("short sleeves"),qsl("puffy sleeves"),qsl("wide sleeves"),
     qsl("frilled sleeves"),qsl("juliet sleeves"),qsl("sleeves rolled up"),
     qsl("layered sleeves"),qsl("sleeve cuffs"),
-    // a spelling of its own (not a "sleeves" variant): the tag ends with its own
-    // name, so the clothes list has to know it as a type to capture it (2026-12-15)
+    // a spelling of its own (not a "sleeves" variant): the tag ends with its
+    // own name, so the clothes list has to know it as a type to capture it
     qsl("sleeves past wrists"),
-    // accessories added with their menus (2026-12-15)
+    // accessories added with their menus
     qsl("tassel"),qsl("tassel hair ornament"),qsl("neck tassel"),qsl("hat tassel"),
     qsl("fringe trim"),qsl("pom pom (clothes)"),
     qsl("detached sleeves"),qsl("arm warmers"),qsl("single detached sleeve"),
@@ -245,10 +243,10 @@ inline QStringList allClothesTypes = []{
  * @brief How a type is spelled inside a tag: one word, or one word per part.
  *
  * A type whose *last* word is a type of its own (`sailor collar`: `collar` is a
- * type) is a modifier in front of that type, so its words stay separate. Welding
- * them together is what made `pink glowing halo` impossible to bring back to
- * `pink halo`: the menu could no longer see `glowing` as its own word, and the
- * next pick put a second `glowing` in front of it.
+ * type) is a modifier in front of that type, so its words stay separate.
+ * Welding them together would hide each modifier as its own word: `pink glowing
+ * halo` could not return to `pink halo`, because `glowing` no longer looks like
+ * a modifier and the next pick would add a second `glowing`.
  *
  * A type whose last word is not a type (`crop top`, `long sleeves`: `top` and
  * `sleeves` alone are not garment types) is a compound and stays ONE word - split
@@ -456,10 +454,9 @@ inline bool findInPrefixMap(const std::multimap<QString,QString>& map,
  * so nothing is allocated on that path. classifyClothesWords() is the whole tag
  * form used by the regression harness.
  *
- * prefix_back is honoured here (it was not, until the vocabulary owner asked for
- * it: the lookup used to always query prefix_front, so words such as "wedding"
- * or "one-piece" never reached back_adjectives and a tag like "wedding lace
- * dress" kept its word order instead of being sorted to "lace wedding dress").
+ * Both prefix_front and prefix_back are honoured, so back adjectives such as
+ * "wedding" or "one-piece" are recognised and a tag like "wedding lace dress"
+ * is sorted to "lace wedding dress".
  */
 inline ClothesRole clothesRoleAt(const teTag& tag,int index,const QString& type,
                                  const QPair<int,int>& colorSlot){
@@ -478,9 +475,8 @@ inline ClothesRole clothesRoleAt(const teTag& tag,int index,const QString& type,
 /**
  * @brief The role of every word of `tag`, in tag order (last one is the type).
  *
- * Pure: it reads the tag and the prefix tables and nothing else, so the clothes
- * rules can finally be checked in the regression harness - they used to be
- * reachable only by opening the window and looking at it.
+ * Pure: it reads the tag and the prefix tables and nothing else, so every
+ * clothes rule can be checked directly by the regression harness.
  */
 inline QVector<ClothesRole> classifyClothesWords(const teTag& tag){
     QVector<ClothesRole> roles;
@@ -549,7 +545,7 @@ inline QString clothesTypeSuffix(const teTag& tag)
  *
  * "pom pom" is the pom-pom and "side slit" is one cut; read as two words the
  * canonical rewrite (which drops a word already present) turns "pom pom hair
- * ornament" into "pom hair ornament" (2026-12-15). */
+ * ornament" into "pom hair ornament". */
 inline QStringList clothesFusedWords(const QStringList& words)
 {
     // Each token is the *word sequence* it is made of; the fused word is built
@@ -681,8 +677,8 @@ inline QStringList clothesCanonicalWords(const ClothesParts& parts)
  *
  * The garment has to be the same (sameClothesType handles the generic words) and
  * the colours have to agree: "red dress" and "blue dress" stay apart, "red
- * dress" and "red torn dress" merge. Pure, so the merge *rules* - which used to
- * be reachable only by typing two tags into the window - can be checked.
+ * dress" and "red torn dress" merge. Pure, so the merge rules can be checked
+ * directly by tests.
  */
 inline bool clothesMergeable(const ClothesParts& target,const teTag& incoming)
 {
@@ -706,10 +702,10 @@ inline bool clothesTagContains(const teTag& container,const teTag& contained);
 /**
  * @brief May `incoming` be written into `target` (type/colour part only)?
  *
- * 完全包含先于类型判定:一条 tag 的每个词都在另一条里时,合并只是删掉重复的
- * 一行。"white one-piece school swimsuit"(解析出 school swimsuit)和
- * "one-piece swimsuit" 是兄弟类型,单看类型会拒绝,但前者完全包含后者,合并
- * 之后一个词不多不少。这条路不需要问颜色/修饰词有几个。Pure。
+ * Complete inclusion precedes type determination: when every word in one tag is in another, merging only deletes the duplicates
+ * One line. "white one-piece school swimsuit" (parsed out school swimsuit) and
+ * "one-piece swimsuit" is a sibling type. If you look at the type alone, you will reject it, but the former completely includes the latter, so merge
+ * The next word is no more and no less. This way you don’t need to ask how many colors/modifiers there are. Pure.
  */
 inline bool clothesTypesCompatible(const teTag& target,const teTag& incoming)
 {
@@ -747,11 +743,11 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
     const ClothesParts in = clothesParse(incoming);
     if(merged.colors.isEmpty())
         merged.colors = in.colors;
-    // "animal ears" 是各种 "<animal> ears" 的通称：具体动物那一侧赢，无论
-    // 通称写在 target 还是 incoming——"fake animal ears" + "bear ears" 应该
-    // 得到 "fake bear ears"，不是 "fake bear animal ears"。
-    // 未注册的动物（bear）会被解析成形容词 `bear` + 基础类型 `ears`，那个
-    // 形容词其实是类型的一部分，要并进类型里（canonical 再去掉重复的 bear）。
+    // "animal ears" is a generic name for various "<animal> ears": which side of the specific animal wins, regardless of
+    // The common name is written in target or incoming - "fake animal ears" + "bear ears" should
+    // Got "fake bear ears", not "fake bear animal ears".
+    // Unregistered animals (bear) will be parsed into adjectives `bear` + basic type `ears`; the adjective
+    // It is actually part of the type and needs to be incorporated into the type (remove the duplicate bear in the canonical stage).
     auto earsAnimal=[](const ClothesParts& parts)->QString{
         if(parts.type==qsl("ears")&&!parts.adjectives.isEmpty())
             return parts.adjectives.last();
@@ -771,7 +767,7 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
                 merged.adjectives.removeAll(animal);
             }
         }
-        // 已注册的具体类型（cat ears 等）已经是精确拼写，保持不动。
+        // Registered specific types (cat ears, etc.) are already exact spellings and remain unchanged.
     }else if(!in.type.isEmpty()&&in.type.endsWith(QLatin1Char(' ')+merged.type)){
         // The more specific spelling wins ("cropped jacket" over "jacket"), or
         // the modifier only existed as part of the type and would be dropped by
@@ -836,16 +832,15 @@ inline void clothesApplyWords(std::shared_ptr<teTag> tag,const QStringList& word
 }
 
 /**
- * @brief 说"没穿"的词:no / without / unworn。
+ * @brief Words for "not wearing": no / without / unworn.
  *
- * 只有这类词禁止合并:"no shoes" + "white shoes" 会得到自相矛盾的
+ * Only such words are prohibited from merging: "no shoes" + "white shoes" will result in self-contradiction
  * "white no shoes"。
  *
- * **形容这件衣服怎么穿**的词(torn、naked、open、see-through、backless、
- * crotchless、wet、revealing)不属于这一类:它们就是这件衣服的一个描述,
- * 和颜色、词表修饰词一样可以合并 —— "naked apron" + "white frilled apron"
- * 应当得到 "white frilled naked apron"(2026-12-01 用户实测:以前这两条
- * 既不自动合并,Tab 也合不了)。
+ * **Words that describe how to wear this piece of clothing** (torn, naked, open, see-through, backless,
+ * crotchless, wet, revealing) do not belong to this category: they are a description of the garment,
+ * Like colors and vocabulary modifiers, they can be combined - "naked apron" + "white frilled apron"
+ * Get "white frilled naked apron".
  */
 inline const QSet<QString>& clothesNegationWords(){
     static const QSet<QString> words{qsl("no"),qsl("without"),qsl("unworn")};
@@ -853,11 +848,11 @@ inline const QSet<QString>& clothesNegationWords(){
 }
 
 /**
- * @brief 以衣物类型结尾、但根本不归衣物控件管的 tag。
+ * @brief tag ends with a clothing type but is not controlled by clothing controls at all.
  *
- * `anal tail` 是 Objects 菜单里的东西(尾巴形状的玩具),可它的末尾正好是
- * 配饰类型 `tail`,只按后缀判定会被衣物控件认领,Objects 按钮就永远点不亮。
- * 这类"撞名"逐个列出来,比让 `tail` 猜词性安全。
+ * `anal tail` is the thing in the menu of Objects (a tail-shaped toy), but the end of it happens to be
+ * Accessory type `tail`, just press the suffix to determine it will be claimed by the clothing control, and the Objects button will never light up.
+ * Listing these "name collisions" one by one is safer than asking `tail` to guess the part of speech.
  */
 inline bool clothesIsFalseFriend(const teTag& tag)
 {
@@ -865,7 +860,7 @@ inline bool clothesIsFalseFriend(const teTag& tag)
     return set.contains(static_cast<QString>(tag));
 }
 
-/// 这条 tag 里有没有"没穿"的词(见 clothesNegationWords)。Pure。
+/// Is there any word "not wearing" in this tag (see clothesNegationWords). Pure.
 inline bool clothesHasNegation(const teTag& tag){
     for(const teWord* word : tag.words)
         if(word&&clothesNegationWords().contains(word->text))
@@ -874,16 +869,16 @@ inline bool clothesHasNegation(const teTag& tag){
 }
 
 /**
- * @brief 一条衣物 tag 对"这是同一件衣服吗"这个问题能提供什么。
+ * @brief A piece of clothing tag What can it provide to the question "Is this the same piece of clothing?"
  *
- *   bare       只说了衣物类型("jacket")——没说是哪一件,谁带描述就跟谁走
- *   descriptive 只有颜色和词表里给这种衣物列过的修饰词(prefix_front/prefix_back,
- *              例如 "cropped"、"frilled"、"long")
- *   hasModifier 带了这样的修饰词
- *   hasColour   带了颜色("white jacket",也包括写在类型后面的 "jacket white")
+ * bare only said the type of clothing ("jacket") - it didn't say which one, so whoever brought the description will follow.
+ * descriptive only has the color and the modifiers listed for this type of clothing in the vocabulary (prefix_front/prefix_back,
+ * For example "cropped", "frilled", "long")
+ * hasModifier has such modifiers
+ * hasColour with color ("white jacket", including "jacket white" written after the type)
  *
- * "white abc jacket" 的 descriptive 是 false:`abc` 不在词表里,它可能是在命名
- * **另一件**衣服,不是对这件衣服的描述。Pure。
+ * "white abc jacket" of descriptive is false:`abc` not in the vocabulary, it may be in the naming
+ * **Another** dress, not a description of this dress. Pure.
  */
 struct ClothesDescription {
     bool bare = false;
@@ -904,7 +899,7 @@ inline ClothesDescription clothesDescribe(const teTag& tag)
     description.hasColour=!parts.colors.isEmpty();
     bool unknownWord=false;
     for(const QString& word:parts.adjectives){
-        if(is_color(word))              // 落在 adjectives 桶里的颜色写法("jacket white")
+        if(is_color(word))              // The color written in the adjectives bucket ("jacket white")
             description.hasColour=true;
         else
             unknownWord=true;
@@ -914,25 +909,25 @@ inline ClothesDescription clothesDescribe(const teTag& tag)
     return description;
 }
 
-/// 这条 tag 除了衣物类型之外没有别的东西("jacket")。Pure。
+/// This tag has nothing but clothing type ("jacket"). Pure.
 inline bool clothesTagIsBare(const teTag& tag)
 {
     return clothesDescribe(tag).bare;
 }
 
-/// 这条 tag 只有类型 + 颜色/词表修饰词,没有说不清的词。Pure。
+/// This tag only has type + color/vocabulary modifiers, no unclear words. Pure.
 inline bool clothesTagIsDescriptive(const teTag& tag)
 {
     return clothesDescribe(tag).descriptive;
 }
 
 /**
- * @brief `contained` 的每个词都在 `container` 里(按重数算)。
+ * @brief Every word of `contained` is in `container` (calculated by weight).
  *
- * 一条 tag 被另一条完全包含时,合并的结果就是长的那条本身——短的那条本来就
- * 只是重复说了它的一部分,去掉这行不会多出任何词,也不会丢任何词。所以这种
- * 合并不需要问颜色/修饰词有几个:("white dress" 被 "white frilled dress"
- * 包含,"jacket" 被 "white jacket" 包含)。
+ * When one tag is completely included by another, the result of the merger is the longer one itself - the shorter one is originally
+ * It only repeats part of it, and no words will be added or lost by removing this line. So this
+ * Merging does not require asking how many colors/modifiers there are: ("white dress" was replaced by "white frilled dress"
+ * Contains, "jacket" is contained by "white jacket").
  * Pure。
  */
 inline bool clothesTagContains(const teTag& container,const teTag& contained)
@@ -952,44 +947,44 @@ inline bool clothesTagContains(const teTag& container,const teTag& contained)
 }
 
 /**
- * @brief 多人图里,`incoming` 能不能和这一组同类衣物自动合并。
+ * @brief In the multi-person picture, can `incoming` be automatically merged with this group of similar clothes?
  *
- * 判据按**整组**算,不是两两算——"同一件衣服被说了两遍"才是合并的理由:
+ * The criteria are calculated based on the whole group, not the two - "the same piece of clothing is mentioned twice" is the reason for merging:
  *
- *   1. 裸基 tag("jacket")永远参与合并:它没说是哪一件,谁带前缀就跟谁走;
- *   2. 组里出现说不清的词("white abc jacket" 的 `abc`)就不合并:它可能在
- *      命名另一件衣服,谁都不该替用户决定;
- *   3. 组里恰好一个修饰词 tag + 一个颜色 tag 才合并。两个颜色
- *      ("white jacket" / "black jacket")或两个修饰词("cropped" / "frilled")
- *      大概率是两个人的两件衣服,让用户自己用 Tab / 右键合并。
+ * 1. The bare base tag ("jacket") will always participate in the merger: it does not say which one it is, and whoever has the prefix will follow;
+ * 2. If there are unclear words in the group ("white abc jacket" `abc`) will not be merged: it may be in
+ * No one should decide for the user to name another piece of clothing;
+ * 3. The group is merged only if there is exactly one modifier tag + one color tag. two colors
+ * ("white jacket" / "black jacket") or two modifiers ("cropped" / "frilled")
+ * There is a high probability that it is two pieces of clothing for two people. Let the user use Tab / right-click to merge.
  *
- * "完全包含"不走这三条,见 clothesPairMergeAllowed()。
+ * "Completely included" does not follow these three rules, see clothesPairMergeAllowed().
  *
- * @param family 同族的其它 tag(不含 incoming,由调用方收集)
- * Pure,所以这套规则能在回归里断言。
+ * @param family Other members of the same family tag (excluding incoming, collected by the caller)
+ * Pure, so this set of rules can be asserted in the regression.
  */
 inline bool clothesGroupMergeAllowed(const QVector<const teTag*>& family,
                                      const teTag& incoming)
 {
     const ClothesDescription in=clothesDescribe(incoming);
     if(!in.descriptive)
-        return false;                   // 自己就说不清(或者空 tag)
+        return false;                   // I can’t tell clearly (or empty tag)
     if(in.bare)
-        return true;                    // 裸基:永远跟带前缀的合并
+        return true;                    // Bare base: always merge with prefixed
     int modifiers = in.hasModifier?1:0;
     int colours = in.hasColour?1:0;
     for(const teTag* tag:family){
         if(!tag)
             continue;
-        // "没穿"的词("no jacket"、"unworn panties")本来就不参加衣物合并;
-        // 它们也不该替别的 tag 当否决票,所以既不计数也不否决。
+        // The words "not wearing" ("no jacket", "unworn panties") do not participate in clothing merging;
+        // They should not serve as veto votes for other tag, so they are neither counted nor vetoed.
         if(clothesHasNegation(*tag))
             continue;
         const ClothesDescription other=clothesDescribe(*tag);
         if(!other.descriptive)
-            return false;               // 组里有一条说不清 -> 不替用户猜
+            return false;               // There is one item in the group that is unclear -> not guessing for the user
         if(other.bare)
-            continue;                   // 裸基不占"一色一修饰"的名额
+            continue;                   // Bare foundation does not count for the "one color, one modification" quota
         if(other.hasModifier)
             ++modifiers;
         if(other.hasColour)
@@ -999,14 +994,14 @@ inline bool clothesGroupMergeAllowed(const QVector<const teTag*>& family,
 }
 
 /**
- * @brief 多人图里,这两个 tag 之间能不能自动合并。
+ * @brief In the multiplayer picture, can the two tag be automatically merged?
  *
- * **完全包含永远合并**:一条 tag 的每个词都在另一条里时,合并结果就是长的那条
- * 本身——短的那条只是重复说了它的一部分("white dress" 被 "white frilled
- * dress" 包含),去掉这一行既不多词也不丢词,所以不用问颜色/修饰词有几个,
- * 也不用管那个多出来的词是不是词表里的。
+ * **Completely includes permanent merging**: When every word of one tag is in another one, the merge result is the longer one
+ * itself - the short one just repeats part of it ("white dress" was replaced by "white frilled
+ * dress" contains), removing this line neither adds too many words nor loses words, so there is no need to ask how many colors/modifiers there are,
+ * It doesn't matter whether the extra word is in the vocabulary or not.
  *
- * 不构成包含时,问整组(见 clothesGroupMergeAllowed)。
+ * When not included, ask the entire group (see clothesGroupMergeAllowed).
  * Pure。
  */
 inline bool clothesPairMergeAllowed(const QVector<const teTag*>& family,
@@ -1021,31 +1016,22 @@ inline bool clothesPairMergeAllowed(const QVector<const teTag*>& family,
 /**
  * @brief The clothes control.
  *
- * It used to own one `teClothes` object per tag: that object cached the parsed
- * tag, held a shared_ptr to it and kept two connections on it, and the whole
- * lifetime machine around it (a `dead` flag, a retired list and a deferred purge
- * timer) existed only to keep the object from being used after it had been
- * deleted - and it still leaked one per tag per picture switch, which kept whole
- * tag lists alive.
- *
- * None of that state was necessary. Everything a wrapper knew is a pure function
- * of the tag (clothesParse), so the control keeps nothing but the tags it linked
- * and recomputes on demand. filter() is a predicate again: the merge it used to
- * perform from inside is the explicit absorb() step in read()/onTagEdited().
+ * Parsing is a pure function of the tag (clothesParse), so the control stores
+ * only the tags it links and recomputes on demand. filter() is a predicate;
+ * merging is the explicit absorb() step in read()/onTagEdited().
  */
 struct ClothesList : public teTagListControl {
     /// The tag this control is rewriting right now.
     ///
     /// Its own announcement must not send it through the merge/rewrite path
-    /// again; the wrapper had the same guard and called it clothes_editing.
+    /// again.
     std::shared_ptr<teTag> clothes_editing = nullptr;
     /**
      * @brief The linked clothes tags, in link order.
      *
-     * When two tags could absorb a third one, the first one linked wins - the
-     * insertion order the old type-sorted multiset gave. Only the order matters:
-     * the tags are owned by the tag list and the shared_ptrs here are dropped in
-     * unlink(), exactly like linked_tags.
+     * When two tags could absorb a third one, the first one linked wins. Only
+     * the order matters: the tags are owned by the tag list and the shared_ptrs
+     * here are dropped in unlink(), exactly like linked_tags.
      */
     QVector<std::shared_ptr<teTag>> clothes_order;
 
@@ -1055,7 +1041,7 @@ struct ClothesList : public teTagListControl {
 
     }
 
-    /// 本列表提供右键 merge(Tab / Shift+M)。
+    /// This list provides the right click merge (Tab / Shift+M).
     bool manualMergeSupported() const override { return true; }
 
     /**
@@ -1090,7 +1076,7 @@ struct ClothesList : public teTagListControl {
     void reciveWidgetSignal(QString data,bool ifadd)override{
         // The dialog composes in its own section order ("sleeveless short apron");
         // a clothes tag has one canonical word order ("short sleeveless apron"),
-        // which is what the list reads back (2026-12-15).
+        // which is what the list reads back.
         {
             const std::shared_ptr<teTag> composed=clothesTagFromText(data);
             const ClothesParts parts=clothesParse(*composed);
@@ -1105,7 +1091,7 @@ struct ClothesList : public teTagListControl {
             return;
         }
         taglistwidget->tagInsertAbove(false,clothesTagFromText(data),true);
-        // 同基类:添加完立刻选中(ref 面板与主列表同步),便于连续添加。
+        // Same base class: Select immediately after adding (ref panel is synchronized with the main list) to facilitate continuous addition.
         if(taglistwidget->currentIndex().isValid()){
             const std::shared_ptr<teTag> current=taglistwidget->currentCore();
             if(current)
@@ -1186,18 +1172,18 @@ struct ClothesList : public teTagListControl {
             return false;
         if(!allClothesTypes.contains(clothesTypeSuffix(*incoming)))
             return false;
-        // "no shoes" / "unworn panties" 说的是没穿,吸收或被吸收都会写出
-        // 自相矛盾的 tag("white no shoes"),两个方向都拒绝。
+        // "no shoes" / "unworn panties" means not worn, absorbed or absorbed will be written
+        // Contradictory tag("white no shoes"), rejected in both directions.
         if(clothesHasNegation(*incoming))
             return false;
-        // 多人图(girl+boy+other > 1)的自动合并是**整组**判据,不是两两:
-        //   组里恰好一个修饰词 tag + 一个颜色 tag -> 合并("white jacket" +
-        //   "cropped jacket");两个颜色或两个修饰词 -> 不合并(可能是两个人的
-        //   两件衣服);裸基 tag("jacket")永远跟带前缀的合并。
-        // 例外是"完全包含":被另一条包含的 tag 合并进去就等于删掉一行重复,
-        // 永远该做("white dress" -> "white frilled dress")。
-        // 单人图没有这些限制——一张图上的同类衣物就是同一件。
-        // 手动合并走列表右键的 merge(Tab / Shift+M),不受这条限制。
+        // The automatic merging of multi-person pictures (girl+boy+other > 1) is based on the **whole group** criterion, not two by two:
+        //   There is exactly one modifier tag + one color tag in the group -> merge("white jacket" +
+        //   "cropped jacket"); two colors or two modifiers -> do not merge (maybe two people
+        //   two pieces of clothing); the bare base tag ("jacket") will always be merged with the one with the prefix.
+        // The exception is "completely included": being merged into another included tag is equivalent to deleting a duplicate line.
+        // Always do ("white dress" -> "white frilled dress").
+        // Single-person pictures don't have these restrictions - similar items of clothing in one picture are the same item.
+        // Manually merging merge (Tab / Shift+M) with the right click of the walk list is not subject to this restriction.
         const bool multiPeople = isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
         const QVector<const teTag*> family = multiPeople?clothesFamily(*incoming)
                                                        :QVector<const teTag*>();
@@ -1218,14 +1204,14 @@ struct ClothesList : public teTagListControl {
     }
 
     /**
-     * @brief 合并改写了幸存者之后，把其它现在能并进来的 tag 也收掉。
+     * @brief After merging and rewriting the survivors, take away the other tag that can now be merged in.
      *
-     * absorb() 成功合并一个 incoming 就返回，但改写后的幸存者可能包含（或
-     * 相容于）列表里原本并不相容的邻居：刚合并出的 "white detached puffy long
-     * sleeves" 下面的 "puffy sleeves"，或者 add widget 改成 "pink and white
-     * striped thighhighs" 后留下的 "striped thighhighs"。它们不会自己再跑一遍
-     * absorb，只有重新扫描（F5 / 切换图片）时才被并掉。这里把剩余的同类可合并
-     * 项显式反复并进幸存者，直到没有进展。
+     * absorb() only merges one incoming at a time, but the rewritten survivor may contain (or be compatible with)
+     * The originally incompatible neighbors in the list: the newly merged "white detached puffy long sleeves"
+     * and "puffy sleeves", or add widget to "pink and white striped" thighhighs"
+     * "striped thighhighs" left behind. These tag will not automatically go through absorb() again, only
+     * Rescan (F5 / switch picture) to be merged. Here, the remaining mergeable items are explicitly merged repeatedly
+     * Survivor, until there is no progress.
      */
     void foldMergeableSiblings(std::shared_ptr<teTag> survivor){
         if(!survivor||survivor->retired)
@@ -1258,11 +1244,11 @@ struct ClothesList : public teTagListControl {
     }
 
     /**
-     * @brief `incoming` 的同族衣物 tag(不含它自己),按 link 顺序。
+     * @brief `incoming`'s clothing of the same family tag (excluding itself), in the order of link.
      *
-     * 同族 = sameClothesType:一个列表里本来就不允许同时存在同族的两条
-     * (那正是衣服的类型/子类关系)。给 clothesGroupMergeAllowed() 用来数
-     * "组里有几个颜色 tag、几个修饰词 tag"。
+     * Same family = sameClothesType: Two items of the same family are not allowed to exist at the same time in a list.
+     * (That's exactly the type/subcategory relationship of clothes). Give clothesGroupMergeAllowed() to count
+     * "There are several colors tag and several modifiers tag in the group."
      */
     QVector<const teTag*> clothesFamily(const teTag& incoming) const{
         QVector<const teTag*> family;
@@ -1282,11 +1268,11 @@ struct ClothesList : public teTagListControl {
     }
 
     /**
-     * @brief 把 `incoming` 合并进指定的 `target`。
+     * @brief Merges `incoming` into the specified `target`.
      *
-     * absorb() 的实际合并步骤。`manual` = 用户显式要求(列表右键的 merge /
-     * Tab / Shift+M):不再问 autoMerge / MergeSwitch 与 mergeSuppressed——
-     * 这是用户亲手点的;markMerged 照常执行,撤销照样能整步还原。
+     * The actual merging step of absorb(). `manual` = User explicit request (list right-click merge /
+     * Tab / Shift+M): no longer check autoMerge / MergeSwitch and mergeSuppressed;
+     * markMerged is executed as usual, and the undo can still be restored in one step.
      */
     bool mergeInto(std::shared_ptr<teTag> target,std::shared_ptr<teTag> incoming,bool manual=false){
         if(!target||!incoming||target==incoming||target->retired||incoming->retired)
@@ -1302,9 +1288,9 @@ struct ClothesList : public teTagListControl {
             return false;
         if(!manual&&!mergeAllowed(*target,*incoming))
             return false;
-        // 正向包含:incoming 的词都已在 target 里,clothesMergedWords() 给回
-        // target 本身的词序。反向包含(短的那条先被链接)则直接用长的那条的
-        // canonical 词序——否则两条的类型拼写交叠会写出重复词。
+        // The words containing: incoming in the forward direction are already in target, and clothesMergedWords() returns
+        // target itself word order. For reverse inclusion (the short one is linked first), the longer one is used directly.
+        // canonical word order - otherwise the two types of overlapping spellings will produce duplicate words.
         const QStringList words=clothesTagContains(*incoming,*target)
                 && !clothesTagContains(*target,*incoming)
                 ? clothesCanonicalWords(clothesParse(*incoming))
@@ -1316,10 +1302,10 @@ struct ClothesList : public teTagListControl {
     }
 
     /**
-     * @brief `anchor` 在列表里最近的、与它可合并的邻居(向上或向下找)。
+     * @brief `anchor` The nearest neighbor in the list that can be merged with it (search up or down).
      *
-     * 没有时返回 nullptr。纯查找,不改任何东西——手动合并的级联用它逐跳
-     * 推进;谁幸存由级联处决定(向上优先上面的幸存)。
+     * If not, return nullptr. Pure search, don’t change anything - use it for manually merged cascades hop by hop
+     * Advance; who survives is determined by the cascade (survivors above are prioritized upwards).
      */
     std::shared_ptr<teTag> findManualMergeNeighbour(
         const std::shared_ptr<teTag>& anchor,bool up)
@@ -1333,14 +1319,14 @@ struct ClothesList : public teTagListControl {
         for(int step=1;step<count;++step){
             const int index=up?anchorIndex-step:anchorIndex+step;
             if(index<0||index>=count)
-                break;                          // 走出了这一端
+                break;                          // Out of this end
             auto* widget=dynamic_cast<teRefTagWidget*>(layout->itemAt(index)->widget());
             if(!widget||!widget->core||widget->core->retired)
                 continue;
             const std::shared_ptr<teTag> candidate=widget->core;
             if(candidate==anchor)
                 continue;
-            // 同一衣物、颜色相容即算可合并(clothesMergeable 对称)。
+            // The same items of clothing with compatible colors can be combined (clothesMergeable symmetrical).
             const ClothesParts candidateParts=clothesParse(*candidate);
             const ClothesParts anchorParts=clothesParse(*anchor);
             if(candidateParts.type.isEmpty()||anchorParts.type.isEmpty())
@@ -1352,13 +1338,13 @@ struct ClothesList : public teTagListControl {
     }
 
     /**
-     * @brief 手动合并(列表右键 merge / Tab / Shift+M)。
+     * @brief Manual merge (right click on list merge / Tab / Shift+M).
      *
-     * 多选:从上到下链式合并——第一个 tag 是幸存者,后面的逐条尝试并进
-     * 它,合不进去的保持独立(成为新的幸存者)。单选:级联——从该 tag 出发,
-     * 先向上找最近的可合并邻居并进去(上面的幸存),再向下找,循环到两头
-     * 都找不到为止(用户给的例子:red gradient hair 先并进上方的 white hair,
-     * 得到的 white to red gradient hair 再并进下方的 blue gradient hair)。
+     * Multiple selection: Chain merge from top to bottom - the first tag is the survivor, and the subsequent ones will be tried one by one.
+     * It, the incompatible remains independent (becomes the new survivor). Radio selection: Cascade - starting from tag,
+     * First look up for the nearest mergeable neighbor and go in (the one above survives), then look down, and loop to both ends.
+     * Until you can't find them (examples given by users: red gradient hair, first go to the above white hair,
+     * The obtained white to red gradient hair is then merged into the blue gradient hair) below.
      */
     void manualMerge()override{
         if(!taglistwidget||!taglistwidget->showing_list)
@@ -1384,7 +1370,7 @@ struct ClothesList : public teTagListControl {
             }
             return;
         }
-        // 单选:级联,先向上后向下。anchor 始终是"活着的这条 tag"。
+        // Radio selection: cascade, first up and then down. anchor is always "the living tag".
         std::shared_ptr<teTag> anchor=chosen.first();
         for(int round=0;round<64&&anchor&&!anchor->retired;++round){
             std::shared_ptr<teTag> neighbour=findManualMergeNeighbour(anchor,true);
@@ -1407,7 +1393,7 @@ struct ClothesList : public teTagListControl {
                 anchor=neighbour;
                 continue;
             }
-            break;                                  // 两头都没有可合并的邻居
+            break;                                  // There are no mergeable neighbors at either end
         }
     }
 
@@ -1427,10 +1413,6 @@ struct ClothesList : public teTagListControl {
      * `pink halo`, `red collar` + `sailor collar` gives `red sailor collar`.
      * Using the registered type instead of the spelling kept `glowing` (it is not
      * a type on its own) and put the picked spelling after it.
-     *
-     * Applying the entry to the button's capture list, which is what used to
-     * happen, found nothing to replace at all: `red collar` is not in the collar
-     * menu, so it simply wrote a second tag next to it.
      *
      * The picked spelling is written the way a tag spells it
      * (`clothesTypeWords`): `sailor collar` becomes `sailor` + `collar`, so the
@@ -1495,15 +1477,13 @@ struct ClothesList : public teTagListControl {
         linked_tags.insert(in_tag);
         clothes_order.append(in_tag);
         in_tag->teConnect(teCallbackType::destroy,this,&EditorControl::unlink,in_tag);
-        // Canonical order first, before the widget exists: that is the order the
-        // old wrapper read the tag in, so the widget is built from the final words
-        // instead of being rewritten right after it was created.
+        // Canonical order first, before the widget exists, so the widget is built
+        // from the final words instead of being rewritten right after creation.
         applyWords(in_tag);
         in_tag->teConnect(teCallbackType::edit,this,&ClothesList::onTagEdited,in_tag);
         in_tag->teConnect(teCallbackType::edit_with_layout,this,&ClothesList::onTagEdited,in_tag);
-        // No per-tag extra button any more (2026-11-24): the bow [hair] toggle was
-        // the last one, and the tag's own second-level menu converts types now
-        // ("bow" -> "hair bow" is an entry there).
+        // The tag's own second-level menu handles type conversion now
+        // ("bow" -> "hair bow" is an entry there); no per-tag extra button.
         taginsert(-1,in_tag,taglistwidget->showing_list);
     }
 

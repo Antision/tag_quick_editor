@@ -34,9 +34,7 @@ QImage decodeThumbnail(const QString& path, int refered_pixels)
         return image;
 
     // Fallback: some plugins report a bogus size() (or cannot do a scaled read)
-    // and then fail the first attempt. Read unscaled and scale here instead.
-    // This is why a few images used to stay blank in the picture list even
-    // though the image viewer could display them.
+    // and fail the first attempt. Read unscaled and scale here instead.
     QImageReader retry(path);
     retry.setAutoTransform(true);
     image = retry.read();
@@ -191,7 +189,7 @@ void tePictureFile::save()
 
     // A caption file that is no longer on disk is not re-created behind the
     // user's back (it may have been removed on purpose, e.g. in Explorer):
-    // warn in the log window instead of writing a new file there (2026-12-16).
+    // warn in the log window instead of writing a new file there.
     const QString captionPath = tagFilePath();
     if (!QFileInfo::exists(captionPath)) {
         tewarn(QStringLiteral("[tePictureFile::save] caption file no longer exists, not recreated: %1")

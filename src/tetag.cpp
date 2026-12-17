@@ -133,7 +133,7 @@ QString teTagWidgetBase::markStyleSheet() const
      * The decoration sheet below repaints the background with the tag's colour,
      * and it was appended *after* the select/select_current sheet - so a
      * decorated selected tag kept its own background and the selection was
-     * invisible (the user reported exactly that: "完全看不出来是选中的").
+     * invisible (the user reported exactly that: "It doesn't look like it is selected at all").
      * While selected the row uses the same dark green as the main list, with a
      * bright border; the colour comes back when the selection is dropped.
      */
@@ -344,8 +344,8 @@ void teTagWidgetBase::mouseMoveEvent(QMouseEvent *event) {
     }
 }
 void teTagWidgetBase::focusOwningList(){
-    // 找最近的列表祖先(teTagListWidgetBase,ClickFocus)并把焦点给它;
-    // 没有列表祖先(理论上不该发生)就维持原状。
+    // Find the nearest list ancestor (teTagListWidgetBase, ClickFocus) and give it focus;
+    // Without list ancestors (which theoretically should not happen), it remains as is.
     for(QWidget* widget=this;widget;widget=widget->parentWidget())
         if(qobject_cast<teTagListWidgetBase*>(widget)){
             widget->setFocus();
@@ -481,9 +481,8 @@ void teWordWidgetBase::mouseMoveEvent(QMouseEvent *event) {
             move(mapToParent(QPoint{distance,0}));
         }
     }
-    // Only a tag may own a word: the cast used to be unconditional, so a word
-    // whose parent was gone (a pooled widget that was never re-parented) crashed
-    // here instead of doing nothing.
+    // Only a tag may own a word: a pooled widget that was never re-parented can
+    // have no tag parent, so the cast must be checked.
     if (auto* tagParent = qobject_cast<teTagWidgetBase*>(parent()))
         tagParent->mouseMoveEvent(event);
 }

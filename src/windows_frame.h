@@ -1,22 +1,22 @@
 #ifndef WINDOWS_FRAME_H
 #define WINDOWS_FRAME_H
 
-// Win32 细节,只给无边框窗口用。单独放一个头文件是为了两处 nativeEvent
-// (主窗口、日志窗口)共用同一份解释,而不是各抄一遍。
+// Win32 details, only for borderless windows. Putting a separate header file is for two places nativeEvent
+// (Main window, log window) share the same explanation instead of copying it each time.
 
 #ifdef _WIN32
 #include <windows.h>
 
 /**
- * @brief 最大化时系统给窗口多加的那圈"看不见的边框"有多厚(物理像素)。
+ * @brief How thick (physical pixels) is the extra "invisible border" added by the system to the window when it is maximized.
  *
- * 无边框窗口最大化时,Windows 会把窗口矩形按看不见的边框往外撑,实测窗口矩形 =
- * 工作区每边 +9 物理像素(-9,-9 2578x1408 对工作区 0,0 2560x1390):它假设客户区
- * 随后会被非客户区裁回来,而我们不画非客户区。这 9 像素就是"最大化后内容超出屏幕"
- * 的来源,内容要自己往里让这么多(见 MainWindow::updateMaximizedContentInset)。
+ * When the borderless window is maximized, Windows will push the window rectangle outward according to the invisible border. The measured window rectangle =
+ * +9 physical pixels per side of the client area (-9,-9 2578x1408 vs 0,0 2560x1390): it assumes the client area
+ * It will then be cut back by the non-client area, and we will not draw the non-client area. These 9 pixels are "the content exceeds the screen after maximization"
+ * The source and content have to be included by yourself (see MainWindow::updateMaximizedContentInset).
  *
- * 这里只是量出厚度,不改任何矩形:对**半透明**窗口不能靠 WM_NCCALCSIZE 把客户区
- * 收窄来让内容(见 teClampMaximizedClientArea 的说明)。
+ * Here we just measure the thickness without changing any rectangles: For **translucent** windows, you cannot rely on WM_NCCALCSIZE to move the client area
+ * Narrow to accommodate content (see instructions for teClampMaximizedClientArea).
  */
 inline int teMaximizedFrameOvershoot(HWND hwnd)
 {
@@ -36,26 +36,25 @@ inline int teMaximizedFrameOvershoot(HWND hwnd)
 }
 
 /**
- * @brief WM_NCCALCSIZE 的共用处理:窗口最大化时,客户区只取当前屏幕的工作区。
+ * @brief Common processing of WM_NCCALCSIZE: When the window is maximized, the client area only takes the working area of the current screen.
  *
- * **只给不透明窗口用**(日志窗口)。半透明窗口(主窗口,WA_TranslucentBackground)
- * 一旦让客户区小于窗口矩形,Qt 的画布就再也不跟着放大:窗口是 2578x1408 了,画布还
- * 停在最大化之前的尺寸,于是屏幕左上角一块是界面、其余全是透明的,点最大化看起来
- * 完全没效果。实测(probe):不透明 + 收窄 → 铺满;半透明 + 收窄 → 只画出 22.5%。
- * 半透明窗口改成"不动客户区,内容自己往里让 teMaximizedFrameOvershoot()"。
+ * **Only use** for opaque windows (log windows). Translucent window (main window, WA_TranslucentBackground)
+ * Once the client area is made smaller than the window rectangle, the canvas of Qt will not be enlarged: the window is already 2578x1408, but the canvas is
+ * Stop at the size before maximizing. There is only a piece of interface in the upper left corner of the screen, and the rest is transparent. Translucent windows do not modify the client area,
+ * Instead, the content yields inward to teMaximizedFrameOvershoot().
  *
- * 只往小里收,绝不把客户区报得比窗口还大:窗口进入最大化状态和窗口被放到最大化
- * 矩形上不是同一时刻,过渡帧里系统发来的还是原来的窗口矩形。
+ * Only close in the small area, do not make the client area larger than the window: entering the maximized state and the window falling on the maximized rectangle is not
+ * At the same time, what the system sends in the transition frame is still the original window rectangle.
  *
- * 只在 wParam != 0 时调用;返回后调用方应把 *result 置 0 并 return true。
+ * Only called when wParam != 0; after returning, the caller should set *result to 0 and return true.
  */
 inline void teClampMaximizedClientArea(MSG* msg)
 {
     if (!IsZoomed(msg->hwnd))
         return;
     auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(msg->lParam);
-    // 用"提议的窗口矩形"去找显示器,而不是用窗口当前位置:从一块屏最大化到另一块
-    // 屏时,窗口此刻还在旧屏幕上,按旧屏幕的工作区收窄会算出一个只有半块屏的客户区。
+    // Use the "proposed window rectangle" to find the display instead of the current window position: Maximize from one screen to another
+    // When the screen is turned on, the window is still on the old screen. Narrowing the work area of the old screen will calculate a client area with only half of the screen.
     RECT proposed = params->rgrc[0];
     HMONITOR monitor = MonitorFromRect(&proposed, MONITOR_DEFAULTTONEAREST);
     MONITORINFO info = { sizeof(MONITORINFO) };

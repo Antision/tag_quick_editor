@@ -13,8 +13,7 @@
  *
  * Every editor sees every tag: a tag another control has already claimed is
  * decorated here as well. The decoration is a display value computed from the
- * text, not a thing one control "owns", so the old "only the tags nobody else
- * wanted" rule made the result depend on which control happened to run first.
+ * text, independent of which control happened to claim it first.
  *
  * It has no widget. `teEditor_standard::addRowTo()` skips non-widget controls,
  * which is exactly what MARK-07 asks for: the page exists in the layout but
