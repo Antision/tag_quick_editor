@@ -743,16 +743,44 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
     const ClothesParts in = clothesParse(incoming);
     if(merged.colors.isEmpty())
         merged.colors = in.colors;
-    // The more specific spelling wins ("cropped jacket" over "jacket"), or the
-    // modifier only existed as part of the type and would be dropped by the
-    // merge ("white jacket" + "cropped jacket" must give "white cropped jacket").
-    if(!in.type.isEmpty()&&in.type.endsWith(QLatin1Char(' ')+merged.type))
+    // "animal ears" 是各种 "<animal> ears" 的通称：具体动物那一侧赢，无论
+    // 通称写在 target 还是 incoming——"fake animal ears" + "bear ears" 应该
+    // 得到 "fake bear ears"，不是 "fake bear animal ears"。
+    // 未注册的动物（bear）会被解析成形容词 `bear` + 基础类型 `ears`，那个
+    // 形容词其实是类型的一部分，要并进类型里（canonical 再去掉重复的 bear）。
+    auto earsAnimal=[](const ClothesParts& parts)->QString{
+        if(parts.type==qsl("ears")&&!parts.adjectives.isEmpty())
+            return parts.adjectives.last();
+        return QString();
+    };
+    if(merged.type==qsl("animal ears")&&in.type!=qsl("animal ears")){
+        const QString animal=in.type==qsl("ears")?earsAnimal(in):QString();
+        if(!animal.isEmpty())
+            merged.type=animal+qsl(" ears");
+        else if(!in.type.isEmpty()&&in.type.endsWith(qsl(" ears")))
+            merged.type=in.type;                 // registered type: cat ears, ...
+    }else if(in.type==qsl("animal ears")&&merged.type!=qsl("animal ears")){
+        if(merged.type==qsl("ears")){
+            const QString animal=earsAnimal(merged);
+            if(!animal.isEmpty()){
+                merged.type=animal+qsl(" ears");
+                merged.adjectives.removeAll(animal);
+            }
+        }
+        // 已注册的具体类型（cat ears 等）已经是精确拼写，保持不动。
+    }else if(!in.type.isEmpty()&&in.type.endsWith(QLatin1Char(' ')+merged.type)){
+        // The more specific spelling wins ("cropped jacket" over "jacket"), or
+        // the modifier only existed as part of the type and would be dropped by
+        // the merge ("white jacket" + "cropped jacket" must give "white cropped
+        // jacket").
         merged.type=in.type;
+    }
     merged.front += in.front;
     merged.adjectives += in.adjectives;
     merged.back += in.back;
     return clothesCanonicalWords(merged);
 }
+
 
 /**
  * @brief Writes `words` into `tag`, reusing the word objects that survive.
@@ -1176,10 +1204,53 @@ struct ClothesList : public teTagListControl {
                 continue;
             if(multiPeople&&!clothesPairMergeAllowed(family,*target,*incoming))
                 continue;
-            if(mergeInto(target,incoming))
+            if(mergeInto(target,incoming)){
+                const std::shared_ptr<teTag> survivor=target;
+                foldMergeableSiblings(survivor);
                 return true;
+            }
         }
         return false;
+    }
+
+    /**
+     * @brief 合并改写了幸存者之后，把其它现在能并进来的 tag 也收掉。
+     *
+     * absorb() 成功合并一个 incoming 就返回，但改写后的幸存者可能包含（或
+     * 相容于）列表里原本并不相容的邻居：刚合并出的 "white detached puffy long
+     * sleeves" 下面的 "puffy sleeves"，或者 add widget 改成 "pink and white
+     * striped thighhighs" 后留下的 "striped thighhighs"。它们不会自己再跑一遍
+     * absorb，只有重新扫描（F5 / 切换图片）时才被并掉。这里把剩余的同类可合并
+     * 项显式反复并进幸存者，直到没有进展。
+     */
+    void foldMergeableSiblings(std::shared_ptr<teTag> survivor){
+        if(!survivor||survivor->retired)
+            return;
+        const bool multiPeople=isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
+        for(int round=0;round<64;++round){
+            bool progressed=false;
+            const QVector<std::shared_ptr<teTag>> order=clothes_order;
+            for(const std::shared_ptr<teTag>& candidate:order){
+                if(!candidate||candidate==survivor||candidate->retired)
+                    continue;
+                if(!linked_tags.count(candidate))
+                    continue;
+                if(multiPeople){
+                    const QVector<const teTag*> family=clothesFamily(*candidate);
+                    if(!clothesPairMergeAllowed(family,*survivor,*candidate))
+                        continue;
+                }
+                if(!mergeAllowed(*survivor,*candidate))
+                    continue;
+                if(mergeInto(survivor,candidate)){
+                    if(taglistwidget)
+                        taglistwidget->retire(candidate);
+                    progressed=true;
+                }
+            }
+            if(!progressed)
+                break;
+        }
     }
 
     /**

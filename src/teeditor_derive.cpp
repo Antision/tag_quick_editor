@@ -276,9 +276,9 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
 
     // The counts keep the line-edit control (typing "10" is still allowed); the
     // number pad is only a shortcut that appears under the box (NumberPad).
-    auto* girls = new teTagLineedit_people(qsl("girl"),qsl("girl(s)"));
-    auto* boys  = new teTagLineedit_people(qsl("boy"),qsl("boy(s)"));
-    auto* others= new teTagLineedit_people(qsl("other"),qsl("other(s)"));
+    auto* girls = new teTagLineedit_people(qsl("girl"),qsl("girl"));
+    auto* boys  = new teTagLineedit_people(qsl("boy"),qsl("boy"));
+    auto* others= new teTagLineedit_people(qsl("other"),qsl("other"));
     addRow({{},{},{girls,boys,others}});
 
     // --- the rest of the page ------------------------------------------------

@@ -145,6 +145,11 @@ void colorsWidget::addGlobalControls(const QVector<QWidget*>& controls)
 void colorsWidget::startNewTag()
 {
     m_editingTag = false;
+    // End a striped/gradient phrase without restoring its first colour:
+    // uncheckAllButtons() unchecks the trigger through its toggled handler,
+    // which would otherwise re-check that colour for the new tag (the next
+    // phrase then started with it already in the queue).
+    leaveMultiColor(false);
     applyDestroyMode();
     uncheckAllButtons();
     for(SecondaryButton* button : findChildren<SecondaryButton*>()){

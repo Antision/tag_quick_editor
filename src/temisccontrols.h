@@ -28,6 +28,11 @@
             regex(QStringLiteral(R"(^(\d+)\+?%1s?$)").arg(this->objtext)) {
             lineedit->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral(R"(^\d+\+?$)"))));
             lineedit->installEventFilter(this);      // opens the number pad
+            // The count is the input and the word follows it: `2 girls`, not
+            // `girl(s) [2]`. The label starts singular and inactive.
+            layout->removeWidget(label);
+            layout->addWidget(label);
+            updatePeopleLabel();
         }
         ~teTagLineedit_people() override {
             delete pad;                              // it is a top-level window
@@ -65,6 +70,22 @@
             static const QRegularExpression reg(QStringLiteral(R"(^(\d+))"));
             const QRegularExpressionMatch match=reg.match(text);
             return match.hasMatch()?match.captured(1).toInt():0;
+        }
+        /**
+         * @brief Mirrors the typed count onto the word after the input.
+         *
+         * Empty / 0 / 1 -> `girl` (not active); 2, 5, 6+ -> `girls`; every
+         * non-zero count makes the word active (green), like the tag it writes.
+         * Called on every keystroke (textEdited -> onEditingFinished) and when
+         * the linked tag changes (refreshState()).
+         */
+        void updatePeopleLabel() {
+            if (!label)
+                return;
+            const int number=numberIn(lineedit->text());
+            label->setText(objtext + (number>1 ? QStringLiteral("s") : QString()));
+            setStyleSheetOnce(label, number>0 ? QStringLiteral("color:#07f680;")
+                                              : QStringLiteral("color:white;"));
         }
         /**
          * @brief One count per noun, and the larger number is the one that stays.
@@ -144,9 +165,15 @@
                 lineedit->setText(regex.match(((QString)*(*linked_tags.begin()))).captured(1));
                 setStyleSheetOnce(this,"color:#07f680;");
             }
+            updatePeopleLabel();
             edited();
         }
+        void reset()override {
+            teTagLineedit::reset();
+            updatePeopleLabel();
+        }
         void onEditingFinished()override {
+            updatePeopleLabel();
             if(!taglistwidget->showing_list)return;
             QString text = lineedit->text();
             QString newTagText;
@@ -180,6 +207,7 @@
                     taglistwidget->tagErase(*(++linked_tags.begin()));
                 taglistwidget->tagEdit(*linked_tags.begin(),newTagText);
             }
+            updatePeopleLabel();
             edited();
         }
     };

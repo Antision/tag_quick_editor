@@ -110,7 +110,7 @@ public:
 
     void load(){
         loadPages();
-        this->show();
+        liteRaiseOnTop(this, true);
     }
 signals:
     /// 关闭窗口时通知主窗口把编辑器排布还原(不再是 teSignalWidget 的那套)。

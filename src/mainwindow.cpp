@@ -54,6 +54,7 @@
 #include <QAbstractItemView>
 #include <QAbstractSpinBox>
 #include <QComboBox>
+#include <QCollator>
 #include <QLineEdit>
 #include <QPlainTextEdit>
 #include <QTextEdit>
@@ -743,7 +744,7 @@ MainWindow::MainWindow(QWidget *parent)
 
     filterWindow = new filterWidget(picturefileListView);
     connect(ui->action_filt,&QAction::triggered,this,[this]{
-        filterWindow->show();
+        liteRaiseOnTop(filterWindow, true);
     },Qt::DirectConnection);
 
     // Selection changes are coalesced: clicking through the list quickly used to
@@ -1077,9 +1078,7 @@ void MainWindow::openWikiManager(const QString& seedTag)
         if(!seedTag.trimmed().isEmpty())
             wikiManager->selectTag(seedTag);
     }
-    wikiManager->show();
-    wikiManager->raise();
-    wikiManager->activateWindow();
+    liteRaiseOnTop(wikiManager, true);
 }
 
 void MainWindow::showWikiPostImage(const QImage& image,const QString& title)
@@ -1445,9 +1444,7 @@ void MainWindow::showLogWindow()
 {
     if (!logWindow)
         return;
-    logWindow->show();
-    logWindow->raise();
-    logWindow->activateWindow();
+    liteRaiseOnTop(logWindow, true);
 }
 
 void MainWindow::showDedupWindow()
@@ -1489,9 +1486,7 @@ void MainWindow::showDedupWindow()
         }
         dedupWindow->load(folders);
     }
-    dedupWindow->show();
-    dedupWindow->raise();
-    dedupWindow->activateWindow();
+    liteRaiseOnTop(dedupWindow, true);
 }
 
 void MainWindow::showDatasetManager()
@@ -1511,10 +1506,15 @@ void MainWindow::showDatasetManager()
         // The picture list's rename dialog uses the same preference.
         connect(datasetBrowser, &datasetkit::DatasetBrowserWindow::autoPastePreferenceChanged,
                 picturefileListView, &tePictureListView::setDatasetAutoPaste);
+        // Renames done in the dataset manager must reach the picture list: its
+        // rows would otherwise keep the old name/path and save to a file that
+        // no longer exists.
+        connect(datasetBrowser, &datasetkit::DatasetBrowserWindow::imageRenamed,
+                this, &MainWindow::onExternalImageRenamed);
+        connect(datasetBrowser, &datasetkit::DatasetBrowserWindow::folderRenamed,
+                this, &MainWindow::onExternalFolderRenamed);
     }
-    datasetBrowser->show();
-    datasetBrowser->raise();
-    datasetBrowser->activateWindow();
+    liteRaiseOnTop(datasetBrowser, true);
 
     QString folder = openedRootFolder();
     if (folder.isEmpty())
@@ -1626,6 +1626,88 @@ tePictureFile* MainWindow::findPictureByPath(const QString& path) const
     return nullptr;
 }
 
+namespace {
+QString cleanExternalPath(const QString& path)
+{
+    return QDir::cleanPath(QDir::fromNativeSeparators(path));
+}
+}
+
+void MainWindow::onExternalImageRenamed(const QString& oldPath,const QString& newPath)
+{
+    if (!picturefileModel)
+        return;
+    const QString oldClean = cleanExternalPath(oldPath);
+    const QString newClean = cleanExternalPath(newPath);
+    if (oldClean.isEmpty() || newClean.isEmpty())
+        return;
+    for (tePictureFile* file : picturefileModel->picturefiles) {
+        if (!file)
+            continue;
+        if (cleanExternalPath(file->filepath.qstring).compare(oldClean, Qt::CaseInsensitive) != 0)
+            continue;
+        file->filepath.set(QDir::toNativeSeparators(newClean));
+        picturefileModel->updatePicturefile(file);
+        return;
+    }
+}
+
+void MainWindow::onExternalFolderRenamed(const QString& oldPath,const QString& newPath)
+{
+    if (!picturefileModel)
+        return;
+    QString oldPrefix = cleanExternalPath(oldPath);
+    QString newPrefix = cleanExternalPath(newPath);
+    while (oldPrefix.size() > 1 && oldPrefix.endsWith(QLatin1Char('/')))
+        oldPrefix.chop(1);
+    while (newPrefix.size() > 1 && newPrefix.endsWith(QLatin1Char('/')))
+        newPrefix.chop(1);
+    if (oldPrefix.isEmpty() || newPrefix.isEmpty() || oldPrefix == newPrefix)
+        return;
+    const QString oldSlash = oldPrefix + QLatin1Char('/');
+
+    bool changed = false;
+    for (tePictureFile* file : picturefileModel->picturefiles) {
+        if (!file)
+            continue;
+        const QString clean = cleanExternalPath(file->filepath.qstring);
+        if (clean.compare(oldPrefix, Qt::CaseInsensitive) != 0
+            && !clean.startsWith(oldSlash, Qt::CaseInsensitive))
+            continue;
+        file->filepath.set(QDir::toNativeSeparators(newPrefix + clean.mid(oldPrefix.size())));
+        picturefileModel->updatePicturefile(file);
+        changed = true;
+    }
+
+    // The opened-folder set and the saved default path have to follow the
+    // folder too, otherwise the next open/duplicate check points at a folder
+    // that no longer exists.
+    std::set<tePath> updatedFolders;
+    bool foldersChanged = false;
+    for (const tePath& entry : folder_paths) {
+        const QString clean = cleanExternalPath(entry.qstring);
+        if (clean.compare(oldPrefix, Qt::CaseInsensitive) != 0
+            && !clean.startsWith(oldSlash, Qt::CaseInsensitive)) {
+            updatedFolders.insert(entry);
+            continue;
+        }
+        tePath replacement(QDir::toNativeSeparators(newPrefix + clean.mid(oldPrefix.size())));
+        if (clean.compare(oldPrefix, Qt::CaseInsensitive) == 0 && entry.qstring.endsWith(QLatin1Char('/')))
+            replacement.set(QDir::toNativeSeparators(newPrefix) + QLatin1Char('/'));
+        updatedFolders.insert(replacement);
+        foldersChanged = true;
+    }
+    if (foldersChanged)
+        folder_paths = std::move(updatedFolders);
+
+    const QString defaultClean = cleanExternalPath(defaultPath);
+    if (defaultClean.compare(oldPrefix, Qt::CaseInsensitive) == 0
+        || defaultClean.startsWith(oldSlash, Qt::CaseInsensitive))
+        defaultPath = QDir::toNativeSeparators(newPrefix + defaultClean.mid(oldPrefix.size()));
+    if (changed || foldersChanged)
+        save_config();
+}
+
 void MainWindow::buildMergeBar()
 {
     mergeBar = new QFrame;
@@ -1685,9 +1767,7 @@ void MainWindow::showMergePairWindow()
                 this, &MainWindow::openMergeCompare, Qt::DirectConnection);
     }
     mergePairWindow->setARoot(openedRootFolder());
-    mergePairWindow->show();
-    mergePairWindow->raise();
-    mergePairWindow->activateWindow();
+    liteRaiseOnTop(mergePairWindow, true);
 }
 
 void MainWindow::openMergeCompare(const QVector<QPair<QString, QString>>& pairs)
@@ -1753,18 +1833,10 @@ void MainWindow::bringMergeCompareForward(ImageDeduplicateWindow* window)
 {
     if (!window)
         return;
-    window->show();
-    if (window->isMinimized())
-        window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
-    window->raise();
-    window->activateWindow();
     // A window raised in the same event that mapped it can still end up behind
-    // its owner on Windows; one deferred raise is what makes the first click
-    // really bring it to the front.
-    QTimer::singleShot(0, window, [window] {
-        window->raise();
-        window->activateWindow();
-    });
+    // its owner on Windows (and a menu-bar action may still have its popup
+    // open); liteRaiseOnTop waits for the popup and confirms once more.
+    liteRaiseOnTop(window, true);
 }
 
 void MainWindow::onMergeCompareClosed()
@@ -3219,6 +3291,18 @@ bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askS
             }
             folder_paths.insert(rootpath);
         }
+
+        // The picture list follows Windows Explorer's natural name order:
+        // `x_2.png` before `x_10.png`. The directory iterator returns the
+        // filesystem's plain lexicographic order (`x_10` first), which looked
+        // sorted but put numbers out of order.
+        QCollator collator;
+        collator.setNumericMode(true);
+        collator.setCaseSensitivity(Qt::CaseInsensitive);
+        std::stable_sort(paths.begin(), paths.end(),
+                         [&collator](const tePath& left, const tePath& right) {
+            return collator.compare(left.qstring, right.qstring) < 0;
+        });
 
         // Two images with the same base name cannot share one caption file:
         // rename the later ones and tell the user what happened. A merge plan
