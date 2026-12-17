@@ -322,8 +322,15 @@ public slots:
     void openWikiForTag(const QString& tag,bool forceRefresh=false);
     /// Opens (or raises) the local wiki manager.
     void openWikiManager(const QString& seedTag=QString());
+    /// Stops the running wiki fetch batch (clicking the breathing wiki title).
+    void cancelWikiFetch();
+    /// Fetches the next tag of the current batch (selected order).
+    void fetchNextWikiTag();
     /// Recomputes the alias pills of every row shown in the tag list.
     void refreshWikiChips();
+    /// An alias of a tag was shown/hidden elsewhere (the wiki page header):
+    /// refresh the rows and the manager when it is open and unedited.
+    void notifyWikiAliasesChanged();
     /// Blue breathing effect on the wiki editor title while a fetch is running.
     void setWikiEditorFetching(bool busy);
     /// Shows a Danbooru post image in the image display window while its wiki
@@ -406,10 +413,21 @@ private:
     QAbstractNativeEventFilter* m_navNativeFilter = nullptr;
     /// The shared dataset browser, opened by Tools → Dataset manager….
     QPointer<datasetkit::DatasetBrowserWindow> datasetBrowser;
+    /// Scrolls every editor's reftag list that owns `core` to that tag (the
+    /// reverse of the click-in-a-reftag-list locate).
+    void locateTagInEditors(teTag* core);
     /// The tabbed wiki browser (created on first use, owned by this window).
     QPointer<WikiBrowserWindow> wikiBrowser;
     /// The local wiki manager (created on first use, owned by this window).
     QPointer<WikiManagerWindow> wikiManager;
+    /// Sequential wiki fetch batch (multiple tags are fetched and opened in the
+    /// order they were selected).
+    QStringList m_wikiFetchQueue;
+    bool m_wikiFetchFull=false;
+    bool m_wikiFetchSingle=false;
+    bool m_wikiFetchAnyOk=false;
+    int m_wikiFetchNext=0;
+    quint64 m_wikiFetchGeneration=0;
 };
 
 #endif // MAINWINDOW_H

@@ -22,6 +22,7 @@ public:
     void setFetching(bool fetching);
 
 private:
+    TagListView* m_list=nullptr;
     WikiControl* m_control=nullptr;
     QTimer* m_pulseTimer=nullptr;
     double m_pulsePhase=0.0;

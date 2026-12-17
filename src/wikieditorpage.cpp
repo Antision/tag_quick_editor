@@ -102,6 +102,7 @@ public:
 WikiEditorPage::WikiEditorPage(TagListView* list,const QString& name)
     :teEditor_standard(list,name,QStringLiteral("wiki"))
 {
+    m_list=list;
     m_control=new WikiControl;
     addControl(m_control);
 
@@ -115,6 +116,14 @@ WikiEditorPage::WikiEditorPage(TagListView* list,const QString& name)
     // hover tooltip on the decoration page was reported as an empty box.
     disconnect(editor_switch,&QPushButton::clicked,this,&teEditor_standard::onSwitchToggled);
     connect(editor_switch,&QPushButton::clicked,this,[this]{
+        // While a fetch is running the breathing title is the stop button: a
+        // click ends the whole batch instead of opening the manager.
+        if(m_fetching){
+            if(auto* window=m_list?qobject_cast<MainWindow*>(m_list->window()):nullptr)
+                window->cancelWikiFetch();
+            setFetching(false);
+            return;
+        }
         openTagWikiManager(this,QString());
     });
     m_pulseTimer=new QTimer(this);

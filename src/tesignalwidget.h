@@ -241,7 +241,7 @@ private:
     bool multiColorActive() const { return !m_multiColorTrigger.isEmpty(); }
     void onColorButtonClicked(const QString& word);
     void enterMultiColor(const QString& trigger);
-    void leaveMultiColor();
+    void leaveMultiColor(bool restoreFirstColor=false);
     /// Unchecks every trigger except `keep`: striped and gradient are the one
     /// pair of modifiers that cannot be on together (the phrase's connector and
     /// its tail word depend on which one it is).

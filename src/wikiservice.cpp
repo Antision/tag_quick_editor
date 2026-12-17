@@ -74,8 +74,10 @@ QStringList imageUrlsOf(const QString& html)
 
 QStringList preserveShown(const WikiRecord* old,const QStringList& aliases)
 {
+    // A new tag shows no alias until the user picks one in the wiki page (click
+    // the chips in its header); an existing record keeps its choice.
     if(!old)
-        return aliases;
+        return QStringList();
     QStringList shown;
     for(const QString& alias:old->shownAliases)
         if(aliases.contains(alias))
@@ -706,7 +708,7 @@ void WikiService::fetchAliases(std::shared_ptr<WikiFetchContext> ctx)
                 record.hasFullWiki=old->hasFullWiki;
             }else{
                 record.aliases=ctx->aliases;
-                record.shownAliases=ctx->aliases;
+                record.shownAliases=QStringList();   // a new tag shows no aliases
             }
             record.fetchedAt=QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
             record.updatedAt=ctx->updatedAt;

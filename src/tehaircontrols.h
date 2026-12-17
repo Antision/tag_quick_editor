@@ -490,7 +490,34 @@ struct hair_and_eyes_color_list : public teTagListControl{
          * every call, so a tag that *became* a streak ("blue streaked hair") is
          * picked up here just the same.
          */
+        /// Mirrors the [n]/[s]/[g] helper buttons to the tag's current text.
+        /// A tag edited in the tag list ("blue hair" -> "blue streaks" and back)
+        /// changes its kind without the reference list being re-read, so the
+        /// buttons have to follow the edit (2026-12-17).
+        void refreshExtraButtons(const std::shared_ptr<teTag>& tag){
+            if(!tag)
+                return;
+            teTagWidgetBase* widget=tagWidgetFor(tag);
+            if(!widget)
+                return;
+            const HairKind kind=classify_tag(tag);
+            for(auto& entry:widget->extra_widgets){
+                if(entry.first!=this)
+                    continue;
+                auto* button=qobject_cast<QPushButton*>(entry.second);
+                if(!button)
+                    continue;
+                const QString label=button->text();
+                if(label==qsl("n"))
+                    button->setChecked(tag->contains(qsl("inner")));
+                else if(label==qsl("s"))
+                    button->setChecked(kind==HairKind::RawStreakHair);
+                else if(label==qsl("g"))
+                    button->setChecked(tag->contains(qsl("gradient")));
+            }
+        }
         void onHairTagEdited(std::shared_ptr<teTag> edited_tag) {
+            refreshExtraButtons(edited_tag);
             if(!edited_tag||edited_tag->retired||m_merging)
                 return;
             // Same rule as absorb(): in a multi-person picture a streak or a

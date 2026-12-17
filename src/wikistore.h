@@ -85,6 +85,8 @@ struct WikiCachedPage {
     /// The page heading and aliases rendered above the wiki body.
     QString title;
     QStringList aliases;
+    /// The aliases the user chose to show on the tag rows (empty: none).
+    QStringList shownAliases;
     bool isValid() const { return !html.isEmpty(); }
 };
 
@@ -144,6 +146,10 @@ public:
     void clearPinnedImages();
     /// Deletes every thumbnail that no stored record references any more.
     void collectGarbage();
+    /// Detects local thumbnails that were deleted outside the program, drops the
+    /// stale references (and the cached page HTML that pointed at them) so the
+    /// next fetch downloads them again (2026-12-16).
+    void pruneMissingImages();
     void clearPageCache();
     void clearMemoryCache();
     void clearDiskCache();

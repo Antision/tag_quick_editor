@@ -189,9 +189,19 @@ void tePictureFile::save()
         return taglist.shareAt(i);
     }, true);
 
+    // A caption file that is no longer on disk is not re-created behind the
+    // user's back (it may have been removed on purpose, e.g. in Explorer):
+    // warn in the log window instead of writing a new file there (2026-12-16).
+    const QString captionPath = tagFilePath();
+    if (!QFileInfo::exists(captionPath)) {
+        tewarn(QStringLiteral("[tePictureFile::save] caption file no longer exists, not recreated: %1")
+                   .arg(captionPath));
+        return;
+    }
+
     // QSaveFile writes to a temporary file and renames it into place, so a
     // crash or a full disk can never truncate an existing caption file.
-    QSaveFile file(tagFilePath());
+    QSaveFile file(captionPath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
         teerror(QString("[tePictureFile::save] could not open %1 for writing: %2")
                   .arg(tagFilePath(), file.errorString()));

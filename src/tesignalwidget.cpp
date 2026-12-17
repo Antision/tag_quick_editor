@@ -508,7 +508,7 @@ colorsWidget::colorsWidget(QVector<QPair<QStringList, bool> > &&objects, QWidget
             if(on)
                 enterMultiColor(word);
             else if(m_multiColorTrigger==word)
-                leaveMultiColor();
+                leaveMultiColor(true);
         });
     }
 
@@ -853,9 +853,9 @@ void colorsWidget::onColorButtonClicked(const QString& word)
 {
     if(!multiColorActive()||word.isEmpty())
         return;
-    // The queue owns the colours: a click appends, it does not select.
-    if(!m_colorQueue.contains(word))
-        m_colorQueue.append(word);
+    // The queue owns the colours: a click appends, it does not select. A colour
+    // may appear more than once ("blue to white to blue gradient" - 2026-12-17).
+    m_colorQueue.append(word);
     for(QAbstractButton* button:colors_buttongroup->buttons())
         if(buttonTagText(button)==word)
             button->setChecked(false);
@@ -879,9 +879,11 @@ void colorsWidget::refreshColorQueue()
         }
         delete item;
     }
-    for(const QString& color:m_colorQueue){
+    for(int colorIndex=0;colorIndex<m_colorQueue.size();++colorIndex){
+        const QString& color=m_colorQueue.at(colorIndex);
         auto* swatch=new QPushButton(m_colorQueueHost);
         swatch->setProperty("colorWord",color);
+        swatch->setProperty("colorIndex",colorIndex);
         swatch->setToolTip(color+QStringLiteral(" - click to remove"));
         swatch->setFixedSize(20,20);
         swatch->setCursor(Qt::PointingHandCursor);
@@ -896,8 +898,8 @@ void colorsWidget::refreshColorQueue()
             "QPushButton:hover{border:1px solid #00e07a;}")
             .arg(value.red()).arg(value.green()).arg(value.blue()));
         connect(swatch,&QPushButton::clicked,this,[this,swatch]{
-            const int index=m_colorQueue.indexOf(swatch->property("colorWord").toString());
-            if(index<0)
+            const int index=swatch->property("colorIndex").toInt();
+            if(index<0||index>=m_colorQueue.size())
                 return;
             m_colorQueue.removeAt(index);
             refreshColorQueue();
@@ -962,14 +964,34 @@ void colorsWidget::enterMultiColor(const QString& trigger)
     clampToScreen();
 }
 
-void colorsWidget::leaveMultiColor()
+void colorsWidget::leaveMultiColor(bool restoreFirstColor)
 {
     if(m_multiColorTrigger.isEmpty()&&m_colorQueue.isEmpty())
         return;
+    // Unchecking the trigger ends the queue, but the colour it started with is
+    // still the colour the user picked: light its button again (and its shade,
+    // when the queue entry carries one). Turning the dialog to a new tag calls
+    // this without restoring, so a fresh composition still starts empty.
+    const QString first=m_colorQueue.value(0);
     m_multiColorTrigger.clear();
     m_colorQueue.clear();
     for(QAbstractButton* button:m_shadeButtons)
         button->setEnabled(true);
+    if(restoreFirstColor&&!first.isEmpty()){
+        const QStringList parts=first.split(QLatin1Char(' '),Qt::SkipEmptyParts);
+        const QString base=parts.isEmpty()?QString():parts.last();
+        for(QAbstractButton* button:colors_buttongroup->buttons()){
+            const QString text=buttonTagText(button);
+            if(!text.isEmpty()&&(text==first||text==base)){
+                button->setChecked(true);
+                break;
+            }
+        }
+        if(parts.size()>1)
+            for(QAbstractButton* shade:m_shadeButtons)
+                if(buttonTagText(shade)==parts.first())
+                    shade->setChecked(true);
+    }
     refreshColorQueue();
     adjustSize();
     clampToScreen();

@@ -304,6 +304,12 @@ private:
     /// A press that lands inside one of the menus (the preview is click-through, so
     /// those arrive at the button).
     void handleMenuPress(const QPoint& global, bool right);
+    /// Pinned menu: hold the left button on an entry that opens a level below ->
+    /// preview that level; release on one of its entries -> pick it, close the
+    /// level below and keep the pinned menu.
+    void handleEntryPress(SecondaryMenu* menu, const QString& id);
+    void handleEntryDrag(SecondaryMenu* menu, const QString& id, const QPoint& global);
+    void handleEntryRelease(SecondaryMenu* menu, const QString& id, const QPoint& global);
     /**
      * @brief A right press on an entry of any menu level.
      *
@@ -430,6 +436,10 @@ private:
     /// position must not toggle it a second time (right press + release on one
     /// entry is one click, not two).
     QString m_rightPressedId;
+    QString m_swallowEntryId;
+    SecondaryMenu* m_entryDragMenu = nullptr;
+    QString m_entryDragId;
+    bool m_entryDragHadChild = false;
     /// True while the open menus belong to a held *left* button. A right click is
     /// then part of that gesture; a right-drag (no left button) is opened and
     /// finished by the right button alone, and its release still pins.
