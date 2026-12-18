@@ -160,6 +160,58 @@ void applyTagDecorations(){
 }
 
 
+namespace {
+QString wikiProxyFromConfigFile()
+{
+    QFile f(QStringLiteral("./config.json"));
+    if(!f.open(QFile::ReadOnly | QFile::Text))
+        return {};
+    const QByteArray data=f.readAll();
+    f.close();
+    QJsonParseError error;
+    const QJsonDocument doc=QJsonDocument::fromJson(data,&error);
+    if(error.error!=QJsonParseError::NoError||!doc.isObject())
+        return {};
+    return doc.object().value(QStringLiteral("wikiProxy")).toString().trimmed();
+}
+} // namespace
+
+QString configuredWikiProxy()
+{
+    const QString memory=wikiSettings.proxy.trimmed();
+    if(!memory.isEmpty())
+        return memory;
+    const QString stored=wikiProxyFromConfigFile();
+    if(!stored.isEmpty()){
+        wikiSettings.proxy=stored;
+        return stored;
+    }
+    return {};
+}
+
+QString rememberDetectedWikiProxy(const QString& detected)
+{
+    const QString existing=configuredWikiProxy();
+    if(!existing.isEmpty())
+        return existing;
+    const QString value=detected.trimmed();
+    if(value.isEmpty())
+        return {};
+    auto apply=[value]{
+        if(wikiSettings.proxy.trimmed().isEmpty())
+            wikiSettings.proxy=value;
+        save_config();
+    };
+    if(QCoreApplication::instance()
+        &&QThread::currentThread()!=QCoreApplication::instance()->thread()){
+        // persist on the GUI thread so it serialises with every other save_config().
+        QMetaObject::invokeMethod(QCoreApplication::instance(),apply,Qt::QueuedConnection);
+    }else{
+        apply();
+    }
+    return value;
+}
+
 int load_config(){
     QFile f("./config.json");
     QJsonObject configObj;
@@ -191,13 +243,17 @@ int load_config(){
         if(configObj.contains("nsfwMode"))
             nsfwMode = configObj.value("nsfwMode").toInt();
 
-        QJsonValue ifautoMergeV= configObj.value("autoMergeTags");
-        if(ifautoMergeV.isBool())
-            autoMerge = ifautoMergeV.toBool();
-
-        // Missing key = a new user: normalisation is on by default.
-        if(configObj.contains("normalizeTags"))
-            normalizeTags = configObj.value("normalizeTags").toBool(true);
+        // Merge strength 0-3. A config written before the slider stored a
+        // boolean `autoMergeTags`: false was "off" (level 0) and true the
+        // former default (level 2).
+        if(configObj.contains("mergeLevel")&&configObj.value("mergeLevel").isDouble()){
+            mergeLevel=qBound(0,configObj.value("mergeLevel").toInt(2),3);
+        }else{
+            QJsonValue ifautoMergeV= configObj.value("autoMergeTags");
+            if(ifautoMergeV.isBool())
+                mergeLevel=ifautoMergeV.toBool()?2:0;
+        }
+        setTagTextNormalization(true);
 
         QJsonValue autoSaveSecV = configObj.value("autoSaveSecs");
         if(autoSaveSecV.isDouble())
@@ -308,8 +364,7 @@ int save_config() {
     QJsonDocument doc;
     QJsonObject configObj;
 
-    configObj.insert("autoMergeTags", autoMerge);
-    configObj.insert("normalizeTags", normalizeTags);
+    configObj.insert("mergeLevel", mergeLevel);
     configObj.insert("autoSaveSecs", autoSaveSec);
 
     configObj.insert("defaultPath", defaultPath);

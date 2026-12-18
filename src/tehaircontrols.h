@@ -503,16 +503,11 @@ struct hair_and_eyes_color_list : public teTagListControl{
             refreshExtraButtons(edited_tag);
             if(!edited_tag||edited_tag->retired||m_merging)
                 return;
-            // Same rule as absorb(): in a multi-person picture a streak or a
-            // gradient may belong to a different person, so an *edit* must not
-            // start an automatic merge either. Without this, switching "streaked"
-            // off and on again merged "white streaks" into "black hair" while
-            // adding the same tag by hand correctly did not.
-            if(isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr))
+            // Hair and eyes merge freely in single-person mode from level 2;
+            // level 3 lifts the multi-person restriction as well.
+            if(!MergeSwitch||mergeLevel<2)
                 return;
-            // The global switch governs this path too: an edit is not a request to
-            // merge, and `absorb()` already honours the switch.
-            if(!autoMerge||!MergeSwitch)
+            if(mergeLevel<3&&isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr))
                 return;
             const HairKind still_valid = classify_tag(edited_tag);
             if(!mergeKindAllowed(edited_tag,still_valid))
@@ -542,7 +537,14 @@ struct hair_and_eyes_color_list : public teTagListControl{
         virtual void tagEdit(teTagWidgetBase*tag,teWordWidgetBase*word)override{
             if(!tag||!tag->core)
                 return;
-            if(std::shared_ptr<teTag>core =tag->core; core&&(classify_tag(core)==HairKind::StreakHair||classify_tag(core)==HairKind::GradientHair)){
+            // A merged streak ("yellow hair with blue streaks") has no palette
+            // form (a base colour plus several streak colours in one queue),
+            // so it is edited in place. A gradient phrase ("green to aqua
+            // gradient hair") is exactly the palette's colour queue and opens
+            // the add widget like a plain hair colour; only the old
+            // "hair gradient from ..." wording has no queue form.
+            if(std::shared_ptr<teTag>core =tag->core; core&&(classify_tag(core)==HairKind::StreakHair
+                ||(classify_tag(core)==HairKind::GradientHair&&core->contains(qsl("from"))))){
                 int maxsize=0;
                 editingTag=tag;
                 QString tagtext="";
@@ -662,12 +664,12 @@ struct hair_and_eyes_color_list : public teTagListControl{
             }
         }
         bool absorb(std::shared_ptr<teTag> in_tag){
-            if(!autoMerge||!MergeSwitch)
+            if(mergeLevel<2||!MergeSwitch)
                 return false;
-            // Multi-person pictures (girl+boy+other > 1) do not automatically merge gradients/highlights: two gradients or
-            // The two highlights may belong to different people. When you need to merge, use the merge with the right button of the list
-            // (Tab / Shift+M) Manual merge.
-            if(isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr))
+            // Multi-person pictures (girl+boy+other > 1) do not automatically merge gradients/highlights until
+            // level 3: two gradients or two highlights may belong to different people. Manual merge (Tab /
+            // Shift+M) stays available at every level.
+            if(mergeLevel<3&&isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr))
                 return false;
             // A merge edits the surviving tag, which re-enters this control
             // through its edit signals. Without this guard the nested call can
@@ -1146,8 +1148,8 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         if(!filter(tag))
             return TagHandling::NotMine;
         // A second "ponytail"/"twintails" tag is merged into the one already
-        // there instead of being linked twice.
-        if(autoMerge&&MergeSwitch&&absorb(tag)){
+        // there instead of being linked twice (level 1 implicit merge).
+        if(mergeLevel>=1&&MergeSwitch&&absorb(tag)){
             if(taglistwidget)
                 taglistwidget->retire(tag);
             return TagHandling::Consumed;
@@ -1325,8 +1327,9 @@ struct HairLength_Buttongroup : public teTagButtonGroup {
         }
         if(!filter(tag))
             return TagHandling::NotMine;
-        // very long hair / long hair is not automatically merged when there are multiple people (unbind, see multiTagMode()).
-        if(autoMerge&&MergeSwitch&&!multiTagMode())
+        // very long hair / long hair merges at level 1; in multi-person mode
+        // the buttons still stay independent until level 3.
+        if(mergeLevel>=1&&MergeSwitch&&(mergeLevel>=3||!multiTagMode()))
             absorbLongHair(tag);
         if(tag->retired){
             if(taglistwidget)

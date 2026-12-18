@@ -30,6 +30,9 @@
 // thing the user wants to write, and "long sleeves" / "detached sleeves" /
 // "purple sleeves" capture as its family (§2.11).
 inline QStringList headClothesTypes{
+    // Capture-only generic word: "asymmetrical headwear" merges like the other
+    // generic garment words (level 3, or manually).
+    qsl("headwear"),
     qsl("hat"),qsl("beret"),qsl("witch hat"),qsl("mob cap"),qsl("baseball cap"),
     qsl("peaked cap"),qsl("top hat"),qsl("santa hat"),qsl("tokin hat"),qsl("sun hat"),
     qsl("beanie"),qsl("nurse cap"),qsl("straw hat"),qsl("newsboy cap"),qsl("sailor hat"),
@@ -226,18 +229,114 @@ inline QStringList accessoryClothesTypes{
     qsl("clothing cutout")
 };
 
+/// Standalone tags the modifier buttons compose to when no garment type is
+/// selected: "torn" -> "torn clothes", "ribbon-trimmed" -> "ribbon trim".
+/// `naked` and `pleated` have no Danbooru tag of their own, so they keep
+/// their word (an odd tag is still what the user asked to add); `side slit` /
+/// `sleeveless` / `crotchless` / `double-breasted` already are their own tag.
+inline const QHash<QString,QString>& clothesStandaloneModifierForms()
+{
+    static const QHash<QString,QString> forms{
+        {qsl("torn"),qsl("torn clothes")},
+        {qsl("frilled"),qsl("frills")},
+        {qsl("fishnet"),qsl("fishnets")},
+        {qsl("plaid"),qsl("plaid clothes")},
+        {qsl("striped"),qsl("striped clothes")},
+        {qsl("gradient"),qsl("gradient clothes")},
+        {qsl("open"),qsl("open clothes")},
+        {qsl("unworn"),qsl("unworn clothes")},
+        {qsl("see-through"),qsl("see-through clothes")},
+        {qsl("wet"),qsl("wet clothes")},
+        {qsl("backless"),qsl("backless outfit")},
+        {qsl("fur-trimmed"),qsl("fur trim")},
+        {qsl("lace-trimmed"),qsl("lace trim")},
+        {qsl("ribbon-trimmed"),qsl("ribbon trim")},
+        {qsl("gold-trimmed"),qsl("gold trim")},
+        {qsl("naked"),qsl("naked")},
+        {qsl("pleated"),qsl("pleated")},
+        {qsl("sleeveless"),qsl("sleeveless")},
+        {qsl("crotchless"),qsl("crotchless")},
+        {qsl("double-breasted"),qsl("double-breasted")},
+        {qsl("side slit"),qsl("side slit")},
+    };
+    return forms;
+}
+
+/// Standalone modifier tags registered as garment types. The `clothes` and
+/// `outfit` forms ("plaid clothes", "torn clothes", "backless outfit") already
+/// fall under the generic `clothes` capture and keep that merge behaviour;
+/// these are the ones whose last word was no known type before. `striped` /
+/// `gradient` are the coloured queue's own head words ("blue and white
+/// striped", "black gradient"), which otherwise ended in no known type.
+inline QStringList standaloneClothesTypes{
+    qsl("frills"),qsl("fishnets"),qsl("backless outfit"),
+    qsl("fur trim"),qsl("lace trim"),qsl("ribbon trim"),qsl("gold trim"),
+    qsl("sleeveless"),qsl("crotchless"),qsl("double-breasted"),qsl("side slit"),
+    qsl("striped"),qsl("gradient")
+};
+
 /// Every word the clothes editor recognises as a garment type.
 inline QStringList allClothesTypes = []{
     QStringList types;
     for(const QStringList* group : {&headClothesTypes,&upperBodyClothesTypes,
                                     &lowerBodyClothesTypes,&legwearClothesTypes,
                                     &feetClothesTypes,&fullBodyClothesTypes,
-                                    &traditionalClothesTypes,&accessoryClothesTypes})
+                                    &traditionalClothesTypes,&accessoryClothesTypes,
+                                    &standaloneClothesTypes})
         types.append(*group);
     // A word may sit in two areas (tabi, swim briefs): one type is enough.
     types.removeDuplicates();
     return types;
 }();
+
+/// Generic garment words that name a whole family instead of one piece:
+/// "plaid clothes", "asymmetrical legwear". Merging one into a concrete
+/// garment carries its modifiers along ("plaid clothes" + "plaid skirt" ->
+/// "plaid skirt", "asymmetrical legwear" + "white thighhighs" -> "white
+/// asymmetrical thighhighs"). Auto merge only enables this at level 3;
+/// everywhere else the user merges them manually (Tab / right-click).
+inline const QStringList& genericGarmentWords()
+{
+    static const QStringList words{qsl("clothes"),qsl("headwear"),qsl("footwear"),qsl("legwear")};
+    return words;
+}
+
+inline bool isGenericGarmentWord(const QString& type)
+{
+    return genericGarmentWords().contains(type);
+}
+
+/// Every word the clothes editor accepts as a garment (or generic garment family).
+inline bool isKnownClothesType(const QString& type)
+{
+    return allClothesTypes.contains(type)||isGenericGarmentWord(type);
+}
+
+/// The concrete garment family a generic word stands for, or nullptr.
+inline const QStringList* genericGarmentFamily(const QString& generic)
+{
+    if(generic==qsl("clothes"))
+        return &allClothesTypes;
+    if(generic==qsl("headwear"))
+        return &headClothesTypes;
+    if(generic==qsl("footwear"))
+        return &feetClothesTypes;
+    if(generic==qsl("legwear"))
+        return &legwearClothesTypes;
+    return nullptr;
+}
+
+/// True when `generic` is a generic family word and `specific` names a
+/// concrete garment of that family (another generic word does not count).
+inline bool genericGarmentAccepts(const QString& generic,const QString& specific)
+{
+    const QStringList* family=genericGarmentFamily(generic);
+    if(!family)
+        return false;
+    if(specific==generic)
+        return true;
+    return family->contains(specific)&&!isGenericGarmentWord(specific);
+}
 
 /**
  * @brief How a type is spelled inside a tag: one word, or one word per part.
@@ -268,6 +367,8 @@ inline QStringList clothesTypeWords(const QString& type)
 inline QHash<QString,QSet<QString>> genericClothesTypes{
     {qsl("underwear"),{qsl("panties")}},
     {qsl("footwear"),{qsl("shoes"),qsl("boots")}},
+    {qsl("animal ears"),{qsl("cat ears"),qsl("rabbit ears"),qsl("fox ears"),
+                         qsl("dog ears"),qsl("wolf ears"),qsl("horse ears")}},
 };
 
 /**
@@ -330,6 +431,10 @@ inline bool sameClothesType(const QString& a,const QString& b){
         return true;
     if(clothesTypeIsA(a,b)||clothesTypeIsA(b,a))
         return true;
+    if(isGenericGarmentWord(a)&&genericGarmentAccepts(a,b))
+        return true;
+    if(isGenericGarmentWord(b)&&genericGarmentAccepts(b,a))
+        return true;
     for(auto it=genericClothesTypes.constBegin();it!=genericClothesTypes.constEnd();++it){
         if(it.key()==a&&it.value().contains(b))
             return true;
@@ -341,7 +446,7 @@ inline bool sameClothesType(const QString& a,const QString& b){
 
 /// True when `type` is one of the generic words (which never survive a merge).
 inline bool isGenericClothesType(const QString& type){
-    return genericClothesTypes.contains(type);
+    return genericClothesTypes.contains(type)||isGenericGarmentWord(type);
 }
 inline std::multimap<QString, QString> prefix_back{
     {qsl("dress"),qsl("wedding")},
@@ -363,6 +468,7 @@ inline std::multimap<QString, QString> prefix_back{
 };
 inline std::multimap<QString, QString> prefix_front{
     {qsl(""),qsl("torn")},
+    {qsl(""),qsl("plaid")},
     {qsl(""),qsl("detached")},
     {qsl(""),qsl("unworn")},
     {qsl(""),qsl("short")},
@@ -532,6 +638,12 @@ inline QString clothesTypeSuffix(const teTag& tag)
         if (text == candidate || text.endsWith(QLatin1Char(' ') + candidate))
             best = candidate;
     }
+    for (const QString& candidate : genericGarmentWords()) {
+        if (candidate.size() <= best.size())
+            continue;
+        if (text == candidate || text.endsWith(QLatin1Char(' ') + candidate))
+            best = candidate;
+    }
     return best.isEmpty() ? tag.words.back()->text : best;
 }
 
@@ -647,7 +759,10 @@ inline ClothesParts clothesParse(const teTag& tag)
         case ClothesRole::Adjective:
         case ClothesRole::Type:           bucket = &parts.adjectives; break;
         }
-        if (bucket && !bucket->contains(text))
+        // The colour bucket is one phrase: repeated colours and their
+        // connectors ("pink to aqua to pink gradient") are significant and must
+        // not be deduplicated like the modifier buckets.
+        if (bucket && (bucket == &parts.colors || !bucket->contains(text)))
             bucket->append(text);
     }
     return parts;
@@ -659,7 +774,12 @@ inline QStringList clothesCanonicalWords(const ClothesParts& parts)
     QStringList words;
     words.reserve(parts.colors.size()+parts.front.size()
                   +parts.adjectives.size()+parts.back.size()+1);
-    for (const QStringList* bucket : {&parts.colors,&parts.front,&parts.adjectives,&parts.back})
+    // The colour phrase is one run: repeated colours and connectors belong to
+    // it ("pink to aqua to pink gradient"), so it is appended verbatim instead
+    // of being deduplicated like the modifiers.
+    for (const QString& text : parts.colors)
+        words.append(text);
+    for (const QStringList* bucket : {&parts.front,&parts.adjectives,&parts.back})
         for (const QString& text : *bucket)
             if (!words.contains(text))
                 words.append(text);
@@ -915,6 +1035,97 @@ inline bool clothesTagIsBare(const teTag& tag)
     return clothesDescribe(tag).bare;
 }
 
+/**
+ * @brief A generic garment word carrying modifiers ("plaid clothes",
+ *        "asymmetrical legwear").
+ */
+inline bool clothesIsModifiedGeneric(const teTag& tag)
+{
+    const QString type=clothesTypeSuffix(tag);
+    if(!isGenericGarmentWord(type))
+        return false;
+    const ClothesParts parts=clothesParse(tag);
+    return !(parts.colors.isEmpty()&&parts.front.isEmpty()
+             &&parts.adjectives.isEmpty()&&parts.back.isEmpty());
+}
+
+/**
+ * @brief A modified generic of the families only auto-merged at level 3.
+ *
+ * "asymmetrical legwear" + "white thighhighs" invents "white asymmetrical
+ * thighhighs", which is only allowed at level 3 (or manually). "plaid clothes"
+ * is different: it merges from level 1 on, and only with a garment that
+ * already carries the modifier (see clothesGenericClothesAccepts()).
+ */
+inline bool clothesIsLevel3Generic(const teTag& tag)
+{
+    const QString type=clothesTypeSuffix(tag);
+    if(type!=qsl("headwear")&&type!=qsl("footwear")&&type!=qsl("legwear"))
+        return false;
+    return clothesIsModifiedGeneric(tag);
+}
+
+/// Modifier words of a "<modifier> clothes" tag (everything except the type).
+inline QStringList clothesGenericClothesModifiers(const teTag& tag)
+{
+    const ClothesParts parts=clothesParse(tag);
+    QStringList words;
+    for(const QStringList* bucket : {&parts.colors,&parts.front,&parts.adjectives,&parts.back})
+        for(const QString& word : *bucket)
+            if(!words.contains(word))
+                words.append(word);
+    return words;
+}
+
+/**
+ * @brief May `genericClothes` ("plaid clothes") merge into `garment`?
+ *
+ * Level 1 rule: only a garment that already contains the modifier ("plaid
+ * clothes" + "plaid skirt" -> "plaid skirt"). A plain "white skirt" does not
+ * carry `plaid`, so the two stay apart at every level.
+ */
+inline bool clothesGenericClothesAccepts(const teTag& genericClothes,const teTag& garment)
+{
+    if(clothesTypeSuffix(genericClothes)!=qsl("clothes")
+       ||clothesTypeSuffix(garment)==qsl("clothes"))
+        return false;
+    const QStringList modifiers=clothesGenericClothesModifiers(genericClothes);
+    if(modifiers.isEmpty())
+        return false;
+    const QStringList garmentWords=clothesCanonicalWords(clothesParse(garment));
+    for(const QString& word : modifiers)
+        if(!garmentWords.contains(word))
+            return false;
+    return true;
+}
+
+/// True when the pair is a "<modifier> clothes" tag and a garment carrying
+/// the same modifier. Such a merge only drops the generic word, so it is safe
+/// in multi-person pictures too (like complete inclusion).
+inline bool clothesGenericClothesMatch(const teTag& a,const teTag& b)
+{
+    return clothesGenericClothesAccepts(a,b)||clothesGenericClothesAccepts(b,a);
+}
+
+/**
+ * @brief Level 1 rule: the merged tag must be one of the two existing tags.
+ *
+ * Level 1 only lets Danbooru-inferable merges through: "skirt" gives way to
+ * "pleated skirt", "white skirt" absorbs "skirt", but "white skirt" and
+ * "pleated skirt" stay apart because "white pleated skirt" is not a Danbooru
+ * standard tag. That is exactly "the merge result spells one of the inputs",
+ * so the surviving tag is a real tag and the absorbed one is implied by it.
+ * Pure, so the rule can be asserted without opening a window.
+ */
+inline bool clothesLevel1MergeSafe(const teTag& target,const teTag& incoming,
+                                   const QStringList& mergedWords)
+{
+    const QString merged=mergedWords.join(QLatin1Char(' '));
+    const QString targetText=clothesCanonicalWords(clothesParse(target)).join(QLatin1Char(' '));
+    const QString incomingText=clothesCanonicalWords(clothesParse(incoming)).join(QLatin1Char(' '));
+    return merged==targetText||merged==incomingText;
+}
+
 /// This tag only has type + color/vocabulary modifiers, no unclear words. Pure.
 inline bool clothesTagIsDescriptive(const teTag& tag)
 {
@@ -1062,7 +1273,18 @@ struct ClothesList : public teTagListControl {
             return false;
         if(clothesIsFalseFriend(*in_tag))
             return false;
-        return allClothesTypes.contains(clothesTypeSuffix(*in_tag));
+        const QString type=clothesTypeSuffix(*in_tag);
+        if(type==qsl("clothes")){
+            // Only "<modifier> clothes" is a generic garment ("plaid clothes").
+            // A bare "clothes" is not claimed; the standalone forms the dialog
+            // composes ("torn clothes", "striped clothes", ...) are registered
+            // types of their own and reach the isKnownClothesType() branch.
+            const QString text=static_cast<QString>(*in_tag);
+            if(text==qsl("clothes"))
+                return false;
+            return true;
+        }
+        return isKnownClothesType(type);
     }
 
     /**
@@ -1168,9 +1390,9 @@ struct ClothesList : public teTagListControl {
     bool absorb(std::shared_ptr<teTag> incoming){
         if(!incoming||incoming->words.isEmpty())
             return false;
-        if(!autoMerge||!MergeSwitch)
+        if(mergeLevel<1||!MergeSwitch)
             return false;
-        if(!allClothesTypes.contains(clothesTypeSuffix(*incoming)))
+        if(!isKnownClothesType(clothesTypeSuffix(*incoming)))
             return false;
         // "no shoes" / "unworn panties" means not worn, absorbed or absorbed will be written
         // Contradictory tag("white no shoes"), rejected in both directions.
@@ -1183,8 +1405,9 @@ struct ClothesList : public teTagListControl {
         // The exception is "completely included": being merged into another included tag is equivalent to deleting a duplicate line.
         // Always do ("white dress" -> "white frilled dress").
         // Single-person pictures don't have these restrictions - similar items of clothing in one picture are the same item.
-        // Manually merging merge (Tab / Shift+M) with the right click of the walk list is not subject to this restriction.
-        const bool multiPeople = isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
+        // Level 3 lifts the multi-person restriction too. Manual merge (Tab / Shift+M) is never subject to it.
+        const bool multiPeople = mergeLevel<3
+                && isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
         const QVector<const teTag*> family = multiPeople?clothesFamily(*incoming)
                                                        :QVector<const teTag*>();
         for(const std::shared_ptr<teTag>& target : clothes_order){
@@ -1192,7 +1415,8 @@ struct ClothesList : public teTagListControl {
                 continue;
             if(!linked_tags.count(target))
                 continue;
-            if(multiPeople&&!clothesPairMergeAllowed(family,*target,*incoming))
+            if(multiPeople&&!clothesGenericClothesMatch(*target,*incoming)
+               &&!clothesPairMergeAllowed(family,*target,*incoming))
                 continue;
             if(mergeInto(target,incoming)){
                 const std::shared_ptr<teTag> survivor=target;
@@ -1216,7 +1440,8 @@ struct ClothesList : public teTagListControl {
     void foldMergeableSiblings(std::shared_ptr<teTag> survivor){
         if(!survivor||survivor->retired)
             return;
-        const bool multiPeople=isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
+        const bool multiPeople = mergeLevel<3
+                && isMultiPeople(taglistwidget?taglistwidget->showing_list:nullptr);
         for(int round=0;round<64;++round){
             bool progressed=false;
             const QVector<std::shared_ptr<teTag>> order=clothes_order;
@@ -1225,7 +1450,7 @@ struct ClothesList : public teTagListControl {
                     continue;
                 if(!linked_tags.count(candidate))
                     continue;
-                if(multiPeople){
+                if(multiPeople&&!clothesGenericClothesMatch(*survivor,*candidate)){
                     const QVector<const teTag*> family=clothesFamily(*candidate);
                     if(!clothesPairMergeAllowed(family,*survivor,*candidate))
                         continue;
@@ -1271,7 +1496,7 @@ struct ClothesList : public teTagListControl {
      * @brief Merges `incoming` into the specified `target`.
      *
      * The actual merging step of absorb(). `manual` = User explicit request (list right-click merge /
-     * Tab / Shift+M): no longer check autoMerge / MergeSwitch and mergeSuppressed;
+     * Tab / Shift+M): no longer checks mergeLevel / MergeSwitch and mergeSuppressed;
      * markMerged is executed as usual, and the undo can still be restored in one step.
      */
     bool mergeInto(std::shared_ptr<teTag> target,std::shared_ptr<teTag> incoming,bool manual=false){
@@ -1286,8 +1511,6 @@ struct ClothesList : public teTagListControl {
             return false;
         if(!clothesTypesCompatible(*target,*incoming))
             return false;
-        if(!manual&&!mergeAllowed(*target,*incoming))
-            return false;
         // The words containing: incoming in the forward direction are already in target, and clothesMergedWords() returns
         // target itself word order. For reverse inclusion (the short one is linked first), the longer one is used directly.
         // canonical word order - otherwise the two types of overlapping spellings will produce duplicate words.
@@ -1295,6 +1518,29 @@ struct ClothesList : public teTagListControl {
                 && !clothesTagContains(*target,*incoming)
                 ? clothesCanonicalWords(clothesParse(*incoming))
                 : clothesMergedWords(parts,*incoming);
+        if(!manual){
+            if(mergeLevel<1)
+                return false;
+            // "<modifier> clothes" merges from level 1 on, but only into a
+            // garment that already carries the modifier ("plaid clothes" +
+            // "plaid skirt" -> "plaid skirt").
+            const bool targetClothes=clothesTypeSuffix(*target)==qsl("clothes");
+            const bool incomingClothes=clothesTypeSuffix(*incoming)==qsl("clothes");
+            if(targetClothes||incomingClothes){
+                const teTag& genericTag=targetClothes?*target:*incoming;
+                const teTag& garment=targetClothes?*incoming:*target;
+                if(!clothesGenericClothesAccepts(genericTag,garment))
+                    return false;
+            }
+            // "asymmetrical legwear" / "xxx headwear" / "xxx footwear" invent a
+            // combined tag, so they only auto-merge at level 3.
+            if(mergeLevel<3&&(clothesIsLevel3Generic(*target)||clothesIsLevel3Generic(*incoming)))
+                return false;
+            if(mergeLevel==1&&!clothesLevel1MergeSafe(*target,*incoming,words))
+                return false;
+            if(!mergeAllowed(*target,*incoming))
+                return false;
+        }
         markMerged(*target,*incoming);
         incoming->retired=true;
         writeWords(target,words);

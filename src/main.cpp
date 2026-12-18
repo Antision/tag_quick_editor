@@ -52,6 +52,8 @@ int main(int argc, char *argv[])
     // period in it ("ssss.gridman", ". .", "...") is a tag.
     setTagLookup([](const QString& text) { return isKnownTagText(text); });
     load_config();
+    // Caption text normalisation is always on (merge level 0).
+    setTagTextNormalization(true);
     // The deduplication window (common/dedup) no longer directly adjusts the audio layer of a certain program: connect the shared prompt sound here,
     // The four regulations are the same as gi (single pair / batch / error / none removed).
     dedupenv::setSoundHandler([](DedupSound sound) {

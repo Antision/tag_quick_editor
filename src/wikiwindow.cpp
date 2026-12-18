@@ -1015,7 +1015,7 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     danbooruRow->addWidget(m_apiKey,2);
     cacheForm->addRow(danbooruRow);
     m_proxy=new QLineEdit(cacheGroup);
-    m_proxy->setPlaceholderText(QStringLiteral("http://host:port  (empty = system proxy)"));
+    m_proxy->setPlaceholderText(QStringLiteral("http://host:port  (empty = direct connection)"));
     cacheForm->addRow(QStringLiteral("Proxy"),m_proxy);
     auto* authHint=new QLabel(
         QStringLiteral("No login or browser cookies are needed for public Danbooru reads. "

@@ -38,6 +38,7 @@ SOURCES += \
     src/litemessage.cpp \
     src/picturepathpreview.cpp \
     src/linkgeometry.cpp \
+    src/mergelevelslider.cpp \
     src/mergefileops.cpp \
     src/mergepairwindow.cpp \
     src/mergeplan.cpp \
@@ -88,6 +89,7 @@ HEADERS += \
     src/ctag.h \
     src/litemessage.h \
     src/linkgeometry.h \
+    src/mergelevelslider.h \
     src/mergefileops.h \
     src/mergepairwindow.h \
     src/mergeplan.h \

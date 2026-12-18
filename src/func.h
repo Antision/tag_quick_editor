@@ -94,6 +94,17 @@ QWidget* makeRowSeparator(QWidget* parent = nullptr);
 int load_config();
 
 int save_config();
+
+/// The tag wiki proxy currently in effect: the in-memory setting when set,
+/// otherwise the `wikiProxy` value in config.json (adopting it into memory).
+/// Empty means no proxy is configured, so requests go direct.
+QString configuredWikiProxy();
+
+/// Remembers a proxy discovered by scanning local ports. It is written to
+/// config.json as `wikiProxy` and to wikiSettings only when no proxy is
+/// configured yet; an already recorded proxy always wins. Returns the proxy
+/// in effect afterwards.
+QString rememberDetectedWikiProxy(const QString& detected);
 class teTag;
 std::string joinTag(const teTag& tag);
 

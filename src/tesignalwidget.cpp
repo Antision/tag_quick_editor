@@ -598,6 +598,15 @@ void colorsWidget::sendString(bool ifadd){
             }
         }
     }
+    // Is a garment type chosen (a plain button or a menu spelling)? Without
+    // one, the modifier buttons compose their standalone tag ("ribbon trim").
+    bool hasType = !m_composedType.isEmpty();
+    if(!hasType&&shared_group)
+        for(QAbstractButton* button:shared_group->buttons())
+            if(button->isChecked()){
+                hasType=true;
+                break;
+            }
     int objectLayoutListSize = objectLayoutList.count();
     // Where the words go that no button of this dialog stands for (what the
     // tag had beyond the buttons: "short", "sleeveless", ...). For a dialog
@@ -648,10 +657,16 @@ void colorsWidget::sendString(bool ifadd){
                     // its button stays lit only to keep the colour queue open.
                     // With an empty queue there is no phrase, so the word still
                     // has to come from the button.
+                    QString word=buttonTagText(b);
                     if(multiColorActive()&&!m_colorQueue.isEmpty()
-                        &&buttonTagText(b)==m_multiColorTrigger)
+                        &&word==m_multiColorTrigger)
                         continue;
-                    sendData+=buttonTagText(b)+' ';
+                    if(!hasType){
+                        const auto standalone=m_standaloneModifiers.constFind(word);
+                        if(standalone!=m_standaloneModifiers.constEnd())
+                            word=standalone.value();
+                    }
+                    sendData+=word+' ';
                 }
             }
         }
@@ -700,6 +715,59 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
         words.reserve(in_tag->words.size());
         for(teWord* word : in_tag->words)
             words.append(word->text);
+        if(!m_standaloneModifiers.isEmpty()){
+            // A standalone tag stands in for its modifier button when the tag
+            // comes back into the dialog ("ribbon trim" -> ribbon-trimmed,
+            // "frills" -> frilled). Collapse it to the button word before the
+            // phrase and word matching, so none of its words leaks into
+            // otherWords as a leftover.
+            QVector<QPair<QStringList,QString>> multiWord;
+            for(auto it=m_standaloneModifiers.constBegin();
+                it!=m_standaloneModifiers.constEnd();++it){
+                const QStringList tokens=it.value().split(QLatin1Char(' '),Qt::SkipEmptyParts);
+                if(tokens.size()>1)
+                    multiWord.append({tokens,it.key()});
+            }
+            std::sort(multiWord.begin(),multiWord.end(),
+                      [](const auto& a,const auto& b){ return a.first.size()>b.first.size(); });
+            QStringList collapsed;
+            collapsed.reserve(words.size());
+            for(int i=0;i<words.size();){
+                bool replaced=false;
+                for(auto it=m_standaloneModifiers.constBegin();
+                    it!=m_standaloneModifiers.constEnd();++it){
+                    if(words[i]==it.value()){
+                        collapsed.append(it.key());
+                        ++i;
+                        replaced=true;
+                        break;
+                    }
+                }
+                if(replaced)
+                    continue;
+                for(const auto& form:multiWord){
+                    if(i+form.first.size()>words.size())
+                        continue;
+                    bool match=true;
+                    for(int k=0;k<form.first.size();++k)
+                        if(words[i+k].compare(form.first[k],Qt::CaseInsensitive)!=0){
+                            match=false;
+                            break;
+                        }
+                    if(match){
+                        collapsed.append(form.second);
+                        i+=form.first.size();
+                        replaced=true;
+                        break;
+                    }
+                }
+                if(!replaced){
+                    collapsed.append(words[i]);
+                    ++i;
+                }
+            }
+            words=collapsed;
+        }
         int wordCount = words.count();
         if(extra_buttongroup){
             auto extrabuttonlist = extra_buttongroup->buttons();

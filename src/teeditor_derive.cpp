@@ -137,7 +137,7 @@ bool has_color_conflict(const QStringList& existing, const QStringList& new_colo
 }
 
 
-extern bool autoMerge;
+extern int mergeLevel;
 extern bool MergeSwitch;
 extern QStringList custom_tags;
 extern teCustomControlList* custom_controls;
@@ -905,7 +905,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
         {
             // The two pattern words sit next to each other (they are the two
             // triggers of the colour queue), the rest around them.
-            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("striped"),qsl("gradient"),qsl("fishnet")},false},
+            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("striped"),qsl("gradient"),qsl("fishnet")},false},
             {{qsl("naked"),qsl("open"),qsl("unworn")},false},
             {{qsl("see-through"),qsl("wet"),qsl("backless"),qsl("sleeveless")},false},
             {{qsl("crotchless"),qsl("double-breasted"),qsl("side slit")},false},
@@ -921,6 +921,11 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     // turn the colour column into a queue: "blue and white striped panties",
     // "white to blue gradient pants".
     widget->setMultiColorTriggers({qsl("striped"),qsl("gradient")});
+    // With no garment type chosen, a modifier composes its standalone tag:
+    // [black] + [ribbon-trimmed] -> "black ribbon trim". The modifier column is
+    // also read backwards when editing, so [black] [ribbon trim] lights the
+    // ribbon-trimmed button again.
+    widget->setStandaloneModifiers(clothesStandaloneModifierForms());
     // The modifier column is a little wider than the bare captions ask for: the
     // two-column sections (naked / open / unworn, crotchless / double-breasted /
     // side slit) and the long trims must not squeeze the labels.
@@ -1043,11 +1048,6 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     });
     // §1.13: hovering a tag in the list previews the menu of its type right there.
     new ClothesHoverPreview(this,menuButtons,this);
-
-    addRow({{},{},{new teTagCheckBox({ "torn clothes" }),
-                    new teTagCheckBox({ "fishnets" })}});
-    addRow({{},{},{new teTagCheckBox({ "frills" }),
-                    new teTagCheckBox({ "striped clothes" })}});
 
     // Animal ears are an accessory type (`ears` + its menu, in the add widget);
     // a separate Ears_Buttongroup would claim "X ears" a second time and draw

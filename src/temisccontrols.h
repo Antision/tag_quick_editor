@@ -143,13 +143,10 @@
             }
             if (!filter(tag))
                 return TagHandling::NotMine;
-            // MergeSwitch only, not autoMerge: two counted spellings of one noun
-            // are one fact that this box cannot show twice, so reconciling them is
-            // a correction of a self-contradictory list, not the "these two tags
-            // mean the same thing" merge the Auto Merge setting governs. Leaving
-            // them alone with auto-merge off is what made the control show a count
-            // picked by pointer order.
-            if (MergeSwitch && mergeSameNoun(tag)) {
+            // Level 1 correction: two counted spellings of one noun are one
+            // fact that this box cannot show twice. MergeSwitch still guards
+            // nested rewrites (the merge retires a tag).
+            if (MergeSwitch && mergeLevel >= 1 && mergeSameNoun(tag)) {
                 if (taglistwidget)
                     taglistwidget->retire(tag);
                 return TagHandling::Consumed;
