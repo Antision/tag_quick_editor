@@ -18,10 +18,10 @@ class MainWindow;
 QT_END_NAMESPACE
 
 
-extern bool autoMerge;
-/// "Normalize tags" option (config.json, default on): every loaded caption is
-/// normalised (underscores -> spaces, \( \) unescaped).
-extern bool normalizeTags;
+/// Automatic merge strength (0-3): 0 duplicates only, 1 Danbooru-safe
+/// merges, 2 standard single-person merges, 3 aggressive (multi-person and
+/// generic garment words).
+extern int mergeLevel;
 extern bool MergeSwitch;
 extern int nsfwMode;
 extern int autoSaveSec;
@@ -68,6 +68,7 @@ void refreshWikiTagChips();
 
 class tePictureFileModel;
 class PictureFileCaptionSource;
+class MergeLevelSlider;
 class WindowGlyphButton;
 class teSelectionTagListView;
 class teSelectionTagModel;
@@ -137,6 +138,8 @@ public:
     /// tqe's CaptionSource: turns the path the tag list asks about into the
     /// tePictureFile the picture list already holds (TV-03).
     PictureFileCaptionSource* captionSource=nullptr;
+    /// The 0-3 automatic merge level slider above the picture list.
+    MergeLevelSlider* mergeLevelSlider=nullptr;
     teImageWidget*imageWidget=nullptr;
     bool wikiPostImageActive=false;
     bool wikiImageWasVisible=false;

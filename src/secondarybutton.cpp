@@ -1,6 +1,7 @@
 ﻿#include "secondarybutton.h"
 #include <QTimer>
-extern bool autoMerge;
+extern int mergeLevel;
+extern bool MergeSwitch;
 
 #include "clothesemoji.h"
 #include "tetag.h"
@@ -1115,6 +1116,8 @@ void SecondaryButton::setGenericMergeRule(const QString& generic, const QStringL
 
 void SecondaryButton::mergeGenericTags()
 {
+    if(mergeLevel<1||!MergeSwitch)
+        return;
     if(m_genericMergeRules.isEmpty() || m_mergingGeneric || m_compose || m_palette)
         return;
     if(!taglistwidget || !taglistwidget->showing_list)
@@ -1161,6 +1164,9 @@ void SecondaryButton::refreshState()
 
 void SecondaryButton::mergePureSecondaryParents()
 {
+    // Level 1 implicit rule: a pure parent gives way to its child.
+    if(mergeLevel<1||!MergeSwitch)
+        return;
     // The add widget composes one tag and owns it: nothing here may rewrite the
     // list behind its back.
     if (!taglistwidget || !taglistwidget->showing_list || m_compose || m_palette)
@@ -1230,7 +1236,7 @@ bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
         return false;
     // Auto merge normalises the spelling as soon as the tag is captured, so the
     // list ends up with the menu's :D while the tagger wrote :d.
-    if (autoMerge && taglistwidget && taglistwidget->showing_list) {
+    if (mergeLevel>=1 && taglistwidget && taglistwidget->showing_list) {
         QTimer::singleShot(0, const_cast<SecondaryButton*>(this),
                            [this, text, canonical] {
             if (!taglistwidget || !taglistwidget->showing_list)

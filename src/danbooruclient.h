@@ -8,12 +8,16 @@
  *  - a recognisable User-Agent (`tag-quick-editor/<version> (by danbooru user
  *    <id>)`, never a browser UA);
  *  - at most two concurrent requests and at least 300 ms between starts;
- *  - a 15 s transfer timeout and challenge-page detection.
+ *  - a 15 s transfer timeout and challenge-page detection;
+ *  - the proxy configured for the tag wiki when one is set, otherwise a direct
+ *    connection (most users reach Danbooru without a proxy); a failed proxy
+ *    request is retried once directly.
  */
 
 #include <QByteArray>
 #include <QElapsedTimer>
 #include <QList>
+#include <QNetworkProxy>
 #include <QObject>
 #include <QPair>
 #include <QQueue>
@@ -24,6 +28,14 @@
 
 class QNetworkAccessManager;
 class QNetworkReply;
+
+/// Parses a proxy setting ("http://host:port", "socks5://host:port", "host:port").
+/// Empty or invalid text yields QNetworkProxy::NoProxy (a direct connection).
+QNetworkProxy networkProxyFromText(const QString& text);
+
+/// Probes common local proxy ports; returns "http://127.0.0.1:<port>" for the
+/// first listening one, or an empty string when none answers.
+QString scanLocalProxyPort();
 
 class DanbooruClient : public QObject
 {
@@ -49,9 +61,11 @@ private:
     void enqueue(Task task);
     void pump();
     void applyProxy();
+    QNetworkReply* sendRequest(const Task& task,bool viaProxy);
     void finish(QNetworkReply* reply,const Callback& callback);
 
     QNetworkAccessManager* m_nam=nullptr;
+    QNetworkAccessManager* m_proxyNam=nullptr;
     QQueue<Task> m_queue;
     QElapsedTimer m_lastStart;
     int m_active=0;

@@ -88,6 +88,10 @@ public:
     std::function<bool(const QString&,const QString&)> sameType;
     /// The type word(s) chosen through a SecondaryButton / its menu.
     QString m_composedType;
+    /// Modifier button word -> standalone tag used when no garment type is
+    /// chosen ("ribbon-trimmed" -> "ribbon trim"). Empty in dialogs that do not
+    /// want the behaviour.
+    QHash<QString,QString> m_standaloneModifiers;
     void uncheckAllButtons();
     /// Clears every tick and announces "no tag": the dialog is composing a new one.
     void startNewTag();
@@ -197,6 +201,19 @@ public:
      * instead of replacing it with the button's own word.
      */
     void setTypeFamily(std::function<bool(const QString&,const QString&)> same);
+
+    /**
+     * @brief Modifier word -> standalone tag for a composition without a type.
+     *
+     * With no garment type selected, a modifier composes its own tag instead
+     * of an adjective dangling in front of nothing: [black] + [ribbon-trimmed]
+     * becomes "black ribbon trim". The same map is read backwards when a tag
+     * is loaded for editing, so the modifier button lights up again.
+     */
+    void setStandaloneModifiers(const QHash<QString,QString>& forms)
+    {
+        m_standaloneModifiers = forms;
+    }
 
     /// When section `index` has no checked button but something else was
     /// chosen, `+` composes the tag with `word` instead of leaving the

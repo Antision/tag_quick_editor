@@ -6,7 +6,10 @@
 #include "teeditorcontrol.h"
 #include "tetaglistwidget.h"
 
-extern bool autoMerge;
+/// Automatic merge strength: 0 duplicates only, 1 Danbooru-safe merges,
+/// 2 standard single-person merges, 3 aggressive (multi-person and generic
+/// garment words). Defined in mainwindow.cpp, persisted as `mergeLevel`.
+extern int mergeLevel;
 extern bool MergeSwitch;
 extern QStringList custom_tags;
 extern teCustomControlList* custom_controls;

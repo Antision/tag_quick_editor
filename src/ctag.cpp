@@ -1,6 +1,18 @@
 #include "ctag.h"
+#include "danbooruclient.h"
+#include "func.h"
 #include "task_runner.h"
+#include "wikistore.h"
 #include <QDate>
+#include <QEventLoop>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QNetworkAccessManager>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QUrl>
 #include <algorithm>
 std::vector<ctag> ctags;
 
@@ -244,9 +256,32 @@ void readCSV(stringstream&& ss) {
 }
 namespace {
 
-QByteArray httpGet(const QString& url, int timeoutMs)
+constexpr const char* kHfTreeApi =
+    "https://huggingface.co/api/datasets/HDiffusion/"
+    "historical-danbooru-tag-counts/tree/main";
+constexpr const char* kHfMirrorTreeApi =
+    "https://hf-mirror.com/api/datasets/HDiffusion/"
+    "historical-danbooru-tag-counts/tree/main";
+constexpr const char* kHfDatasetBase =
+    "https://huggingface.co/datasets/HDiffusion/"
+    "historical-danbooru-tag-counts/resolve/main/";
+constexpr const char* kHfMirrorDatasetBase =
+    "https://hf-mirror.com/datasets/HDiffusion/"
+    "historical-danbooru-tag-counts/resolve/main/";
+
+struct HttpResult {
+    QByteArray body;
+    /// True when the server was reached (any HTTP status); false on transport
+    /// failures such as a refused connection or a timeout.
+    bool reachable=false;
+};
+
+HttpResult httpGet(const QString& url,int timeoutMs,const QString& proxyText)
 {
     QNetworkAccessManager manager;
+    // Always set the proxy explicitly: NoProxy is a genuinely direct
+    // connection, independent of any system proxy configuration.
+    manager.setProxy(networkProxyFromText(proxyText));
     QNetworkRequest request{QUrl(url)};   // braces: QUrl(url) would vexing-parse
     // The reply is awaited by a local event loop, so without a timeout a server
     // that accepts the connection and then goes quiet would keep this pool thread
@@ -257,38 +292,49 @@ QByteArray httpGet(const QString& url, int timeoutMs)
     QEventLoop loop;
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
     loop.exec();
-    const QByteArray data = reply->error() == QNetworkReply::NoError
-                                ? reply->readAll() : QByteArray();
+    HttpResult result;
+    const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    result.reachable = reply->error() == QNetworkReply::NoError || status > 0;
+    const QByteArray data = reply->readAll();
+    if (reply->error() == QNetworkReply::NoError)
+        result.body = data;
     reply->deleteLater();
-    return data;
+    return result;
 }
 
-/// Newest `danbooru-YYYY-MM-DD.csv` from the HF repo tree API (empty = failed).
-QString latestDanbooruCsv()
+/// Newest `danbooru-YYYY-MM-DD.csv` in a HF repo tree API response.
+QString latestDanbooruCsv(const QByteArray& data)
 {
-    // hf-mirror first: huggingface.co is not reachable from CN without a proxy.
-    const QStringList apis = {
-        QStringLiteral("https://hf-mirror.com/api/datasets/HDiffusion/"
-                       "historical-danbooru-tag-counts/tree/main"),
-        QStringLiteral("https://huggingface.co/api/datasets/HDiffusion/"
-                       "historical-danbooru-tag-counts/tree/main")};
-    for (const QString& api : apis) {
-        const QJsonDocument doc = QJsonDocument::fromJson(httpGet(api, 20000));
-        if (!doc.isArray())
-            continue;
-        QStringList names;
-        for (const QJsonValue& v : doc.array()) {
-            const QString path =
-                v.toObject().value(QStringLiteral("path")).toString();
-            if (path.startsWith(QStringLiteral("danbooru-"))
-                && path.endsWith(QStringLiteral(".csv")))
-                names.append(path);
-        }
-        std::sort(names.begin(), names.end());   // ISO dates sort correctly
-        if (!names.isEmpty())
-            return names.last();
+    const QJsonDocument doc = QJsonDocument::fromJson(data);
+    if (!doc.isArray())
+        return {};
+    QStringList names;
+    for (const QJsonValue& v : doc.array()) {
+        const QString path =
+            v.toObject().value(QStringLiteral("path")).toString();
+        if (path.startsWith(QStringLiteral("danbooru-"))
+            && path.endsWith(QStringLiteral(".csv")))
+            names.append(path);
     }
-    return QString();
+    std::sort(names.begin(), names.end());   // ISO dates sort correctly
+    return names.isEmpty() ? QString() : names.last();
+}
+
+bool downloadCandidates(const QStringList& candidates,const QString& base,
+                        const QString& proxyText)
+{
+    for (const QString& name : candidates) {
+        if (g_appShuttingDown)
+            return false;
+        const HttpResult result = httpGet(base + name, 60000, proxyText);
+        if (!result.body.isEmpty()) {
+            readCSV(std::stringstream(result.body.toStdString()));
+            return true;
+        }
+        if (!result.reachable)
+            break;   // host unreachable on this route: skip the date probes
+    }
+    return false;
 }
 
 } // namespace
@@ -299,9 +345,58 @@ void download_tags(){
      * Hugging Face - one full danbooru-YYYY-MM-DD.csv per day. The tree API
      * names the newest snapshot; if the API is unreachable, recent dates are
      * probed as a fallback so a stale binary date is never hard-coded here.
+     *
+     * Route order: a proxy already configured for the tag wiki is tried first;
+     * otherwise direct huggingface.co comes first (reachable without a proxy in
+     * most countries) and a local proxy is scanned only after that fails.
+     * hf-mirror directly is the last resort.
      */
+    const QString hfBase = QString::fromLatin1(kHfDatasetBase);
+    const QString mirrorBase = QString::fromLatin1(kHfMirrorDatasetBase);
+
+    QString proxy = configuredWikiProxy();
+    bool proxyResolved = !proxy.isEmpty();
+    const bool proxyFirst = !proxy.isEmpty();
+    auto resolveProxy = [&]() -> QString {
+        if (!proxyResolved) {
+            proxyResolved = true;
+            const QString detected = scanLocalProxyPort();
+            if (!detected.isEmpty()) {
+                telog(QStringLiteral("[tags] local proxy detected: %1").arg(detected));
+                proxy = rememberDetectedWikiProxy(detected);
+            }
+        }
+        return proxy;
+    };
+
+    QString latest;
+    bool proxyApiFailed = false;
+    bool directReachable = true;
+    HttpResult hfTree;
+    if (!proxy.isEmpty() && !g_appShuttingDown) {
+        hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, proxy);
+        latest = latestDanbooruCsv(hfTree.body);
+        proxyApiFailed = latest.isEmpty();
+    }
+    if (latest.isEmpty() && !g_appShuttingDown) {
+        hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, QString());
+        directReachable = hfTree.reachable;
+        latest = latestDanbooruCsv(hfTree.body);
+    }
+    if (latest.isEmpty() && !g_appShuttingDown && !proxyResolved) {
+        const QString p = resolveProxy();
+        if (!p.isEmpty()) {
+            hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, p);
+            latest = latestDanbooruCsv(hfTree.body);
+            proxyApiFailed = latest.isEmpty();
+        }
+    }
+    if (latest.isEmpty() && !g_appShuttingDown) {
+        hfTree = httpGet(QString::fromLatin1(kHfMirrorTreeApi), 20000, QString());
+        latest = latestDanbooruCsv(hfTree.body);
+    }
+
     QStringList candidates;
-    const QString latest = latestDanbooruCsv();
     if (!latest.isEmpty()) {
         candidates << latest;
     } else {
@@ -310,20 +405,27 @@ void download_tags(){
             candidates << QStringLiteral("danbooru-%1.csv")
                               .arg(day.toString(QStringLiteral("yyyy-MM-dd")));
     }
-    const QStringList bases = {
-        QStringLiteral("https://hf-mirror.com/datasets/HDiffusion/"
-                       "historical-danbooru-tag-counts/resolve/main/"),
-        QStringLiteral("https://huggingface.co/datasets/HDiffusion/"
-                       "historical-danbooru-tag-counts/resolve/main/")};
-    for (const QString& name : std::as_const(candidates)) {
-        for (const QString& base : bases) {
-            const QByteArray data = httpGet(base + name, 60000);
-            if (data.isEmpty() || g_appShuttingDown)
-                continue;
-            readCSV(std::stringstream(data.toStdString()));
+    if (g_appShuttingDown)
+        return;
+
+    auto tryProxyDownload = [&]() -> bool {
+        const QString p = resolveProxy();
+        return !p.isEmpty() && !proxyApiFailed
+            && downloadCandidates(candidates, hfBase, p);
+    };
+    if (proxyFirst) {
+        if (tryProxyDownload())
             return;
-        }
+        if (directReachable && downloadCandidates(candidates, hfBase, QString()))
+            return;
+    } else {
+        if (directReachable && downloadCandidates(candidates, hfBase, QString()))
+            return;
+        if (tryProxyDownload())
+            return;
     }
+    if (downloadCandidates(candidates, mirrorBase, QString()))
+        return;
     tewarn(QStringLiteral("failed to download danbooru tags from HF"));
 }
 void load_tags(){

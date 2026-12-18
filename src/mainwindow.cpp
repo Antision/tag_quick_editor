@@ -21,6 +21,7 @@
 #include "logwidget.h"
 #include "imagededuplicatewindow.h"   // common/dedup:Tools -> Image Deduplication
 #include "mergepairwindow.h"          // A/B pairing (MERGE-02/03)
+#include "mergelevelslider.h"         // 0-3 automatic merge level above the picture list
 #include "mergesession.h"             // the tag half of the merge mode (S12)
 #include "mergeplan.h"
 #include "pairstate_math.h"           // PairState, for the compare session
@@ -228,8 +229,7 @@ private:
 };
 } // namespace
 
-bool autoMerge=true;
-bool normalizeTags=true;
+int mergeLevel=2;
 bool MergeSwitch=true;
 int nsfwMode=0;
 int autoSaveSec=20;
@@ -371,12 +371,9 @@ MainWindow::MainWindow(QWidget *parent)
     DWORD style = GetWindowLong(hwnd, GWL_STYLE);
     SetWindowLongPtr(hwnd, GWL_STYLE, style | WS_MAXIMIZEBOX | WS_THICKFRAME | WS_CAPTION);
 
-    connect(ui->actionAuto_Merge_Tags,&QAction::toggled,this,[](bool state){autoMerge=state;});
-    connect(ui->actionNormalize_Tags,&QAction::toggled,this,[](bool state){
-        normalizeTags=state;
-        setTagTextNormalization(state);     // applies to every list loaded from now on
-        save_config();
-    });
+    // Caption text is always normalised now (merge level 0 spells this out;
+    // the old "Normalize tags" toggle is gone).
+    setTagTextNormalization(true);
 
     // Auto save runs on a GUI timer so the tag lists are only read on the GUI
     // thread; saving from a worker thread could crash when the list was closed.
@@ -403,7 +400,22 @@ MainWindow::MainWindow(QWidget *parent)
     splitter = new QSplitter(Qt::Horizontal);
     splitter->setStyleSheet("background-color:transparent");
     splitter->setAttribute(Qt::WA_TranslucentBackground);
-    splitter->addWidget(ui->picturelist);
+    // The picture list sits under the merge level slider in one vertical
+    // column. The column is the splitter's first widget, so the saved splitter
+    // widths still refer to the same three columns.
+    auto* pictureColumn = new QWidget;
+    auto* pictureColumnLayout = new QVBoxLayout(pictureColumn);
+    pictureColumnLayout->setContentsMargins(0,0,0,0);
+    pictureColumnLayout->setSpacing(2);
+    mergeLevelSlider = new MergeLevelSlider(pictureColumn);
+    mergeLevelSlider->setValue(qBound(0,mergeLevel,3));
+    connect(mergeLevelSlider,&QSlider::valueChanged,this,[](int level){
+        mergeLevel=qBound(0,level,3);
+        save_config();
+    });
+    pictureColumnLayout->addWidget(mergeLevelSlider);
+    pictureColumnLayout->addWidget(ui->picturelist,1);
+    splitter->addWidget(pictureColumn);
     splitter->addWidget(ui->tagListTabWidget);
     splitter->addWidget(ui->editorlist);
     if(mainWindowSplitterLength[0]>0){
@@ -892,9 +904,7 @@ MainWindow::MainWindow(QWidget *parent)
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::pagesChanged,connectivityOverlay,&ConnectivityOverlay::schedule);
     connect(editorlistlayoutwidget,&EditorListLayoutWidget::cancelSignal,connectivityOverlay,&ConnectivityOverlay::schedule);
 
-    ui->actionAuto_Merge_Tags->setChecked(autoMerge);
-    ui->actionNormalize_Tags->setChecked(normalizeTags);
-    setTagTextNormalization(normalizeTags);
+    setTagTextNormalization(true);
 
     // Rounded corner cropping of pseudo title bar (menubar): see updateMenuBarMask()
     ui->menuBar->installEventFilter(this);

@@ -34,8 +34,8 @@ struct WikiSettings {
     bool clearCacheOnExit = false;
     QString userId = QStringLiteral("1229128");
     QString apiKey;
-    /// Empty means "use the system proxy"; a user-specific proxy is set in the
-    /// wiki manager instead of assuming one local port for everybody.
+    /// Empty means a direct connection (no proxy is assumed or required by
+    /// default); a proxy used for the wiki can be set in the wiki manager.
     QString proxy;
 };
 

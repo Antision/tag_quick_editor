@@ -411,8 +411,6 @@ font-size:13px;
    <addaction name="actionTag_Wiki"/>
    <addaction name="actionTag_Edit_Popup"/>
     <addaction name="actionNsfw_Mode"/>
-    <addaction name="actionAuto_Merge_Tags"/>
-    <addaction name="actionNormalize_Tags"/>
     <addaction name="actionAuto_Save_State"/>
     <addaction name="actionAbout_Qt"/>
     <addaction name="actionLicense"/>
@@ -507,17 +505,6 @@ font-size:13px;
     <string>NSFW Mode</string>
    </property>
   </action>
-  <action name="actionAuto_Merge_Tags">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="checked">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Auto Merge Tags</string>
-   </property>
-  </action>
   <action name="action">
    <property name="text">
     <string>Clear EditorList(Debug)</string>
@@ -526,20 +513,6 @@ font-size:13px;
   <action name="action_Remove_a_TagList_Layout_Item">
    <property name="text">
     <string>Remove a TagList Layout Item</string>
-   </property>
-  </action>
-  <action name="actionNormalize_Tags">
-   <property name="checkable">
-    <bool>true</bool>
-   </property>
-   <property name="checked">
-    <bool>true</bool>
-   </property>
-   <property name="text">
-    <string>Normalize tags (spaces instead of underscores)</string>
-   </property>
-   <property name="toolTip">
-    <string>When a tag list is loaded: `_` becomes a space and \( \) lose the backslash</string>
    </property>
   </action>
   <action name="actionAuto_Save_State">

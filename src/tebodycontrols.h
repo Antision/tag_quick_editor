@@ -102,10 +102,10 @@ struct Breast_Buttongroup : public teTagButtonGroup {
      */
     bool absorb(std::shared_ptr<teTag> tag)
     {
-        // The mutual merging of general names/dimensions is an "inclusion" relationship (large breasts ⊇ breasts), not
-        // Speculative merging, Auto Merge has to be done even if it is closed - otherwise click [large] will appear
-        // "large breasts" and "breasts" coexist, so you need to write a bare breasts when publishing the picture.
-        if (!MergeSwitch)
+        // The mutual merging of general names/dimensions is level 1's
+        // "Danbooru can infer it back" rule ("large breasts" implies
+        // "breasts"). Only MergeSwitch guards nested rewrites.
+        if (!MergeSwitch || mergeLevel < 1)
             return false;
 
         if (static_cast<QString>(*tag) == qsl("breasts")) {
