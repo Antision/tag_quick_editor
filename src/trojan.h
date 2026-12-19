@@ -10,6 +10,8 @@
 #include <chrono>
 #include <functional>
 
+// Self-contained April Fools easter egg. All behaviour lives in trojan.cpp so
+// the rest of the program stays unaware of it.
 class TROjan final {
 public:
 
@@ -20,9 +22,13 @@ public:
 private:
     using SteadyTime = std::chrono::steady_clock::time_point;
 
-    class EggWindow;      
-    class GlitchWindow;   
-    class TrailOverlay;   
+    class EggWindow;
+    class GlitchWindow;
+    class TrailOverlay;
+    class DesktopVeil;
+    class AttackWindow;
+    class AttackGame;
+    class AchievementToast;
 
     static QJsonObject tinyJsonRead(const QString& path);
     static bool trojanIsFeelingBirthdayToday();
@@ -36,7 +42,7 @@ private:
                                            int defaultIndex);
     static void youDownloadedTheTotallyRealAntivirus(SteadyTime clickedAt);
     static void unleashTheGlitchApocalypse();
-    static void trojanLeavesWithAPoliteTrail();
+    static void startTheDesktopInvasion();
 };
 
-#endif 
+#endif

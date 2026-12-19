@@ -225,6 +225,10 @@
   <file alias="sexual_positions_bondage_ties_menu.ui">../res/secondarymenu/sexual_positions_bondage_ties_menu.ui</file>
 </qresource>
     <qresource prefix="/img">
-        <file alias="trojan.png">../res/img/trojan.png</file>
+        <file alias="trojan1.png">../res/img/trojan1.png</file>
+        <file alias="trojan2.png">../res/img/trojan2.png</file>
+    </qresource>
+    <qresource prefix="/sounds">
+        <file alias="achievement.mp3">../res/sounds/achievement.mp3</file>
     </qresource>
 </RCC>
