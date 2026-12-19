@@ -26,8 +26,12 @@ CtagsSuggestionSource g_tagSuggestions;
 
 int main(int argc, char *argv[])
 {
+    // Qt 6 always scales for high DPI; the attributes are Qt 5 only (and are
+    // no-ops that just warn in Qt 6, including 6.12).
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
     QCoreApplication::setAttribute(Qt::AA_EnableHighDpiScaling);
     QCoreApplication::setAttribute(Qt::AA_UseHighDpiPixmaps);
+#endif
     QApplication a(argc, argv);
     a.setApplicationName(QStringLiteral("Tag Quick Editor"));
     a.setApplicationVersion(QStringLiteral(APP_VERSION));

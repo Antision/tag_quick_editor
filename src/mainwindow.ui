@@ -361,6 +361,7 @@ background-color: rgb(27, 27, 27);
    <property name="styleSheet">
     <string notr="true">QMenuBar{
 font-size:13px;
+padding: 0px;
 border-top-left-radius: 7px;
 border-top-right-radius: 7px;
 color:  #d2c5ff ;
@@ -369,6 +370,17 @@ border-top:1px solid rgb(100,100,100);
 border-left:1px solid rgb(100,100,100);
 border-right:1px solid rgb(100,100,100);
 border-bottom:1px solid rgb(27, 27, 27);
+}
+QMenuBar::item{
+/* Let the stylesheet own the item metrics: without this rule the native style adds its own
+   menu-bar item margins (about 33px high), which no longer fits the 26px bar pinned in
+   MainWindow's constructor, and QMenuBar silently moves every menu into its overflow
+   extension button (the two dots next to the close button).
+   The vertical padding makes the item fill the 24px inside the 1px top/bottom borders, so
+   QCommonStyle draws the label vertically centred; with padding 0 the item was only one
+   text line tall (about 15px) and sat at the very top of the bar. The extra 1px at the
+   top offsets the empty descender space under capitals, which otherwise looks top-heavy. */
+padding: 5px 8px 3px 8px;
 }
 QMenuBar::item:selected{
 	background: #613d80;

@@ -28,8 +28,14 @@ include($$PWD/common/common.pri)
 
 # Deduplication window (common/dedup, S10). The library path is an absolute path on the build machine, so it is given by the consumer;
 # The module itself only requires OpenCV and libjpeg-turbo (ffmpeg is not in this module).
-DEDUP_OPENCV_ROOT = F:/libs/opencv
-DEDUP_JPEG_ROOT   = F:/libs/libjpeg-turbo64
+# Original build machine uses F:/libs; other machines can set the env vars or
+# fall back to the D:/libs layout. Keep the old default so neither breaks.
+DEDUP_OPENCV_ROOT = $$(DEDUP_OPENCV_ROOT)
+isEmpty(DEDUP_OPENCV_ROOT): DEDUP_OPENCV_ROOT = F:/libs/opencv
+!exists($$DEDUP_OPENCV_ROOT): DEDUP_OPENCV_ROOT = D:/libs/opencv
+DEDUP_JPEG_ROOT = $$(DEDUP_JPEG_ROOT)
+isEmpty(DEDUP_JPEG_ROOT): DEDUP_JPEG_ROOT = F:/libs/libjpeg-turbo64
+!exists($$DEDUP_JPEG_ROOT): DEDUP_JPEG_ROOT = D:/libs/libjpeg-turbo64
 include($$PWD/common/dedup/dedup.pri)
 SOURCES += \
     src/colorpicker.cpp \

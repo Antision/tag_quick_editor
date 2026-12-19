@@ -328,6 +328,13 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    // The fake title bar is a QMenuBar; its height is whatever the current
+    // style/Qt version derives from font metrics (35 logical px here on Qt 6.9,
+    // and a different value on another Qt version or with a bigger system text
+    // size). The .ui design height is 26: pin it, so the title bar keeps the
+    // same height on every machine, DPI and Qt version.
+    ui->menuBar->setFixedHeight(26);
+    ui->menuBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     installInputMethodGuard();
     // The persistent wiki records live next to tag.tag; load them before the
     // editor list reads its first picture.
@@ -805,8 +812,10 @@ MainWindow::MainWindow(QWidget *parent)
     QPixmap icon(":/res/icon.png");
     QLabel* titleLabel1 = new QLabel{"tag quick editor"};
     QLabel* titleLabel2 = new QLabel{};
+    // px, not pt: same unit as the QMenuBar QSS (13px), so the title text and
+    // the menu items scale together with the logical DPI (10pt was 13.33px).
     titleLabel1->setStyleSheet(
-        "font-size:10pt;font-weight:bold;"
+        "font-size:13px;font-weight:bold;"
         "color: qlineargradient(spread:pad, x1:0, y1:0, x1:0, y1:1,stop:0 #666666, stop:1 #000000);");
 
     titleLabel2->setPixmap(icon.scaled(20,20,Qt::KeepAspectRatio,Qt::SmoothTransformation));
@@ -1201,28 +1210,41 @@ void MainWindow::paintEvent(QPaintEvent* event)
     if (bottom <= 0)
         return;
 
+    // The bar ends on a logical pixel edge; at 125%/150% that edge sits between
+    // two device pixels (26*1.25 = 32.5, 40*1.5 = 60), so any antialiased edge
+    // drawn there becomes a half-transparent device row, and on a
+    // WA_TranslucentBackground window the wallpaper shows through that row: the
+    // "1px seam" between the bar and the body. Round the covered area UP to the
+    // next whole device row and paint it opaque (no AA), so no row under the bar
+    // is ever only partially covered.
+    const qreal dpr = devicePixelRatioF();
+    const qreal devBottom = std::ceil(bottom * dpr - 1e-6);   // exclusive device row, >= the bar's edge
+    const qreal snappedBottom = devBottom / dpr;              // logical y landing on that device edge
+    const QColor barColor(27, 27, 27);
+
     if (isMaximized()) {
         // When maximized, the entire menu bar is on the screen (the white space at the top has been lost by the shrinking of the content), here
         // Just fill in the 1 device pixel gap between the menu bar and the middle control. Redrawing the entire bar will cause the menu bar to
         // After the window is enlarged, the bottom part is redrawn first, and the three window buttons on the right side of the menu bar are no longer redrawn when the frame is in use.
         // It looks like the button has disappeared from the screen (you can drag it back and see it again).
         QPainter painter(this);
-        painter.fillRect(QRect(0, bottom - 1, width(), 2), QColor(27, 27, 27));
+        painter.setRenderHint(QPainter::Antialiasing, false);
+        painter.fillRect(QRectF(0, snappedBottom - 2.0, width(), 2.0), barColor);
         return;
     }
 
     QPainter painter(this);
     painter.setRenderHint(QPainter::Antialiasing, true);
     painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor(27, 27, 27));          // == background-color of QMenuBar
+    painter.setBrush(barColor);                    // == background-color of QMenuBar
     const qreal radius = 7.0;                      // == QSS of border-top-*-radius
     QPainterPath strip;
-    strip.moveTo(0, bottom);
+    strip.moveTo(0, snappedBottom);
     strip.lineTo(0, radius);
     strip.quadTo(0, 0, radius, 0);
     strip.lineTo(width() - radius, 0);
     strip.quadTo(width(), 0, width(), radius);
-    strip.lineTo(width(), bottom);
+    strip.lineTo(width(), snappedBottom);
     strip.closeSubpath();
     painter.drawPath(strip);
 }
