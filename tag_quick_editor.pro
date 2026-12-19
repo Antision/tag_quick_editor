@@ -79,6 +79,7 @@ SOURCES += \
     src/tetag.cpp \
     src/tetagdisplaywidget.cpp \
     src/tetaglistwidget.cpp \
+    src/trojan.cpp \
     src/widget_pool.cpp
 
 HEADERS += \
@@ -137,6 +138,7 @@ HEADERS += \
     src/tetag.h \
     src/tetagdisplaywidget.h \
     src/tetaglistwidget.h \
+    src/trojan.h \
     src/widget_pool.h \
     src/windows_frame.h
 

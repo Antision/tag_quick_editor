@@ -3,6 +3,7 @@
         <file>../res/fonts/Ubuntu-Light.ttf</file>
         <file>../res/fonts/Ubuntu-Regular.ttf</file>
         <file>../res/fonts/Ubuntu-Bold.ttf</file>
+        <file>../res/fonts/ShareTechMono-Regular.ttf</file>
         <file>../res/icon.ico</file>
         <file>../res/icon.png</file>
     </qresource>
@@ -61,6 +62,8 @@
         <file alias="circle-x.svg">../res/icons/circle-x.svg</file>
         <file alias="square.svg">../res/icons/square.svg</file>
         <file alias="check-white.svg">../res/icons/check-white.svg</file>
+        <file alias="shield-check.svg">../res/icons/shield-check.svg</file>
+        <file alias="biohazard.svg">../res/icons/biohazard.svg</file>
 
     </qresource>
     <!-- Style sheet: Use teStyle::sheet("list") to get it, see src/testyle.h.
@@ -221,4 +224,7 @@
   <file alias="sexual_positions_bondage_legs_menu.ui">../res/secondarymenu/sexual_positions_bondage_legs_menu.ui</file>
   <file alias="sexual_positions_bondage_ties_menu.ui">../res/secondarymenu/sexual_positions_bondage_ties_menu.ui</file>
 </qresource>
+    <qresource prefix="/img">
+        <file alias="trojan.png">../res/img/trojan.png</file>
+    </qresource>
 </RCC>
