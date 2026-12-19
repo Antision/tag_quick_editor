@@ -436,6 +436,16 @@ int save_config() {
     }
     configObj.insert("tagDecorations", tagDecorationArr);
 
+    {
+        QFile previous("./config.json");
+        if (previous.open(QFile::ReadOnly | QFile::Text)) {
+            const QJsonDocument previousDoc = QJsonDocument::fromJson(previous.readAll());
+            previous.close();
+            if (previousDoc.isObject() && previousDoc.object().contains("foo1"))
+                configObj.insert("foo1", previousDoc.object().value("foo1"));
+        }
+    }
+
     doc.setObject(configObj);
     QFile f("./config.json");
     if (f.open(QFile::WriteOnly | QFile::Text)) {

