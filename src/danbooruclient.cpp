@@ -99,12 +99,13 @@ DanbooruClient::DanbooruClient()
 
 QString DanbooruClient::userAgent() const
 {
-    QString id=wikiSettings.userId.trimmed();
-    if(id.isEmpty())
-        id=QStringLiteral("");
     const QString version=QCoreApplication::applicationVersion();
-    return QStringLiteral("tag-quick-editor/%1 (by danbooru user %2)")
-        .arg(version.isEmpty()?QStringLiteral("1.0.0"):version,id);
+    const QString base=QStringLiteral("tag-quick-editor/%1")
+        .arg(version.isEmpty()?QStringLiteral("1.0.0"):version);
+    const QString id=wikiSettings.userId.trimmed();
+    if(id.isEmpty())
+        return base;
+    return QStringLiteral("%1 (by danbooru user %2)").arg(base,id);
 }
 
 QUrl DanbooruClient::apiUrl(const QString& path,const QList<QPair<QString,QString>>& query) const

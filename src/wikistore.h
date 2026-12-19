@@ -32,7 +32,7 @@ struct WikiSettings {
     QString cacheDir;
     bool fetchImages = true;
     bool clearCacheOnExit = false;
-    QString userId = QStringLiteral("");
+    QString userId;
     QString apiKey;
     /// Empty means a direct connection (no proxy is assumed or required by
     /// default); a proxy used for the wiki can be set in the wiki manager.

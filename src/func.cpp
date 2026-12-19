@@ -278,8 +278,6 @@ int load_config(){
             wikiSettings.clearCacheOnExit=configObj.value("wikiClearCacheOnExit").toBool(false);
         if(configObj.contains("danbooruUserId"))
             wikiSettings.userId=configObj.value("danbooruUserId").toString();
-        if(wikiSettings.userId.trimmed().isEmpty())
-            wikiSettings.userId=QStringLiteral("");
         if(configObj.contains("danbooruApiKey"))
             wikiSettings.apiKey=configObj.value("danbooruApiKey").toString();
         if(configObj.contains("wikiProxy"))
