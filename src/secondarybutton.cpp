@@ -4,6 +4,7 @@ extern int mergeLevel;
 extern bool MergeSwitch;
 
 #include "clothesemoji.h"
+#include "teclothescontrol.h"
 #include "tetag.h"
 #include "tetaglistwidget.h"
 #include "svgicon.h"
@@ -294,6 +295,14 @@ QString SecondaryButton::paletteTagFor(const QString& tagText) const
     for (const QString& candidate : familyTags())
         if (tagText == candidate || tagText.endsWith(QLatin1Char(' ') + candidate))
             return candidate;
+    // `strap` is a base garment type, not two categories for singular and
+    // plural: an otherwise unlisted spelling such as "ankle straps" still
+    // belongs to (and lights) the strap button. Return the actual suffix
+    // spelling (`strap` / `straps`): retag() strips this exact family spelling
+    // from the anchored tag before appending the picked type.
+    if (m_ownTag == qsl("strap")
+        && clothesTypeIsStrapFamily(clothesTypeSuffix(teTag(tagText))))
+        return clothesTypeSuffix(teTag(tagText));
     return QString();
 }
 
@@ -366,23 +375,27 @@ void SecondaryButton::setKind(const QString& kind)
 }
 
 /**
- * @brief A click on the button itself: write or remove its own tag.
+ * @brief A click on the button itself follows the standard secondary-button rule.
  *
- * The clothes dialog has no button group to fall back on - the add widget only
- * adds tags, and the tag list (not this control) is what captures them. So the
- * click has to *do* something: "leotard" adds `leotard`, a second click takes it
- * away, and the entry of the same name in the menu is the same action.
+ * The same rule as a nested family entry: if anything this button captures is
+ * present - whether or not that includes its own base tag - the click removes
+ * all of those captured tags. Only when nothing is captured does a click add
+ * the base tag. In palette/compose mode the caller routes the click to the
+ * compose sink instead, so the clothes type palette is unaffected.
  */
 void SecondaryButton::toggleOwnTag()
 {
     if (m_ownTag.isEmpty() || !taglistwidget || !taglistwidget->showing_list)
         return;
-    const std::set<std::shared_ptr<teTag>> linked = linked_tags;
-    for (const std::shared_ptr<teTag>& tag : linked) {
-        if (static_cast<QString>(*tag) == m_ownTag) {
-            taglistwidget->retire(tag);
-            return;
-        }
+    if (!linked_tags.empty()) {
+        // Retiring a tag removes its claim from linked_tags, so walk a copy.
+        const std::set<std::shared_ptr<teTag>> captured = linked_tags;
+        for (const std::shared_ptr<teTag>& tag : captured)
+            if (tag)
+                taglistwidget->retire(tag);
+        edited();
+        refreshState();
+        return;
     }
     taglistwidget->tagInsertAbove(false, makeTag(m_ownTag));
 }
@@ -436,6 +449,7 @@ SecondaryMenu* SecondaryButton::ensureMenu(bool right)
         delete menu;
         return nullptr;
     }
+    menu->setTextMasked(property("nsfwCaptionMasked").toBool());
     connect(menu, &SecondaryMenu::actionTriggered, this, [this, menu](const QString& id, bool) {
         if (id == m_swallowEntryId) {       // already picked on the release
             m_swallowEntryId.clear();
@@ -511,6 +525,7 @@ SecondaryMenu* SecondaryButton::ensureSubmenu(const Action& action, SecondaryMen
         delete menu;
         return nullptr;
     }
+    menu->setTextMasked(property("nsfwCaptionMasked").toBool());
     // The handlers are the same at every depth: an entry of a child menu either
     // opens the level below it or finishes the choice. `menu` is captured so a
     // deeper entry knows which level it belongs to.
@@ -959,6 +974,83 @@ void SecondaryButton::activate(const QString& id, bool keepOpen)
         activateAction(*action, false, keepOpen);
 }
 
+bool SecondaryButton::clickOpenMenuAt(const QPoint& globalPos)
+{
+    if (m_mode != Mode::Pinned)
+        return false;
+    const auto clickLevel = [&](SecondaryMenu* menu) -> bool {
+        if (!menu || !menu->isVisible() || !menu->frameGeometry().contains(globalPos))
+            return false;
+        const int index = menu->itemAt(globalPos);
+        if (index < 0)
+            return true;                    // blank area of the pinned menu: consume
+        const QString id = menu->itemId(index);
+        const Action* action = menu->action(id);
+        if (!action)
+            return true;
+        if (!action->submenuPath.isEmpty()) {
+            // Expand and lock only. In particular do not rewrite an anchored
+            // reftag to the launcher's own type before the leaf is chosen.
+            toggleSubmenuFor(*action, menu);
+            syncMenuSelection();
+            return true;
+        }
+        activateAction(*action, menu != m_active, true, menu);
+        syncMenuSelection();
+        return true;
+    };
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        if (clickLevel(m_children[i]))
+            return true;
+    return clickLevel(m_active);
+}
+
+bool SecondaryButton::activateOpenMenuLeafAt(const QPoint& globalPos, bool keepOpen)
+{
+    if (m_mode != Mode::Pinned)
+        return false;
+    const auto clickLeaf = [&](SecondaryMenu* menu) -> bool {
+        if (!menu || !menu->isVisible() || !menu->frameGeometry().contains(globalPos))
+            return false;
+        const int index = menu->itemAt(globalPos);
+        if (index < 0)
+            return false;
+        const Action* action = menu->action(menu->itemId(index));
+        if (!action || !action->submenuPath.isEmpty())
+            return false;
+        activateAction(*action, menu != m_active, keepOpen, menu);
+        syncMenuSelection();
+        return true;
+    };
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        if (clickLeaf(m_children[i]))
+            return true;
+    return clickLeaf(m_active);
+}
+
+bool SecondaryButton::expandOpenMenuLauncherAt(const QPoint& globalPos)
+{
+    if (m_mode != Mode::Pinned)
+        return false;
+    const auto expandLevel = [&](SecondaryMenu* menu) -> bool {
+        if (!menu || !menu->isVisible() || !menu->frameGeometry().contains(globalPos))
+            return false;
+        const int index = menu->itemAt(globalPos);
+        if (index < 0)
+            return false;
+        const Action* action = menu->action(menu->itemId(index));
+        if (!action || action->submenuPath.isEmpty())
+            return false;
+        toggleSubmenuFor(*action, menu);
+        syncMenuSelection();
+        return true;
+    };
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        if (expandLevel(m_children[i]))
+            return true;
+    return expandLevel(m_active);
+}
+
 void SecondaryButton::syncMenuSelection()
 {
     const QStringList captured = highlightedTags();
@@ -972,9 +1064,9 @@ void SecondaryButton::syncMenuSelection()
     // it (it would silently do nothing, or worse, hit an unrelated entry name).
     const QVector<Action>& actions = activeActions();
 
-    // Which entry stands for the capture: an additive (checkable) entry when all of
-    // its tags are in it, a plain entry when its tag list is exactly the capture.
-    // Per menu file, because every level has its own ids.
+    // Which ordinary entry stands for the capture: an additive (checkable)
+    // entry when all of its tags are in it, a plain entry when its tag list is
+    // exactly the capture. Per menu file, because every level has its own ids.
     const auto standingIds = [&](const QVector<Action>& entries) {
         QStringList lit;
         for (const Action& action : entries) {
@@ -991,77 +1083,79 @@ void SecondaryButton::syncMenuSelection()
         }
         return lit;
     };
-    // Only the entries of the menu file being updated may light that menu.
-    // Every submenu reuses ids (`chk_2` is "one eye closed" in the eyes level
-    // and "open mouth" in the mouth level), so sending the flat id list to the
-    // top level lit unrelated buttons such as `(eyes)` when `open mouth` was
-    // captured. Family membership (below) still walks the full action tree.
-    QVector<Action> levelActions;
-    const QString levelPath = m_active ? m_active->uiPath() : QString();
-    for (const Action& action : actions)
-        if (action.menuPath == levelPath)
-            levelActions.push_back(action);
-    const QStringList ids = standingIds(levelActions);
+    struct EntryLabel {
+        QString id;
+        QString text;
+        bool fitEllipsis = false;
+    };
+    // Sync one menu level. Every visible level gets the same family treatment:
+    // a nested launcher such as `(gesture)` has to light up and borrow
+    // `v over mouth` exactly like a top-level family entry does. Ids are scoped
+    // to the file of the level because every submenu reuses `chk_1` etc.
+    const auto syncLevel = [&](SecondaryMenu* menu) {
+        if (!menu)
+            return;
+        const QString levelPath = menu->uiPath();
+        QVector<Action> levelActions;
+        for (const Action& action : actions)
+            if (action.menuPath == levelPath)
+                levelActions.push_back(action);
+        const QStringList ids = standingIds(levelActions);
 
-    // The entry that opens a third level represents its whole family: it lights up
-    // when any member is captured, and borrows that member's label. `trap` itself
-    // wins whenever it is one of the captured tags, so "otoko no ko + trap" still
-    // reads "trap" and trap stays the entry point.
-    QVector<QPair<QString, QString>> labels;
-    QStringList familyIds;
-    for (const Action& parent : levelActions) {
-        // Only an entry that opens a third level represents a family. A plain
-        // entry (`skirt` in the skirt menu) lights up for its own tag and nothing
-        // else: picking `microskirt` lights `microskirt` and the skirt *button*,
-        // not the `skirt` entry - that one would claim a tag nobody wrote.
-        // Only a family entry represents its level below; a plain submenu entry
-        // is just a launcher. `family="true"` is the marker the body parts use,
-        // where the variants are independent tags with no group.
-        if (parent.submenuPath.isEmpty())
-            continue;
-        if (parent.group.isEmpty() && !parent.family)
-            continue;
-        const Action* firstLit = nullptr;
-        bool selfLit = false;
-        for (const Action& member : actions) {
-            if (member.tags.isEmpty() || !isFamilyMember(actions,parent,member))
+        QVector<EntryLabel> labels;
+        QStringList familyIds;
+        for (const Action& parent : levelActions) {
+            // Only an entry that opens a deeper level represents a family. Plain
+            // entries (`skirt`, `v over mouth`) only stand for their own tag.
+            if (parent.submenuPath.isEmpty())
                 continue;
-            if (!capturedAll(member))
+            if (parent.group.isEmpty() && !parent.family)
                 continue;
-            if (!firstLit)
-                firstLit = &member;
-            // The parent's own entry is the one in the same menu file. A child
-            // with the same id (`one eye closed` is chk_2 of the eyes level and
-            // (eyes) is btn_2 of the face menu) must not set this, or the parent
-            // would keep its own label.
-            if (member.id == parent.id && member.menuPath == parent.menuPath)
-                selfLit = true;
+            const QString ownLabel = parent.label.isEmpty() ? parent.id : parent.label;
+            QStringList memberLabels;
+            QStringList memberTagTexts;
+            const auto collect = [&](const Action& member) {
+                if (member.tags.isEmpty() || !isFamilyMember(actions, parent, member)
+                    || !capturedAll(member))
+                    return;
+                for (const QString& tag : member.tags)
+                    if (!memberTagTexts.contains(tag))
+                        memberTagTexts.append(tag);
+                const bool self = member.id == parent.id && member.menuPath == parent.menuPath;
+                const QString label = self ? ownLabel
+                                           : (member.label.isEmpty() ? member.id : member.label);
+                if (!label.isEmpty() && !memberLabels.contains(label))
+                    memberLabels.append(label);
+            };
+            // The entry's own tag is the primary spelling when it is captured.
+            collect(parent);
+            for (const Action& member : actions) {
+                if (member.id == parent.id && member.menuPath == parent.menuPath)
+                    continue;
+                collect(member);
+            }
+            if (memberTagTexts.isEmpty()) {
+                // Nothing of the family is captured: put the declared label back.
+                labels.push_back({parent.id, ownLabel, false});
+                continue;
+            }
+            familyIds.push_back(parent.id);
+            if (memberLabels.isEmpty())
+                memberLabels.append(ownLabel);
+            // More than one captured tag: always show a tail ellipsis. When the
+            // joined labels do not fit, SecondaryMenu cuts at the right so the
+            // second tag keeps as many leading letters as the width allows.
+            labels.push_back({parent.id, memberLabels.join(QStringLiteral(", ")),
+                              memberTagTexts.size() > 1});
         }
-        const QString ownLabel = parent.label.isEmpty() ? parent.id : parent.label;
-        const Action* named = selfLit ? &parent : firstLit;
-        if (!named) {
-            // Nothing of the family is captured: put the declared label back (the
-            // entry still reads "otoko no ko" from a moment ago otherwise).
-            labels.push_back({parent.id, ownLabel});
-            continue;
-        }
-        familyIds.push_back(parent.id);
-        const QString label = named->label.isEmpty() ? named->id : named->label;
-        labels.push_back({parent.id, named == &parent ? ownLabel : label});
-    }
+        for (const EntryLabel& entry : labels)
+            menu->setEntryText(entry.id, entry.text, entry.fitEllipsis);
+        menu->syncFromCaptured(ids + familyIds);
+    };
 
-    if (m_active) {
-        for (const QPair<QString, QString>& entry : labels)
-            m_active->setEntryText(entry.first, entry.second);
-        // The family entry lights up for any of its members - but only here: the
-        // third level has an entry with the same id (`trap`) that must show whether
-        // the *tag* is captured, not whether the family is.
-        m_active->syncFromCaptured(ids + familyIds);
-    }
-    // Every level lights its own entries: a child menu is a different file with
-    // different ids, and pushing the parent's ids at it would light nothing.
+    syncLevel(m_active);
     for (SecondaryMenu* child : m_children)
-        child->syncFromCaptured(standingIds(child->actions()));
+        syncLevel(child);
 }
 
 void SecondaryButton::setCaptured(bool captured)
@@ -1074,6 +1168,19 @@ void SecondaryButton::setCaptured(bool captured)
     setProperty("captured", captured);
     style()->unpolish(this);
     style()->polish(this);
+    update();
+}
+
+void SecondaryButton::setNsfwMenuTextMasked(bool masked)
+{
+    setProperty("nsfwCaptionMasked",masked);
+    if(m_menu)
+        m_menu->setTextMasked(masked);
+    if(m_rightMenu)
+        m_rightMenu->setTextMasked(masked);
+    for(SecondaryMenu* child:m_children)
+        if(child)
+            child->setTextMasked(masked);
     update();
 }
 
@@ -1231,6 +1338,11 @@ bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
     const QString text = static_cast<QString>(*tag);
     if (captureList.find(text) != captureList.end())
         return true;
+    // The strap button claims every garment whose type ends in strap/straps,
+    // including tags that are not spelled out in its menu.
+    if (m_ownTag == qsl("strap") && tag
+        && clothesTypeIsStrapFamily(clothesTypeSuffix(*tag)))
+        return true;
     const QString canonical = canonicalTag(text);
     if (canonical.isEmpty())
         return false;
@@ -1350,7 +1462,12 @@ void SecondaryButton::toggleAction(const QString& id, bool on, const QString& me
         // level is exempt - setFamily() already owns the whole capture there
         // (trap and its aliases), and retiring the parent would tear the third
         // level down while it is being used.
-        if (!action->group.isEmpty() && !groupHasFamilySubmenu(*action)) {
+        // blush behaves like the button groups with a multiplayer relaxation:
+        // single person -> alternatives exclude each other; multiple people ->
+        // each variant keeps its own tag. Other groups stay exclusive.
+        const bool relaxForMany=action->group==qsl("blush")
+            && isMultiPeople(taglistwidget->showing_list);
+        if (!action->group.isEmpty() && !groupHasFamilySubmenu(*action) && !relaxForMany) {
             QStringList siblings;
             for (const Action& member : activeActions())
                 if (member.group == action->group && member.id != action->id)
@@ -1419,7 +1536,13 @@ void SecondaryButton::paintEvent(QPaintEvent* event)
     const CaptionLayout& layout = captionLayout();
     if (layout.lines.isEmpty())
         return;
-    painter.setPen(option.palette.buttonText().color());
+    QColor textColor = option.palette.buttonText().color();
+    // NSFW mode off: an inactive button keeps its caption and geometry (and
+    // still captures its real tags), but shows no letters until a captured tag
+    // lights it up. Captured buttons keep the normal bright/captured colour.
+    if (property("nsfwCaptionMasked").toBool() && !property("captured").toBool())
+        textColor.setAlpha(0);
+    painter.setPen(textColor);
     const int lineHeight = fontMetrics().lineSpacing();
     int y = (height() - layout.lines.size() * lineHeight) / 2;
     for (const QString& line : layout.lines) {
@@ -1523,25 +1646,19 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
     m_rightPressedId.clear();
     QPushButton::mousePressEvent(event);    // keeps the :pressed look while dragging
     if (right) {
-        // Undecided: a drag opens a menu (SC-05), a plain click opens the tag
-        // operations of what this button captured. Opening the menu on press made
-        // the second impossible - and a tag that no button offers a menu for can
-        // never be merged by hand.
-        if (linked_tags.empty()) {
-            // A launcher with nothing captured has no operations to offer; its
-            // menu opens on the press itself.
-            if (openPreview(!m_rightMenuPath.isEmpty())) {
-                m_dragging = true;
-                m_dragLeftHeld = false;
-                m_rightUsedMenu = nullptr;
-                if (m_active)
-                    m_active->setPreview(false);
-            }
-            event->accept();
-            return;
+        // Right press always works the secondary menu: the second menu when the
+        // button declares one (SC-05), otherwise the ordinary menu. Releasing on
+        // the button locks (pins) it; releasing on an entry triggers that entry.
+        // The old captured-tag context menu is deliberately gone: right-clicking
+        // an add-widget / editor secondary button must not pop up an unrelated
+        // tag-list-style edit menu instead of locking its own menu.
+        if (openPreview(!m_rightMenuPath.isEmpty())) {
+            m_dragging = true;
+            m_dragLeftHeld = false;
+            m_rightUsedMenu = nullptr;
+            if (m_active)
+                m_active->setPreview(false);
         }
-        m_rightPressPending = true;
-        m_rightPressPos = global;
         event->accept();
         return;
     }

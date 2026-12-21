@@ -55,5 +55,15 @@ class teEditor_nsfw:public teEditor_standard
 {
 public:
     teEditor_nsfw(TagListView*in_taglistwidget,QString &&name=QStringLiteral("nsfw"), QWidget *parent=nullptr);
+    /// NSFW mode off keeps the editor and every control alive and working, but
+    /// hides the caption of buttons that are not captured (and the title text).
+    /// The real button texts / composed tags stay untouched.
+    void setTextMasked(bool masked);
+    bool textMasked() const { return m_textMasked; }
+    /// Ordinary check boxes reset their own stylesheet when the editor is
+    /// cleared for the next picture; re-apply the mask so it survives switches.
+    void clear() override;
+private:
+    bool m_textMasked=false;
 };
 #endif // TEEDITOR_DERIVE_H

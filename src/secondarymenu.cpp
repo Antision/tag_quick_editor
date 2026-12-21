@@ -1,5 +1,6 @@
 #include "secondarymenu.h"
 
+#include "secondarycaption.h"
 #include "testyle.h"
 
 #include <QAbstractButton>
@@ -9,6 +10,7 @@
 #include <QScrollArea>
 #include <QScreen>
 #include <QStyle>
+#include <QStyleOptionButton>
 #include <QUiLoader>
 #include <QVBoxLayout>
 
@@ -312,11 +314,25 @@ QString SecondaryMenu::entryText(const QString& id) const
     return button ? button->text() : QString();
 }
 
-void SecondaryMenu::setEntryText(const QString& id, const QString& text)
+void SecondaryMenu::setEntryText(const QString& id, const QString& text, bool fitEllipsis)
 {
     if (QAbstractButton* button = buttonFor(id)) {
-        if (!text.isEmpty() && button->text() != text)
-            button->setText(text);
+        QString shown = text;
+        if (fitEllipsis && !shown.isEmpty()) {
+            // Measure the same rectangle the style paints text into (CSS padding
+            // and border included), so the tail ellipsis is really visible.
+            QStyleOptionButton option;
+            option.initFrom(button);
+            option.rect = button->rect();
+            option.text = button->text();
+            const QRect contents = button->style()->subElementRect(
+                QStyle::SE_PushButtonContents, &option, button);
+            const int available = contents.width() > 0 ? contents.width()
+                                                       : button->width() - 12;
+            shown = fitEllipsizedLabel(shown, QFontMetrics(button->font()), available);
+        }
+        if (!shown.isEmpty() && button->text() != shown)
+            button->setText(shown);
     }
 }
 
@@ -389,6 +405,33 @@ void SecondaryMenu::syncFromCaptured(const QStringList& capturedIds)
         } else {
             setFlag(button, "menuSelected", on);
         }
+    }
+}
+
+void SecondaryMenu::setTextMasked(bool masked)
+{
+    m_textMasked=masked;
+    for(QAbstractButton* button:actionButtons()){
+        if(!button)
+            continue;
+        button->setProperty("nsfwMasked",masked);
+        if(masked){
+            if(!button->property("nsfwMaskApplied").toBool()){
+                button->setProperty("nsfwOriginalStyle",button->styleSheet());
+                button->setProperty("nsfwMaskApplied",true);
+            }
+            const QString original=button->property("nsfwOriginalStyle").toString();
+            // Checkable entries show while checked; plain family entries are
+            // marked menuSelected by syncFromCaptured(). Everything else keeps
+            // its caption/state but is painted transparent.
+            button->setStyleSheet(original+QStringLiteral(
+                "\nQPushButton{color:rgba(0,0,0,0);}\n"
+                "QPushButton:checked,QPushButton[menuSelected=\"true\"]{color:#ffffff;}\n"));
+        }else if(button->property("nsfwMaskApplied").toBool()){
+            button->setStyleSheet(button->property("nsfwOriginalStyle").toString());
+            button->setProperty("nsfwMaskApplied",false);
+        }
+        button->update();
     }
 }
 

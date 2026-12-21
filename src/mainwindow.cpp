@@ -878,6 +878,15 @@ MainWindow::MainWindow(QWidget *parent)
     ui->taglist->setStyleSheet(teStyle::scrollbar());
     ui->taglist->setWikiActionsVisible(true);
     ui->editorlist->connectTaglistWidget(ui->taglist);
+    // The editor's own tag lists (the ref lists) have their own wiki gesture:
+    // Ctrl/Shift+F or the right-click menu. They only ask for the lookup; no
+    // alias pills are added to those compact rows.
+    for (teTagListWidgetBase* refList : ui->editorlist->findChildren<teTagListWidgetBase*>()) {
+        connect(refList, &teTagListWidgetBase::wikiFetchRequested, this,
+                [this](const QStringList& tags, bool full) {
+            fetchWikiForTags(tags, full);
+        });
+    }
     // The pool gets the view as its parking parent (the view is the widget; the
     // controller is a plain QObject). No layout is needed: pooled widgets are
     // parked on the parent until they are shown again.
@@ -924,29 +933,19 @@ void MainWindow::applyNsfwMode(bool on, bool rebuildLayout)
 {
     nsfwMode = on ? 1 : 0;
 
-    if (rebuildLayout) {
-        // nsfw occupies the second column alone: it is not the same workflow as the regular tag editor, and is stuffed in the first column
-        // That column will be squeezed to overflow horizontally.
-        auto& pages = editorlistlayout.editors;
-        for (auto& page : pages)
-            page.removeAll(QStringLiteral("nsfw"));
-        if (on) {
-            if (pages.isEmpty())
-                pages.push_back({});
-            while (pages.size() < 2)
-                pages.push_back({});
-            pages[1].push_back(QStringLiteral("nsfw"));
-        }
-        ui->editorlist->setEditorsToPages();
-        save_config();
-    }
-
-    // When closing, it only hides and does not remove the layout: setEditorsToPages() only moves the editor "still in the column".
-    // Once you get it setParent (nullptr) out, you can't find it again if you turn on the switch.
+    // NSFW mode no longer removes/hides the editor or moves it between columns.
+    // The editor stays in the layout all the time; off only masks the captions
+    // of inactive buttons and the big title letters. Captured buttons still
+    // light up and show their real text, and the controls keep reading tags.
     for (teEditor* e : ui->editorlist->editorlist) {
-        if (e->name == QStringLiteral("nsfw"))
-            e->setVisible(on);
+        if (e->name != QStringLiteral("nsfw"))
+            continue;
+        e->setVisible(true);
+        if (auto* nsfw = dynamic_cast<teEditor_nsfw*>(e))
+            nsfw->setTextMasked(!on);
     }
+    if (rebuildLayout)
+        save_config();
 }
 
 void MainWindow::onNsfwModeToggled(bool on)

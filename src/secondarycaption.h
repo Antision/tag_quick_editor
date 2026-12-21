@@ -36,4 +36,15 @@ struct CaptionLayout
 CaptionLayout layoutCaption(const QStringList& tags, const QFontMetrics& metrics,
                             int width, int maxLines);
 
+/**
+ * @brief Label for a menu button representing more than one captured tag.
+ *
+ * `text` is the captured labels joined for display (for example
+ * "stomach, navel"). The result always ends in an ellipsis: when everything
+ * fits it is `text…`; when it does not, the text is cut at the right so that
+ * as much of the following tag as the button width allows stays visible
+ * before the ellipsis (even one or two letters of the second tag).
+ */
+QString fitEllipsizedLabel(const QString& text, const QFontMetrics& metrics, int width);
+
 #endif // SECONDARYCAPTION_H

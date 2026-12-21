@@ -178,8 +178,9 @@ public:
     QList<tePictureFile*> shownMultiTagFiles;
     ~MainWindow();
     void save();
-    /// Synchronize the nsfw switch: change nsfwMode, move the nsfw editor into/out of the second column, and save the configuration.
-    /// When rebuildLayout is false, it is only displayed and hidden synchronously (used at startup, the columns have been determined by load_config).
+    /// Synchronize the NSFW switch: off keeps the editor visible but masks the
+    /// captions of inactive buttons and hides the big title letters; on shows
+    /// everything. `rebuildLayout` saves the configuration after a user toggle.
     void applyNsfwMode(bool on, bool rebuildLayout);
     int saveState(bool ifRunning=true);
     int loadState();
@@ -296,7 +297,7 @@ public slots:
      */
     void enterMergeMode(const QString& planPath);
     bool mergeModeActive() const { return mergeMode; }
-    /// Options -> NSFW Mode: Switch the nsfw editor and move it to (or move out of) the second column
+    /// Options -> NSFW Mode: mask/unmask the NSFW editor; the layout stays put.
     void onNsfwModeToggled(bool on);
     /// Options -> "Tag Edit Popup": the right-hand popup follows every row, or
     /// only previews a selected sentence / over-long tag (see TagListView).

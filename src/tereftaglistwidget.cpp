@@ -245,6 +245,12 @@ void teRefTagListWidget::keyPressEvent(QKeyEvent *event) {
                                              || event->modifiers() == Qt::ShiftModifier)) {
         // The same thing the "+" of this list does: the add widget for a new tag.
         addButtonClicked();
+    } else if (event->key() == Qt::Key_F
+               && (event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier))) {
+        // Ctrl/Shift+F: query the wiki for the selected tag(s), just like the
+        // main tag list. Reftag rows intentionally keep no alias pill here.
+        requestWikiForSelection();
+        event->accept();
     } else if (event->key() == Qt::Key_Up || event->key() == Qt::Key_Down) {
         // ↑/↓ Switch the selected item; see moveSelectionRow() for the behavior of Shift/Ctrl.
         moveSelectionRow(event->key()==Qt::Key_Up?-1:1,event->modifiers());

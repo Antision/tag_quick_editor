@@ -65,6 +65,8 @@ public:
     teTagWidgetBase::teTagStyle select_style_enum = teTagWidgetBase::teTagStyle::select;///< Selected state style
     teTagWidgetBase::teTagStyle select_current_style_enum = teTagWidgetBase::teTagStyle::select_current;///< Current selection state style
     QAction *editAction,*deleteAction,*insertAction,*insertBelowAction,*cutAction,*copyAction,*pasteAction;
+    /// Right-click entry for the wiki lookup (Shift/Ctrl+F is the keyboard form).
+    QAction* fetchWikiAction=nullptr;
     /// The manual merge entry (layers-2 icon, Tab / Shift+M). Only created for
     /// lists whose manualMergeSupported() is true (H&E colours, clothes).
     QAction* mergeAction=nullptr;
@@ -94,6 +96,11 @@ public:
 
     /// The selected tag is arranged in layout order (from top to bottom) - the processing order of manual merging.
     QVector<std::shared_ptr<teTag>> selectedCoresInVisualOrder() const;
+    /// Selected tag texts in visual order for the wiki lookup (Shift/Ctrl+F or
+    /// the right-click menu). Merge-inactive rows are skipped.
+    QStringList selectedTagTextsForWiki() const;
+    /// Asks the host to query the wiki for the current selection.
+    void requestWikiForSelection();
 
     /**
      * @brief Drops `widget` from the selection bookkeeping.
@@ -328,6 +335,12 @@ public:
      * @param modifiers Keyboard modifiers
      */
     void onTagLeftButtonClicked(teTagWidgetBase*tag,QPoint point,int modifiers);
+
+signals:
+    /// Shift/Ctrl+F or the right-click menu asked for a wiki lookup of these
+    /// tags. Only the editor's reftag lists emit it; the main tag list keeps
+    /// its own model/view signal.
+    void wikiFetchRequested(const QStringList& tags, bool fullPage);
 };
 
 /**

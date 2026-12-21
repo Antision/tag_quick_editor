@@ -92,3 +92,24 @@ CaptionLayout layoutCaption(const QStringList& tags, const QFontMetrics& metrics
     layout.elided = true;
     return layout;
 }
+
+QString fitEllipsizedLabel(const QString& text, const QFontMetrics& metrics, int width)
+{
+    const QString ellipsis = QStringLiteral("\u2026");
+    QString full = text;
+    if (!full.endsWith(ellipsis))
+        full += ellipsis;
+    if (width <= 0 || metrics.horizontalAdvance(full) <= width)
+        return full;
+
+    QString elided = metrics.elidedText(full, Qt::ElideRight, width);
+    // Qt's elidedText normally already leaves the Unicode ellipsis at the tail.
+    // Enforce that contract even if the font/style returns plain dots or an
+    // empty string for a very narrow button.
+    while (!elided.isEmpty() && !elided.endsWith(ellipsis)
+           && metrics.horizontalAdvance(elided + ellipsis) > width)
+        elided.chop(1);
+    if (!elided.endsWith(ellipsis))
+        elided += ellipsis;
+    return elided;
+}

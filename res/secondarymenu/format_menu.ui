@@ -94,6 +94,13 @@
      <property name="tags" stdset="0"><string>sketch</string></property>
     </widget>
    </item>
+   <item row="6" column="0">
+    <widget class="QPushButton" name="chk_art_program_in_frame">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>art program in frame</string></property>
+     <property name="tags" stdset="0"><string>art program in frame</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

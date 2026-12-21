@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_braid_menu</class>
+ <widget class="QWidget" name="hairstyle_braid_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>520</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+       <widget class="QPushButton" name="chk_twin_braids">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>twin braids</string></property>
+     <property name="tags" stdset="0"><string>twin braids</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+       <widget class="QPushButton" name="chk_single_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single braid</string></property>
+     <property name="tags" stdset="0"><string>single braid</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+       <widget class="QPushButton" name="chk_side_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>side braid</string></property>
+     <property name="tags" stdset="0"><string>side braid</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+       <widget class="QPushButton" name="chk_braided_ponytail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided ponytail</string></property>
+     <property name="tags" stdset="0"><string>braided ponytail</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+       <widget class="QPushButton" name="chk_half_up_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>half up braid</string></property>
+     <property name="tags" stdset="0"><string>half up braid</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+       <widget class="QPushButton" name="chk_crown_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>crown braid</string></property>
+     <property name="tags" stdset="0"><string>crown braid</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+       <widget class="QPushButton" name="chk_low_twin_braids">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>low twin braids</string></property>
+     <property name="tags" stdset="0"><string>low twin braids</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+       <widget class="QPushButton" name="chk_side_braids">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>side braids</string></property>
+     <property name="tags" stdset="0"><string>side braids</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+       <widget class="QPushButton" name="chk_multiple_braids">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>multiple braids</string></property>
+     <property name="tags" stdset="0"><string>multiple braids</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+       <widget class="QPushButton" name="chk_braided_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided bun</string></property>
+     <property name="tags" stdset="0"><string>braided bun</string></property>
+    </widget>
+   </item>
+   <item row="5" column="0">
+       <widget class="QPushButton" name="chk_braided_hair_rings">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided hair rings</string></property>
+     <property name="tags" stdset="0"><string>braided hair rings</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+       <widget class="QPushButton" name="chk_braided_base_low_braided_long_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided base low-braided long hair</string></property>
+     <property name="tags" stdset="0"><string>braided base low-braided long hair</string></property>
+    </widget>
+   </item>
+   <item row="6" column="0">
+       <widget class="QPushButton" name="chk_two_side_up_with_braided_base">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>two side up with braided base</string></property>
+     <property name="tags" stdset="0"><string>two side up with braided base</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+       <widget class="QPushButton" name="chk_half_up_half_down_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>half up half down braid</string></property>
+     <property name="tags" stdset="0"><string>half up half down braid</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

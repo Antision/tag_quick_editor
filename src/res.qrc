@@ -81,6 +81,7 @@
          In Designer, you can directly open these files to change the layout. The code only recognizes the button objectName.
          (btn_<id> / chk_<id>), so you don’t need to change the code to move the position or change the text. -->
     <qresource prefix="/secondarymenu">
+        <file alias="ahoge_menu.ui">../res/secondarymenu/ahoge_menu.ui</file>
         <file alias="angle_menu.ui">../res/secondarymenu/angle_menu.ui</file>
         <file alias="bangs_covered_menu.ui">../res/secondarymenu/bangs_covered_menu.ui</file>
         <file alias="bangs_menu.ui">../res/secondarymenu/bangs_menu.ui</file>
@@ -149,6 +150,7 @@
         <file alias="clothes_sleeves_menu.ui">../res/secondarymenu/clothes_sleeves_menu.ui</file>
         <file alias="clothes_slippers_menu.ui">../res/secondarymenu/clothes_slippers_menu.ui</file>
         <file alias="clothes_socks_menu.ui">../res/secondarymenu/clothes_socks_menu.ui</file>
+        <file alias="clothes_strap_menu.ui">../res/secondarymenu/clothes_strap_menu.ui</file>
         <file alias="clothes_suit_menu.ui">../res/secondarymenu/clothes_suit_menu.ui</file>
         <file alias="clothes_sweater_menu.ui">../res/secondarymenu/clothes_sweater_menu.ui</file>
         <file alias="clothes_swimsuit_menu.ui">../res/secondarymenu/clothes_swimsuit_menu.ui</file>
@@ -165,6 +167,11 @@
         <file alias="facing_menu.ui">../res/secondarymenu/facing_menu.ui</file>
         <file alias="format_menu.ui">../res/secondarymenu/format_menu.ui</file>
         <file alias="framing_menu.ui">../res/secondarymenu/framing_menu.ui</file>
+        <file alias="hairstyle_braid_menu.ui">../res/secondarymenu/hairstyle_braid_menu.ui</file>
+        <file alias="hairstyle_drill_menu.ui">../res/secondarymenu/hairstyle_drill_menu.ui</file>
+        <file alias="hairstyle_hair_buns_menu.ui">../res/secondarymenu/hairstyle_hair_buns_menu.ui</file>
+        <file alias="hairstyle_hair_rings_menu.ui">../res/secondarymenu/hairstyle_hair_rings_menu.ui</file>
+        <file alias="hairstyle_menu.ui">../res/secondarymenu/hairstyle_menu.ui</file>
         <file alias="lighting_menu.ui">../res/secondarymenu/lighting_menu.ui</file>
         <file alias="object_insertion_menu.ui">../res/secondarymenu/object_insertion_menu.ui</file>
         <file alias="objects_dildo_menu.ui">../res/secondarymenu/objects_dildo_menu.ui</file>

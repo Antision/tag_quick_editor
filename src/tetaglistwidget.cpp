@@ -65,6 +65,10 @@ teTagListWidgetBase::teTagListWidgetBase(int wordsize,QWidget *parent): QWidget{
     cutAction = menu->addAction(svgicon::menuIcon(":/icons/scissors.svg"),"cut (Ctrl+X)");
     copyAction = menu->addAction(svgicon::menuIcon(":/icons/copy.svg"),"copy (Ctrl+C)");
     pasteAction = menu->addAction(svgicon::menuIcon(":/icons/clipboard-list.svg"),"paste (Ctrl+V)");
+    menu->addSeparator();
+    fetchWikiAction = menu->addAction(svgicon::menuIcon(":/icons/search.svg"),
+                                      "fetch wiki (Shift+F / Ctrl+F)");
+    connect(fetchWikiAction,&QAction::triggered,this,&teTagListWidgetBase::requestWikiForSelection);
     // The menu item for manual merging (layers-2) is created on demand in onTagRightButtonClicked();
     // The shortcut keys Tab / Shift+M are handled by keyPressEvent of the list (see teRefTagListWidget),
     // Lists that are not merged will not swallow Tab.
@@ -391,6 +395,23 @@ QVector<std::shared_ptr<teTag>> teTagListWidgetBase::selectedCoresInVisualOrder(
         out.append(entry.second->core);
     return out;
 }
+
+QStringList teTagListWidgetBase::selectedTagTextsForWiki() const
+{
+    QStringList texts;
+    for(const std::shared_ptr<teTag>& tag:selectedCoresInVisualOrder())
+        if(tag&&!tag->retired)
+            texts.append(static_cast<QString>(*tag));
+    return texts;
+}
+
+void teTagListWidgetBase::requestWikiForSelection()
+{
+    const QStringList tags=selectedTagTextsForWiki();
+    if(!tags.isEmpty())
+        emit wikiFetchRequested(tags,true);
+}
+
 void teTagListWidgetBase::focusOutEvent(QFocusEvent *e){
     // The context menu is a focus-out, not a "clicked elsewhere": clearing the
     // selection here made a multi-tag right click act on nothing.
@@ -501,6 +522,8 @@ void teTagListWidgetBase::onTagRightButtonClicked(teTagWidgetBase *tag, QPoint p
         paste();
     }else if(mergeAction&&action==mergeAction){
         manualMerge();
+    }else if(action&&action==fetchWikiAction){
+        requestWikiForSelection();
     }
 
 }

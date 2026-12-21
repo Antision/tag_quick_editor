@@ -121,24 +121,22 @@ void editorLayoutFix(editorListLayout&layout){
     for(int i=0;i<size;++i){
         if(ifExist[i])
             continue;
-        // The nsfw editor occupies the second column alone: it is not the same workflow as the regular tag editor. Putting it into the first column will
-        // That column is squeezed to the point where it overflows horizontally (this is the default layout you get when you start it for the first time after passing adult authentication).
-        // Users who already have a configuration are not affected - only editors "not at all in the configuration" are processed here.
-        if(editorNames[i]==QStringLiteral("nsfw") && nsfwMode>0){
-            if(layout.editors.size()<2)
-                layout.editors.push_back({});
-            layout.editors[1].push_back(editorNames[i]);
-            continue;
-        }
-        // Decoration (and later the wiki page) lives in the second column even
-        // without NSFW: the default is two columns from the first start.
-        if(editorNames[i]==QStringLiteral("decorations")){
+        // New users get every editor, in two columns. The second column starts
+        // with NSFW and continues with decorations and wiki, whether NSFW mode
+        // is on or off (off only masks captions, it does not remove the page).
+        // Existing configurations keep their explicit column layout; only
+        // missing editors are filled in here.
+        if(editorNames[i]==QStringLiteral("nsfw")){
             while(layout.editors.size()<2)
                 layout.editors.push_back({});
-            layout.editors[1].push_back(editorNames[i]);
+            // An older config saved while NSFW was off has decorations/wiki in
+            // column two but no nsfw entry: put it above them, as the default.
+            if(!layout.editors[1].contains(editorNames[i]))
+                layout.editors[1].prepend(editorNames[i]);
             continue;
         }
-        if(editorNames[i]==QStringLiteral("wiki")){
+        if(editorNames[i]==QStringLiteral("decorations")
+           ||editorNames[i]==QStringLiteral("wiki")){
             while(layout.editors.size()<2)
                 layout.editors.push_back({});
             layout.editors[1].push_back(editorNames[i]);

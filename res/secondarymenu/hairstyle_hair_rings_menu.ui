@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_hair_rings_menu</class>
+ <widget class="QWidget" name="hairstyle_hair_rings_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+       <widget class="QPushButton" name="chk_braided_hair_rings">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided hair rings</string></property>
+     <property name="tags" stdset="0"><string>braided hair rings</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+       <widget class="QPushButton" name="chk_single_hair_ring">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single hair ring</string></property>
+     <property name="tags" stdset="0"><string>single hair ring</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+       <widget class="QPushButton" name="chk_side_up_ring">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>side up ring</string></property>
+     <property name="tags" stdset="0"><string>side up ring</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+       <widget class="QPushButton" name="chk_feixianji_hairstyle">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>feixianji (hairstyle)</string></property>
+     <property name="tags" stdset="0"><string>feixianji (hairstyle)</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

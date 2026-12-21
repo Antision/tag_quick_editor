@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_menu</class>
+ <widget class="QWidget" name="hairstyle_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>540</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+       <widget class="QPushButton" name="chk_low_tied_long_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>low-tied long hair</string></property>
+     <property name="tags" stdset="0"><string>low-tied long hair</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+       <widget class="QPushButton" name="chk_two_side_up">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>two side up</string></property>
+     <property name="tags" stdset="0"><string>two side up</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+       <widget class="QPushButton" name="chk_hime_cut">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hime cut</string></property>
+     <property name="tags" stdset="0"><string>hime cut</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+       <widget class="QPushButton" name="chk_jellyfish_cut">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>jellyfish cut</string></property>
+     <property name="tags" stdset="0"><string>jellyfish cut</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+       <widget class="QPushButton" name="chk_bob_cut">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bob cut</string></property>
+     <property name="tags" stdset="0"><string>bob cut</string></property>
+    </widget>
+   </item>
+   <item row="1" column="2">
+       <widget class="QPushButton" name="chk_short_hair_with_long_locks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>short hair with long locks</string></property>
+     <property name="tags" stdset="0"><string>short hair with long locks</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+       <widget class="QPushButton" name="chk_curly_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>curly hair</string></property>
+     <property name="tags" stdset="0"><string>curly hair</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+       <widget class="QPushButton" name="chk_flipped_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>flipped hair</string></property>
+     <property name="tags" stdset="0"><string>flipped hair</string></property>
+    </widget>
+   </item>
+   <item row="2" column="2">
+       <widget class="QPushButton" name="chk_straight_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>straight hair</string></property>
+     <property name="tags" stdset="0"><string>straight hair</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+       <widget class="QPushButton" name="chk_wavy_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>wavy hair</string></property>
+     <property name="tags" stdset="0"><string>wavy hair</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+       <widget class="QPushButton" name="chk_pointy_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>pointy hair</string></property>
+     <property name="tags" stdset="0"><string>pointy hair</string></property>
+    </widget>
+   </item>
+   <item row="3" column="2">
+       <widget class="QPushButton" name="chk_messy_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>messy hair</string></property>
+     <property name="tags" stdset="0"><string>messy hair</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+       <widget class="QPushButton" name="chk_hair_flaps">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hair flaps</string></property>
+     <property name="tags" stdset="0"><string>hair flaps</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+       <widget class="QPushButton" name="chk_fluffy_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>fluffy hair</string></property>
+     <property name="tags" stdset="0"><string>fluffy hair</string></property>
+    </widget>
+   </item>
+   <item row="4" column="2">
+       <widget class="QPushButton" name="chk_blunt_ends">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>blunt ends</string></property>
+     <property name="tags" stdset="0"><string>blunt ends</string></property>
+    </widget>
+   </item>
+   <item row="5" column="0">
+       <widget class="QPushButton" name="btn_hair_buns">
+     <property name="text"><string>(Hair buns)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/hairstyle_hair_buns_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+       <widget class="QPushButton" name="chk_hair_rings">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>hair rings</string></property>
+     <property name="tags" stdset="0"><string>hair rings</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/hairstyle_hair_rings_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="5" column="2">
+       <widget class="QPushButton" name="chk_braid">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braid</string></property>
+     <property name="tags" stdset="0"><string>braid</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/hairstyle_braid_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+   <item row="6" column="0">
+       <widget class="QPushButton" name="btn_drill">
+     <property name="text"><string>(drill)</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/hairstyle_drill_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

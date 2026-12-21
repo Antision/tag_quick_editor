@@ -91,3 +91,12 @@ SecondaryButton[kind="pure"][captured="true"]:hover{
     border: 1px dotted #00d96b;
     background-color: rgba(0,190,140,78);
 }
+
+/* ---- NSFW mode off ----
+ * Inactive ordinary buttons of the NSFW editor keep their text and checked
+ * state for capture, but show no caption. A checked/captured button matches
+ * none of these rules and reads normally (including SecondaryButton, whose
+ * painter handles its own caption mask in secondarybutton.cpp). */
+QPushButton[nsfwMasked="true"]:!checked{
+    color: rgba(0,0,0,0);
+}

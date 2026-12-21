@@ -1,4 +1,4 @@
-﻿#ifndef SECONDARYBUTTON_H
+#ifndef SECONDARYBUTTON_H
 #define SECONDARYBUTTON_H
 
 #include "secondarycaption.h"
@@ -61,6 +61,10 @@ public:
 
     /// How many lines the caption may use. 1 by default; the faces button uses 2.
     void setMaxCaptionLines(int lines);
+
+    /// NSFW mode off: mask this button's inactive caption and every entry of
+    /// its secondary menus (including already opened child levels).
+    void setNsfwMenuTextMasked(bool masked);
 
     /// A generic tag that gives way to any of `specifics` when both are captured
     /// (`animal penis` next to `dog penis`). The specific tag survives; the
@@ -224,6 +228,24 @@ public:
     /// Same, by id - for code that has no menu at hand (tests, programmatic use).
     void activate(const QString& id, bool keepOpen = false);
 
+    /**
+     * @brief Route a left click that was captured by an overlay gesture to the
+     * open pinned menu stack at `globalPos`.
+     *
+     * Used by the reftag hover menu while the right button is held: clicking a
+     * launcher expands/locks its child menu (without activating the launcher),
+     * clicking a leaf activates that entry and keeps the pinned stack open.
+     * Returns true when the position belonged to an open menu.
+     */
+    bool clickOpenMenuAt(const QPoint& globalPos);
+    /// Expansion-only form for the press half of a left click: toggle the
+    /// submenu of a launcher under `globalPos` without activating any leaf.
+    bool expandOpenMenuLauncherAt(const QPoint& globalPos);
+    /// Right-release form used after left clicks expanded the stack: trigger a
+    /// leaf entry under `globalPos` (never a submenu launcher) and optionally
+    /// close afterwards. Returns false when the position is not a leaf entry.
+    bool activateOpenMenuLeafAt(const QPoint& globalPos, bool keepOpen = false);
+
     /// The menu that is on screen, if any.
     SecondaryMenu* menu() const { return m_active; }
     /**
@@ -373,7 +395,8 @@ private:
     /// the generic alternatives rule must not retire it.
     bool groupHasFamilySubmenu(const Action& action) const;
 
-    /// Toggles the tag of setOwnTag() in the tag list (a click on the button).
+    /// Standard secondary-button click: remove every captured family tag when
+    /// anything is captured; otherwise add the base tag of setOwnTag().
     void toggleOwnTag();
 
     QString m_menuPath;

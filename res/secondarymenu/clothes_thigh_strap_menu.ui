@@ -36,6 +36,14 @@
      <property name="group" stdset="0"><string>thigh_strap</string></property>
     </widget>
    </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_multiple_thigh_straps">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🧷 multiple thigh straps</string></property>
+     <property name="tags" stdset="0"><string>multiple thigh straps</string></property>
+     <property name="group" stdset="0"><string>thigh_strap</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

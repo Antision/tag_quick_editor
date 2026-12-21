@@ -13,7 +13,14 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
-    <widget class="QPushButton" name="chk_1">
+    <widget class="QPushButton" name="chk_multicolored_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>multicolored hair</string></property>
+     <property name="tags" stdset="0"><string>multicolored hair</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_two_tone_hair">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>two-tone hair</string></property>
      <property name="tags" stdset="0"><string>two-tone hair</string></property>

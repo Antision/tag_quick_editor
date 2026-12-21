@@ -1036,7 +1036,7 @@ WikiManagerWindow::WikiManagerWindow(QWidget* parent,const QString& seedTag)
     layout->addLayout(addRow);
 
     m_filter=new QLineEdit(content);
-    m_filter->setPlaceholderText(QStringLiteral("Filter stored tags…"));
+    m_filter->setPlaceholderText(QStringLiteral("Filter stored tags or aliases…"));
     layout->addWidget(m_filter);
 
     auto* splitter=new QSplitter(Qt::Horizontal,content);
@@ -1423,8 +1423,18 @@ void WikiManagerWindow::fillTags()
         QSignalBlocker blocker(m_tagList);
         m_tagList->clear();
         for(const WikiRecord& record:m_records){
-            if(!filter.isEmpty()&&!record.tag.toLower().contains(filter))
-                continue;
+            if(!filter.isEmpty()){
+                // Search the canonical tag and every stored alias, case-insensitively.
+                // Typing an alias must find the record whose tag owns it.
+                bool matches=record.tag.toLower().contains(filter);
+                for(const QString& alias:record.aliases)
+                    if(alias.toLower().contains(filter)){
+                        matches=true;
+                        break;
+                    }
+                if(!matches)
+                    continue;
+            }
             auto* item=new QListWidgetItem(record.tag,m_tagList);
             item->setFlags(Qt::ItemIsEnabled|Qt::ItemIsSelectable|Qt::ItemIsEditable);
             item->setData(Qt::UserRole,record.tag);

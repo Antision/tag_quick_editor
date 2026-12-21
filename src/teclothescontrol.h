@@ -107,7 +107,7 @@ inline QStringList lowerBodyClothesTypes{
     qsl("skirt"),qsl("pleated skirt"),qsl("miniskirt"),qsl("plaid skirt"),
     qsl("long skirt"),qsl("high-waist skirt"),qsl("suspender skirt"),
     qsl("microskirt"),qsl("showgirl skirt"),qsl("bubble skirt"),qsl("overskirt"),
-    qsl("tutu"),qsl("overall skirt"),
+    qsl("tutu"),qsl("overall skirt"),qsl("pencil skirt"),
     qsl("overalls")
 };
 inline QStringList legwearClothesTypes{
@@ -158,7 +158,7 @@ inline QStringList fullBodyClothesTypes{
     qsl("criss-cross halter"),qsl("thong bikini"),qsl("lowleg bikini"),
     qsl("sports bikini"),
     qsl("jumpsuit"),qsl("romper"),qsl("unitard"),qsl("harem outfit"),qsl("babydoll"),
-    qsl("kigurumi"),qsl("loincloth"),qsl("kesa"),qsl("cassock")
+    qsl("kigurumi"),qsl("loincloth"),qsl("kesa"),qsl("cassock"),qsl("pajamas")
 };
 inline QStringList traditionalClothesTypes{
     qsl("japanese clothes"),qsl("chinese clothes"),qsl("greco-roman clothes"),
@@ -201,7 +201,9 @@ inline QStringList accessoryClothesTypes{
     qsl("sash"),qsl("obi"),qsl("waist sash"),qsl("shoulder sash"),
     qsl("suspenders"),
     qsl("garter"),qsl("garter straps"),qsl("garter belt"),
-    qsl("thigh strap"),qsl("frilled thigh strap"),
+    qsl("thigh strap"),qsl("frilled thigh strap"),qsl("multiple thigh straps"),
+    qsl("strap"),qsl("spaghetti strap"),qsl("panty straps"),
+    qsl("criss-cross straps"),
     qsl("harness"),
     // underwear (§2.14)
     qsl("panties"),qsl("bra"),qsl("lingerie"),qsl("sports bra"),qsl("pasties"),
@@ -306,10 +308,21 @@ inline bool isGenericGarmentWord(const QString& type)
     return genericGarmentWords().contains(type);
 }
 
+/// `strap` is the base garment type: concrete variants may spell it singular
+/// (`thigh strap`) or plural (`garter straps`), and unregistered types ending
+/// in either word (`ankle strap(s)`) belong to the same strap family rather
+/// than forming a separate `straps` category.
+inline bool clothesTypeIsStrapFamily(const QString& type)
+{
+    return type==qsl("strap")||type==qsl("straps")
+           ||type.endsWith(qsl(" strap"))||type.endsWith(qsl(" straps"));
+}
+
 /// Every word the clothes editor accepts as a garment (or generic garment family).
 inline bool isKnownClothesType(const QString& type)
 {
-    return allClothesTypes.contains(type)||isGenericGarmentWord(type);
+    return allClothesTypes.contains(type)||isGenericGarmentWord(type)
+           ||clothesTypeIsStrapFamily(type);
 }
 
 /// The concrete garment family a generic word stands for, or nullptr.
@@ -356,7 +369,7 @@ inline QStringList clothesTypeWords(const QString& type)
     const QStringList words = type.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (words.size() < 2)
         return words;
-    if (allClothesTypes.contains(words.back()))
+    if (allClothesTypes.contains(words.back())||clothesTypeIsStrapFamily(words.back()))
         return words;
     return QStringList{type};
 }
@@ -421,6 +434,10 @@ inline std::shared_ptr<teTag> clothesTagFromText(const QString& text)
 inline bool clothesTypeIsA(const QString& specific,const QString& general){
     if(specific.isEmpty()||general.isEmpty()||specific==general)
         return false;
+    // Singular/plural of the *base* word name the same strap type. Concrete
+    // variants (thigh strap, garter straps, ...) remain their own menu types.
+    if(general==qsl("strap")&&specific==qsl("straps"))
+        return true;
     return specific.endsWith(QLatin1Char(' ')+general);
 }
 
@@ -792,6 +809,8 @@ inline QStringList clothesCanonicalWords(const ClothesParts& parts)
     return words;
 }
 
+inline bool clothesStandaloneModifierMatch(const ClothesParts& target,const teTag& incoming);
+
 /**
  * @brief True when `incoming` may be merged into a tag that looks like `target`.
  *
@@ -804,7 +823,8 @@ inline bool clothesMergeable(const ClothesParts& target,const teTag& incoming)
 {
     if(target.type.isEmpty()||incoming.words.isEmpty())
         return false;
-    if(!sameClothesType(clothesTypeSuffix(incoming),target.type))
+    if(!sameClothesType(clothesTypeSuffix(incoming),target.type)
+       && !clothesStandaloneModifierMatch(target,incoming))
         return false;
     const auto [colorpos,colorcount] = is_color(incoming);
     if(colorcount>0&&!target.colors.isEmpty()){
@@ -844,6 +864,72 @@ inline bool clothesMergeable(const QString& type,const QStringList& colors,const
 }
 
 /**
+ * @brief Standalone modifier tags and the word they spell on a garment.
+ *
+ * The add widget's modifier column writes `fishnets` / `frills` when no type is
+ * chosen and `fishnet ...` / `frilled ...` once one is. They are the same fact
+ * about the garment, so a tag list carrying both should keep the concrete
+ * garment spelling and drop the standalone one. Level 2 auto-merge uses this
+ * bridge; being implied by the surviving tag also makes it safe in a
+ * multi-person picture.
+ */
+inline const QHash<QString,QString>& clothesStandaloneModifierWords()
+{
+    static const QHash<QString,QString> forms{
+        {qsl("fishnets"),qsl("fishnet")},
+        {qsl("frills"),qsl("frilled")},
+    };
+    return forms;
+}
+
+inline bool clothesModifierColorsCompatible(const QStringList& a,const QStringList& b)
+{
+    return a.isEmpty()||b.isEmpty()||a==b;
+}
+
+/** One side is the standalone tag, the other spells its modifier on a garment. */
+inline bool clothesStandaloneModifierMatch(const ClothesParts& target,const teTag& incoming)
+{
+    if(target.type.isEmpty()||incoming.words.isEmpty())
+        return false;
+    const auto& forms=clothesStandaloneModifierWords();
+    const QString incomingType=clothesTypeSuffix(incoming);
+    const ClothesParts in=clothesParse(incoming);
+    if(forms.contains(target.type)){
+        if(forms.contains(incomingType))
+            return false;
+        const QString modifier=forms.value(target.type);
+        bool usesModifier=in.type.startsWith(modifier+QLatin1Char(' '))
+                          ||in.front.contains(modifier)
+                          ||in.adjectives.contains(modifier)
+                          ||in.back.contains(modifier);
+        if(!usesModifier){
+            for(const teWord* word:incoming.words)
+                if(word&&word->text==modifier){
+                    usesModifier=true;
+                    break;
+                }
+        }
+        return usesModifier&&clothesModifierColorsCompatible(target.colors,in.colors);
+    }
+    if(forms.contains(incomingType)){
+        if(forms.contains(target.type))
+            return false;
+        const QString modifier=forms.value(incomingType);
+        const QStringList targetWords=clothesCanonicalWords(target);
+        return targetWords.contains(modifier)
+               &&clothesModifierColorsCompatible(target.colors,in.colors);
+    }
+    return false;
+}
+
+inline bool clothesStandaloneModifierBridge(const teTag& a,const teTag& b)
+{
+    return clothesStandaloneModifierMatch(clothesParse(a),b)
+           ||clothesStandaloneModifierMatch(clothesParse(b),a);
+}
+
+/**
  * @brief The words of a tag that has absorbed `incoming`.
  *
  * The absorbing tag keeps its garment and its colours; the incoming tag
@@ -854,6 +940,22 @@ inline bool clothesMergeable(const QString& type,const QStringList& colors,const
  */
 inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& incoming)
 {
+    // `fishnets` + `fishnet pantyhose` / `fishnet dress` (and `frills` +
+    // `frilled ...`): when the standalone tag was linked first it must not
+    // survive as the type. The concrete garment is the surviving spelling, so
+    // start from its parts and only carry over the standalone tag's descriptors.
+    const auto& standaloneForms=clothesStandaloneModifierWords();
+    const QString incomingType=incoming.words.isEmpty()?QString():clothesTypeSuffix(incoming);
+    if(standaloneForms.contains(target.type)&&!standaloneForms.contains(incomingType)
+       &&clothesStandaloneModifierMatch(target,incoming)){
+        ClothesParts modified=clothesParse(incoming);
+        if(modified.colors.isEmpty())
+            modified.colors=target.colors;
+        modified.front+=target.front;
+        modified.adjectives+=target.adjectives;
+        modified.back+=target.back;
+        return clothesCanonicalWords(modified);
+    }
     ClothesParts merged = target;
     if(!incoming.words.isEmpty()){
         const QString incomingType = clothesTypeSuffix(incoming);
@@ -1221,6 +1323,11 @@ inline bool clothesPairMergeAllowed(const QVector<const teTag*>& family,
 {
     if(clothesTagContains(target,incoming)||clothesTagContains(incoming,target))
         return true;
+    // `fishnets` / `frills` are fully spelled again by the concrete garment
+    // (`fishnet pantyhose`, `frilled dress`): the merge adds no new fact, so the
+    // multi-person modifier/colour quota must not keep the duplicate alive.
+    if(clothesStandaloneModifierBridge(target,incoming))
+        return true;
     return clothesGroupMergeAllowed(family,incoming);
 }
 
@@ -1536,6 +1643,11 @@ struct ClothesList : public teTagListControl {
             // combined tag, so they only auto-merge at level 3.
             if(mergeLevel<3&&(clothesIsLevel3Generic(*target)||clothesIsLevel3Generic(*incoming)))
                 return false;
+            // `fishnets` / `frills` -> `fishnet ...` / `frilled ...` is a level-2
+            // merge. Even though the result equals one input (which would pass
+            // the level-1 safety test below), level 1 must leave the pair alone.
+            if(mergeLevel<2&&clothesStandaloneModifierBridge(*target,*incoming))
+                return false;
             if(mergeLevel==1&&!clothesLevel1MergeSafe(*target,*incoming,words))
                 return false;
             if(!mergeAllowed(*target,*incoming))
@@ -1722,7 +1834,11 @@ struct ClothesList : public teTagListControl {
     void link(std::shared_ptr<teTag> in_tag)override{
         linked_tags.insert(in_tag);
         clothes_order.append(in_tag);
-        in_tag->teConnect(teCallbackType::destroy,this,&EditorControl::unlink,in_tag);
+        // Must call this control's override (remove from clothes_order and the
+        // reftag layout), not EditorControl's base helper. Binding the base
+        // explicitly left merged/deduplicated tags dangling in clothes_order
+        // and could crash the next clear()/image switch.
+        in_tag->teConnect(teCallbackType::destroy,this,&ClothesList::unlink,in_tag);
         // Canonical order first, before the widget exists, so the widget is built
         // from the final words instead of being rewritten right after creation.
         applyWords(in_tag);

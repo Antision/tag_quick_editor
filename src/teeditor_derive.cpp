@@ -13,6 +13,7 @@
 #include "tesignalwidget.h"
 #include <QCursor>
 #include <QPointer>
+#include <QStyle>
 #include "testyle.h"
 QSet<QString> all_colors = { "red","blue","green","orange","yellow",
                     "blonde","purple","white","black","brown","pink","aqua"
@@ -438,7 +439,13 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     registerControl(multicoloredHair);
 
     addControl(new ponytail_buttongroup);
-    addControl(new teTagCheckBox({ "two side up" }));
+    // Hairstyles: the pure launcher below the ponytail control. The entries
+    // that carry a `~` (hair rings / braid) are activatable and open their own
+    // variant menu; `(Hair buns)` and `(drill)` only open theirs.
+    auto* hairstyles = new SecondaryButton(QStringLiteral(":/secondarymenu/hairstyle_menu.ui"),
+                                           qsl("hairstyle"));
+    hairstyles->setObjectName(qsl("hairstyle"));
+    addControl(hairstyles);
 
     // Bangs are menu entries, not a composed add-widget list: choosing an entry
     // toggles its exact tag. The entries are independent (a character may need
@@ -450,10 +457,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     bangs->setObjectName(qsl("bangs"));
     addControl(bangs);
 
-    addRow({{},{},{new teTagCheckBox({ "forehead" }),
-                    new teTagCheckBox({ "ahoge" }),
-                    new teTagCheckBox({ "hairband" }),
-                    new teTagCheckBox({ "hood" })}});
+    auto* ahoge = new SecondaryButton(QStringLiteral(":/secondarymenu/ahoge_menu.ui"), qsl("ahoge"));
+    ahoge->setObjectName(qsl("ahoge"));
+    ahoge->setOwnTag(qsl("ahoge"));
+    addRow({{},{},{new teTagCheckBox({ "forehead" }), ahoge}});
 
     addControl(new HairLength_Buttongroup);
 }
@@ -558,6 +565,33 @@ protected:
         switch(event->type()){
         case QEvent::MouseButtonPress: {
             auto* mouse = static_cast<QMouseEvent*>(event);
+            // While the right button is held the anchor owns the mouse grab.
+            // A left click is therefore routed to the menu stack manually:
+            // first lock the hover preview, then let clickOpenMenuAt() expand
+            // a nested secondary button or activate a leaf entry.
+            if(mouse->button()==Qt::LeftButton && m_anchor
+               && (m_pending||m_dragging||m_pinned)){
+                const QPoint global=mouse->globalPosition().toPoint();
+                if(m_pending&&!m_pinned){
+                    SecondaryMenu* preview=m_pending->menu();
+                    if(preview&&preview->frameGeometry().contains(global)){
+                        m_pinned=m_pending;
+                        m_pending=nullptr;
+                        m_pinned->pinShownMenu();
+                        m_dragging=true;
+                    }
+                }
+                if(m_pinned){
+                    m_leftUsed=true;
+                    m_leftLeafActivated=false;
+                    // Press only expands a launcher. A leaf is triggered on the
+                    // release, so press-on-launcher -> drag -> release-on-leaf
+                    // works as well as the ordinary click-click sequence.
+                    m_pinned->expandOpenMenuLauncherAt(global);
+                }
+                // The held-right gesture owns the mouse until its release.
+                return true;
+            }
             // Left is the list's own tag drag, so this gesture is the right button
             // here. Everything else is the SecondaryButton's own rule: a press
             // materialises the menu (solid, not the dimmed click-through preview)
@@ -585,6 +619,8 @@ protected:
             m_pendingPos = mouse->globalPosition().toPoint();
             m_shown = nullptr;
             m_rightUsed = true;
+            m_leftUsed = false;
+            m_leftLeafActivated = false;
             // Swallowing the press costs the implicit grab, and without it the
             // moves that matter happen with the cursor already over the menu. The
             // tag keeps the mouse until the release, exactly like the button does.
@@ -605,7 +641,7 @@ protected:
                 }
                 return true;
             }
-            if(m_dragging&&m_pinned&&m_pinned->menu()){
+            if(m_dragging&&!m_leftUsed&&m_pinned&&m_pinned->menu()){
                 m_pinned->menu()->setHoverIndex(
                     m_pinned->menu()->itemAt(static_cast<QMouseEvent*>(event)->globalPosition().toPoint()));
                 return true;
@@ -613,6 +649,13 @@ protected:
             break;
         case QEvent::MouseButtonRelease: {
             auto* mouse = static_cast<QMouseEvent*>(event);
+            if(mouse->button()==Qt::LeftButton && m_anchor
+               && (m_pending||m_dragging||m_pinned)){
+                if(m_dragging&&m_leftUsed&&m_pinned&&!m_leftLeafActivated
+                   &&m_pinned->activateOpenMenuLeafAt(mouse->globalPosition().toPoint(),true))
+                    m_leftLeafActivated=true;
+                return true;                    // consumed by the left press above
+            }
             if(mouse->button()!=Qt::RightButton)
                 break;
             if(m_pending){
@@ -630,6 +673,21 @@ protected:
                 m_dragging = false;
                 if(m_anchor)
                     m_anchor->releaseMouse();
+                if(m_leftUsed){
+                    // Left clicks drove the pinned stack. If the right button is
+                    // released over a leaf of that stack (for example after
+                    // opening garter straps with the left button and hovering
+                    // garter belt), it still finishes the right-drag gesture.
+                    // Launchers and blank areas are never activated here.
+                    if(m_pinned&&!m_leftLeafActivated)
+                        m_pinned->activateOpenMenuLeafAt(mouse->globalPosition().toPoint(),false);
+                    m_leftUsed=false;
+                    m_rightUsed=false;
+                    if(m_pinned)
+                        m_pinned=nullptr;       // it stays pinned, now an ordinary menu
+                    dropAnchor();
+                    return true;
+                }
                 if(m_pinned&&m_pinned->menu()){
                     SecondaryMenu* menu = m_pinned->menu();
                     const int index = menu->itemAt(mouse->globalPosition().toPoint());
@@ -656,6 +714,12 @@ protected:
             }
             if(m_rightUsed){
                 m_rightUsed = false;
+                if(m_pinned){
+                    if(m_anchor)
+                        m_anchor->releaseMouse();
+                    m_pinned=nullptr;           // left click already pinned it
+                    dropAnchor();
+                }
                 return true;
             }
             if(m_shown){
@@ -798,6 +862,8 @@ private:
     }
     void dismiss(){
         m_pending = nullptr;
+        m_leftUsed = false;
+        m_leftLeafActivated = false;
         if(m_dragging&&m_anchor){
             m_dragging = false;
             m_anchor->releaseMouse();
@@ -831,6 +897,12 @@ private:
     /// the selected one when it was entered): a later poll must not offer it again.
     bool m_anchorShown = false;
     bool m_dragging = false;
+    /// A left click inside the menu stack happened while the right button was
+    /// held. The matching right release then only ends the grab.
+    bool m_leftUsed = false;
+    /// A leaf was already triggered by the left release; the following right
+    /// release must not trigger it a second time.
+    bool m_leftLeafActivated = false;
     bool m_rightUsed = false;
 };
 
@@ -1226,7 +1298,9 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
 
     addRow({{qsl("liquid")},{},{new teTagCheckBox({ "cum inside" }),
                                   new teTagCheckBox({ "lactation" }),
-                                  new teTagCheckBox({ "sweat" })}});
+                                  new teTagCheckBox({ "sweat" }),
+                                  new teTagCheckBox({ "facial" }),
+                                  new teTagCheckBox({ "bukkake" })}});
 
     addRow({{},{},{new teTagCheckBox({ "(female)", "female ejaculation" }),
                     new teTagCheckBox({ "ejaculation" })}});
@@ -1330,4 +1404,57 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     auto* censor = new SecondaryButton(QStringLiteral(":/secondarymenu/censor_menu.ui"),QStringLiteral("(censor)"));
     censor->setObjectName(qsl("censor"));
     addControl(censor);
+}
+
+void teEditor_nsfw::setTextMasked(bool masked)
+{
+    m_textMasked=masked;
+    setProperty("nsfwTextMasked",masked);
+    // The big four letters of the title disappear while the title button keeps
+    // its geometry and fold behaviour. The stylesheet makes the text transparent
+    // instead of clearing it, so text() still reads "nsfw".
+    editor_switch->setProperty("nsfwTitleMasked",masked);
+    // An inline transparent colour is reliable for the gradient title across
+    // Qt's stylesheet cache; clearing it restores the accent rule from editor.qss.
+    editor_switch->setStyleSheet(masked ? QStringLiteral("color: rgba(0,0,0,0);")
+                                       : QString());
+    editor_switch->update();
+    if(!content)
+        return;
+    for(QPushButton* button:content->findChildren<QPushButton*>()){
+        if(!button)
+            continue;
+        if(qobject_cast<SecondaryButton*>(button)){
+            // SecondaryButton paints its own wrapped caption; paintEvent checks
+            // this property and leaves an active/captured button fully visible.
+            // Its secondary menus get the same mask for their inactive entries.
+            static_cast<SecondaryButton*>(button)->setNsfwMenuTextMasked(masked);
+        }else if(button->isCheckable()){
+            // Ordinary checkable controls keep their text and checked state.
+            // Only the inactive ones are painted transparent: the appended
+            // :checked rule keeps a captured button's caption visible.
+            button->setProperty("nsfwMasked",masked);
+            if(masked){
+                if(!button->property("nsfwMaskApplied").toBool()){
+                    button->setProperty("nsfwOriginalStyle",button->styleSheet());
+                    button->setProperty("nsfwMaskApplied",true);
+                }
+                const QString original=button->property("nsfwOriginalStyle").toString();
+                button->setStyleSheet(original+QStringLiteral(
+                    "\nQPushButton{color:rgba(0,0,0,0);}\n"
+                    "QPushButton:checked{color:#ffffff;}\n"));
+            }else if(button->property("nsfwMaskApplied").toBool()){
+                button->setStyleSheet(button->property("nsfwOriginalStyle").toString());
+                button->setProperty("nsfwMaskApplied",false);
+            }
+        }
+        button->update();
+    }
+}
+
+void teEditor_nsfw::clear()
+{
+    teEditor_standard::clear();
+    if(m_textMasked)
+        setTextMasked(true);
 }

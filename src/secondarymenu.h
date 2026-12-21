@@ -124,7 +124,9 @@ public:
     /// The label the entry shows right now (the owner may have relabelled it).
     QString entryText(const QString& id) const;
     /// Relabels one entry (the trap entry shows the captured alias' name).
-    void setEntryText(const QString& id, const QString& text);
+    /// With `fitEllipsis`, `text` is a multi-tag family summary: an ellipsis is
+    /// appended and the result is cut to the button's text width when needed.
+    void setEntryText(const QString& id, const QString& text, bool fitEllipsis = false);
     /// A checkable entry toggles its tags; a plain one replaces the capture.
     bool entryIsCheckable(const QString& id) const;
     /// Hides one entry (the alias that is already captured is not offered twice).
@@ -139,6 +141,11 @@ public:
     /// Marks the entries that stand for the current capture (SC-11). The owner
     /// passes the ids it decided on: the tags live in its action table, not here.
     void syncFromCaptured(const QStringList& capturedIds);
+
+    /// NSFW mode off: inactive entry captions are transparent while captured
+    /// entries keep their normal text. Applies to every entry of this level.
+    void setTextMasked(bool masked);
+    bool textMasked() const { return m_textMasked; }
 
     /// Puts the menu below (or above) `anchor` and shows it. SC-03.
     void showAt(const QRect& anchor);
@@ -180,6 +187,7 @@ private:
     QString m_uiPath;
     QVector<SecondaryAction> m_actions;
     bool m_preview = false;
+    bool m_textMasked = false;
     QString m_pressedEntryId;
     QAbstractButton* m_pressedButton = nullptr;
 };

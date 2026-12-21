@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_drill_menu</class>
+ <widget class="QWidget" name="hairstyle_drill_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+       <widget class="QPushButton" name="chk_drill_hair">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>drill hair</string></property>
+     <property name="tags" stdset="0"><string>drill hair</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+       <widget class="QPushButton" name="chk_twin_drills">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>twin drills</string></property>
+     <property name="tags" stdset="0"><string>twin drills</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+       <widget class="QPushButton" name="chk_drill_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>drill sidelocks</string></property>
+     <property name="tags" stdset="0"><string>drill sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+       <widget class="QPushButton" name="chk_drill_ponytail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>drill ponytail</string></property>
+     <property name="tags" stdset="0"><string>drill ponytail</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+       <widget class="QPushButton" name="chk_side_drill">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>side drill</string></property>
+     <property name="tags" stdset="0"><string>side drill</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+       <widget class="QPushButton" name="chk_low_drills">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>low drills</string></property>
+     <property name="tags" stdset="0"><string>low drills</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+       <widget class="QPushButton" name="chk_single_drill">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single drill</string></property>
+     <property name="tags" stdset="0"><string>single drill</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+       <widget class="QPushButton" name="chk_quad_drills">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>quad drills</string></property>
+     <property name="tags" stdset="0"><string>quad drills</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

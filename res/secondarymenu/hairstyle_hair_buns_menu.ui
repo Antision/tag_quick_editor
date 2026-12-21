@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_hair_buns_menu</class>
+ <widget class="QWidget" name="hairstyle_hair_buns_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>360</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+       <widget class="QPushButton" name="chk_braided_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided bun</string></property>
+     <property name="tags" stdset="0"><string>braided bun</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+       <widget class="QPushButton" name="chk_bun_with_braided_base">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>bun with braided base</string></property>
+     <property name="tags" stdset="0"><string>bun with braided base</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+       <widget class="QPushButton" name="chk_single_hair_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single hair bun</string></property>
+     <property name="tags" stdset="0"><string>single hair bun</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+       <widget class="QPushButton" name="chk_side_up_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>side up bun</string></property>
+     <property name="tags" stdset="0"><string>side up bun</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+       <widget class="QPushButton" name="chk_double_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>double bun</string></property>
+     <property name="tags" stdset="0"><string>double bun</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+       <widget class="QPushButton" name="chk_cone_hair_bun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>cone hair bun</string></property>
+     <property name="tags" stdset="0"><string>cone hair bun</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>
