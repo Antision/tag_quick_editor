@@ -299,7 +299,8 @@ inline QStringList allClothesTypes = []{
 /// everywhere else the user merges them manually (Tab / right-click).
 inline const QStringList& genericGarmentWords()
 {
-    static const QStringList words{qsl("clothes"),qsl("headwear"),qsl("footwear"),qsl("legwear")};
+    static const QStringList words{qsl("clothes"),qsl("headwear"),qsl("footwear"),qsl("legwear"),
+                                   qsl("eyewear")};
     return words;
 }
 
@@ -318,11 +319,21 @@ inline bool clothesTypeIsStrapFamily(const QString& type)
            ||type.endsWith(qsl(" strap"))||type.endsWith(qsl(" straps"));
 }
 
+/// `thighhighs` is the add-widget type, but tags may use the singular
+/// `thighhigh` ("single thighhigh", "white single thighhigh"). Both spellings
+/// belong to the same capture/palette button; the singular is deliberately not
+/// a registered add-widget type, so editing can preserve it without offering it
+/// as a type to create or switch to.
+inline bool clothesTypeIsThighhighFamily(const QString& type)
+{
+    return type==qsl("thighhigh")||type==qsl("thighhighs");
+}
+
 /// Every word the clothes editor accepts as a garment (or generic garment family).
 inline bool isKnownClothesType(const QString& type)
 {
     return allClothesTypes.contains(type)||isGenericGarmentWord(type)
-           ||clothesTypeIsStrapFamily(type);
+           ||clothesTypeIsStrapFamily(type)||clothesTypeIsThighhighFamily(type);
 }
 
 /// The concrete garment family a generic word stands for, or nullptr.
@@ -336,6 +347,11 @@ inline const QStringList* genericGarmentFamily(const QString& generic)
         return &feetClothesTypes;
     if(generic==qsl("legwear"))
         return &legwearClothesTypes;
+    if(generic==qsl("eyewear")){
+        static const QStringList eyewear{qsl("glasses"),qsl("sunglasses"),qsl("goggles"),
+                                          qsl("monocle"),qsl("pince-nez")};
+        return &eyewear;
+    }
     return nullptr;
 }
 
@@ -369,7 +385,8 @@ inline QStringList clothesTypeWords(const QString& type)
     const QStringList words = type.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (words.size() < 2)
         return words;
-    if (allClothesTypes.contains(words.back())||clothesTypeIsStrapFamily(words.back()))
+    if (allClothesTypes.contains(words.back())||clothesTypeIsStrapFamily(words.back())
+        ||clothesTypeIsThighhighFamily(words.back()))
         return words;
     return QStringList{type};
 }
@@ -437,6 +454,8 @@ inline bool clothesTypeIsA(const QString& specific,const QString& general){
     // Singular/plural of the *base* word name the same strap type. Concrete
     // variants (thigh strap, garter straps, ...) remain their own menu types.
     if(general==qsl("strap")&&specific==qsl("straps"))
+        return true;
+    if(general==qsl("thighhighs")&&specific==qsl("thighhigh"))
         return true;
     return specific.endsWith(QLatin1Char(' ')+general);
 }
@@ -866,18 +885,22 @@ inline bool clothesMergeable(const QString& type,const QStringList& colors,const
 /**
  * @brief Standalone modifier tags and the word they spell on a garment.
  *
- * The add widget's modifier column writes `fishnets` / `frills` when no type is
- * chosen and `fishnet ...` / `frilled ...` once one is. They are the same fact
- * about the garment, so a tag list carrying both should keep the concrete
- * garment spelling and drop the standalone one. Level 2 auto-merge uses this
- * bridge; being implied by the surviving tag also makes it safe in a
- * multi-person picture.
+ * The add widget's modifier column writes `fishnets` / `frills` / `ribbon trim`
+ * when no type is chosen and `fishnet ...` / `frilled ...` / `ribbon-trimmed ...`
+ * once one is. They are the same fact about the garment, so a tag list carrying
+ * both should keep the concrete garment spelling and drop the standalone one.
+ * Level 2 auto-merge uses this bridge; being implied by the surviving tag also
+ * makes it safe in a multi-person picture.
  */
 inline const QHash<QString,QString>& clothesStandaloneModifierWords()
 {
     static const QHash<QString,QString> forms{
         {qsl("fishnets"),qsl("fishnet")},
         {qsl("frills"),qsl("frilled")},
+        {qsl("fur trim"),qsl("fur-trimmed")},
+        {qsl("lace trim"),qsl("lace-trimmed")},
+        {qsl("ribbon trim"),qsl("ribbon-trimmed")},
+        {qsl("gold trim"),qsl("gold-trimmed")},
     };
     return forms;
 }

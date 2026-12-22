@@ -13,6 +13,10 @@ extern QRect mainwindowGeometry;
 /// A is only a fallback: the folder the editor has open wins when there is one.
 extern QString mergeARoot;
 extern QString mergeBRoot;
+/// Configuration lives beside the executable, independent of the shell's cwd.
+QString appConfigPath();
+/// Crash-recovery snapshot beside the executable, next to config and wiki.json.
+QString appRuntimeStatePath();
 
 /// DS-05: the rename dialog's "auto paste" check box (config.json).
 extern bool datasetAutoPaste;

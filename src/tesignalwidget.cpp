@@ -641,8 +641,15 @@ void colorsWidget::sendString(bool ifadd){
             // The words no button stands for, then the type chosen in the palette
             // (`skirt`, `pleated skirt`, `school uniform`). Both go in front of the
             // type sections, which is where the tag's type word belongs.
-            if(!otherWords.isEmpty())
-                sendData+=otherWords;
+            if(!otherWords.isEmpty()){
+                QStringList prefix=otherWords.split(QLatin1Char(' '),Qt::SkipEmptyParts);
+                if(hasType)
+                    for(int i=prefix.size()-1;i>=0;--i)
+                        if(m_replaceableTypePrefixWords.contains(prefix[i]))
+                            prefix.removeAt(i);
+                if(!prefix.isEmpty())
+                    sendData+=prefix.join(QLatin1Char(' '))+QLatin1Char(' ');
+            }
             if(!m_composedType.isEmpty())
                 sendData+=m_composedType+' ';
         }
@@ -680,6 +687,26 @@ void colorsWidget::sendString(bool ifadd){
             sendData+=m_fallbackWord+' ';
         }
     }
+    if(m_dropColoredPlaceholder){
+        bool concreteColor=!multiColorPhrase().isEmpty();
+        if(!concreteColor)
+            for(QAbstractButton* button:colors_buttongroup->buttons())
+                if(button->isChecked()){
+                    concreteColor=true;
+                    break;
+                }
+        QStringList words=sendData.split(QLatin1Char(' '),Qt::SkipEmptyParts);
+        words.removeAll(qsl("colored"));
+        if(!concreteColor){
+            // No concrete colour was picked: keep the generic spelling, but in
+            // its canonical order before "inner".
+            const int innerAt=words.indexOf(qsl("inner"));
+            words.insert(innerAt>=0?innerAt:words.size(),qsl("colored"));
+        }
+        sendData=words.join(QLatin1Char(' '));
+        if(!sendData.isEmpty())
+            sendData+=QLatin1Char(' ');
+    }
     if(!sendData.isEmpty())sendData.chop(1);
     // Nothing chosen: `+` must not insert an empty tag.
     if(sendData.isEmpty()){
@@ -710,6 +737,7 @@ void colorsWidget::applyEditingTag(std::shared_ptr<teTag> in_tag){
     // one, otherwise a stale "skirt" would stay lit while editing gloves.
     uncheckAllButtons();
     const QString edited = in_tag ? static_cast<QString>(*in_tag) : QString();
+    m_dropColoredPlaceholder=edited.contains(qsl("colored inner hair"));
     if(in_tag){
         QStringList words;
         words.reserve(in_tag->words.size());

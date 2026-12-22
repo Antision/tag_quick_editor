@@ -1370,11 +1370,13 @@ const WikiRecord* WikiManagerWindow::workingRecord(const QString& tag) const
     return nullptr;
 }
 
-void WikiManagerWindow::replaceWorkingRecord(const WikiRecord& record)
+void WikiManagerWindow::replaceWorkingRecord(const WikiRecord& record,const QString& preferredTag)
 {
     const QString key=wikiKey(record.tag);
+    const QString preferredKey=wikiKey(preferredTag);
     for(WikiRecord& existing:m_records){
-        if(wikiKey(existing.tag)==key){
+        const QString existingKey=wikiKey(existing.tag);
+        if(existingKey==key||(!preferredKey.isEmpty()&&existingKey==preferredKey)){
             existing=record;
             return;
         }
@@ -1802,6 +1804,8 @@ void WikiManagerWindow::refetchSelectedTags()
     const int total=int(tags.size());
     QPointer<WikiManagerWindow> self(this);
     for(const QString& tag:tags){
+        // A refetch is a cache update, not an unsaved alias edit: persist the
+        // fetched page immediately so closing the manager cannot throw it away.
         WikiService::instance().fetch(tag,true,
             [self,tag,remaining,anyOk,lastError,total]
             (bool ok,const WikiFetchResult& result,const QString& error){
@@ -1809,12 +1813,18 @@ void WikiManagerWindow::refetchSelectedTags()
                 return;
             if(ok){
                 *anyOk=true;
-                // persist=false left the store untouched: the fetched record is
-                // staged in the manager and only written by Save and Close.
-                self->replaceWorkingRecord(result.record);
-                self->m_editedKeys.insert(wikiKey(tag));
-                self->m_deletedKeys.remove(wikiKey(tag));
-                WikiStore::instance().pinImages(result.record.images);
+                const QString resultKey=wikiKey(result.record.tag);
+                const QString requestedKey=wikiKey(tag);
+                self->replaceWorkingRecord(result.record,tag);
+                // The service already stored the result under its record key.
+                // Keep fetched cache data separate from unsaved manual edits;
+                // a spelling mismatch must never turn into a delete of key.
+                self->m_editedKeys.remove(resultKey);
+                self->m_editedKeys.remove(requestedKey);
+                self->m_deletedKeys.remove(resultKey);
+                self->m_deletedKeys.remove(requestedKey);
+                if(requestedKey!=resultKey)
+                    WikiStore::instance().removeRecord(tag); // new canonical key was saved first
                 if(self->currentTag().compare(tag,Qt::CaseInsensitive)==0)
                     self->loadAliases();
             }else{
@@ -1824,10 +1834,10 @@ void WikiManagerWindow::refetchSelectedTags()
             if(--*remaining==0){
                 self->fillTags();
                 self->m_status->setText(*anyOk
-                    ?QStringLiteral("Refetched %1 wiki page(s); Save and Close to apply.").arg(total)
+                    ?QStringLiteral("Refetched %1 wiki page(s) and saved them to the local cache.").arg(total)
                     :QStringLiteral("Refetch failed: %1").arg(*lastError));
             }
-        },{},false);
+        },{},true);
     }
 }
 
@@ -1857,7 +1867,10 @@ bool WikiManagerWindow::commitWorkingCopy()
         if(record)
             WikiStore::instance().storeRecord(*record);
         else
-            WikiStore::instance().removeRecord(key);
+            // Only m_deletedKeys may delete a record. A missing working copy is
+            // a bookkeeping mismatch, never permission to erase the stored one.
+            tewarn(QStringLiteral("[wiki] working copy missing for edited key %1; kept stored record")
+                       .arg(key));
     }
     m_editedKeys.clear();
     if(settingsDiffer()){
@@ -1985,6 +1998,8 @@ void WikiManagerWindow::cacheInput()
         return;
     m_status->setText(QStringLiteral("Fetching \"%1\" from Danbooru…").arg(input));
     QPointer<WikiManagerWindow> self(this);
+    // A manager lookup is cached immediately. Manual alias edits remain in the
+    // working copy until Save and Close; fetched data no longer depends on it.
     WikiService::instance().fetchSource(input,true,
         [self](bool ok,const WikiFetchResult& result,const QString& error){
         if(!self)
@@ -1992,18 +2007,18 @@ void WikiManagerWindow::cacheInput()
         if(ok){
             self->m_addInput->clear();
             self->replaceWorkingRecord(result.record);
-            self->m_editedKeys.insert(wikiKey(result.record.tag));
-            self->m_deletedKeys.remove(wikiKey(result.record.tag));
-            WikiStore::instance().pinImages(result.record.images);
+            const QString key=wikiKey(result.record.tag);
+            self->m_editedKeys.remove(key);
+            self->m_deletedKeys.remove(key);
             self->m_filter->clear();
             self->fillTags();
             self->selectTag(result.record.tag);
             self->m_status->setText(
-                QStringLiteral("Cached \"%1\"; Save and Close to apply.").arg(result.record.tag));
+                QStringLiteral("Cached and saved \"%1\" to the local wiki cache.").arg(result.record.tag));
         }else{
             self->m_status->setText(QStringLiteral("Fetch failed: %1").arg(error));
         }
-    },false);
+    },true);
 }
 
 void WikiManagerWindow::clearCache()

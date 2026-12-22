@@ -150,7 +150,7 @@ private:
     const WikiRecord* workingRecord(const QString& tag) const;
     QList<QListWidgetItem*> selectedTagItems() const;
     QList<QListWidgetItem*> selectedAliasItems() const;
-    void replaceWorkingRecord(const WikiRecord& record);
+    void replaceWorkingRecord(const WikiRecord& record,const QString& preferredTag=QString());
 
     QVector<WikiRecord> m_records;
     QSet<QString> m_editedKeys;

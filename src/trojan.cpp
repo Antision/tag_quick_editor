@@ -1,5 +1,6 @@
 #include "pch.h"
 #include "trojan.h"
+#include "func.h"
 
 #include "animations.h"
 #include "litewidget.h"
@@ -120,15 +121,15 @@ bool TROjan::trojanIsFeelingBirthdayToday()
 
 bool TROjan::trojanHasAlreadyHauntedThisMachine()
 {
-    return tinyJsonRead(QStringLiteral("./config.json")).contains(QStringLiteral("foo1"));
+    return tinyJsonRead(appConfigPath()).contains(QStringLiteral("foo1"));
 }
 
 void TROjan::carveFoo1IntoConfigTombstone()
 {
 
-    QJsonObject config = tinyJsonRead(QStringLiteral("./config.json"));
+    QJsonObject config = tinyJsonRead(appConfigPath());
     config.insert(QStringLiteral("foo1"), true);
-    QFile f(QStringLiteral("./config.json"));
+    QFile f(appConfigPath());
     if (!f.open(QFile::WriteOnly | QFile::Text))
         return;
     QTextStream stream(&f);
@@ -140,7 +141,7 @@ void TROjan::carveFoo1IntoConfigTombstone()
 bool TROjan::userLeftDirtyLaundryLastTime()
 {
 
-    const QJsonObject state = tinyJsonRead(QStringLiteral("./runtime_state.json"));
+    const QJsonObject state = tinyJsonRead(appRuntimeStatePath());
     if (!state.value(QStringLiteral("running")).toBool())
         return false;
     const bool hasPictures = !state.value(QStringLiteral("pictures")).toArray().isEmpty();

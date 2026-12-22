@@ -998,6 +998,9 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     // also read backwards when editing, so [black] [ribbon trim] lights the
     // ribbon-trimmed button again.
     widget->setStandaloneModifiers(clothesStandaloneModifierForms());
+    // A generic old type is not a modifier: replacing it with a concrete type
+    // keeps only the descriptors ("checkered clothes" -> "checkered apron").
+    widget->setReplaceableTypePrefixWords(genericGarmentWords());
     // The modifier column is a little wider than the bare captions ask for: the
     // two-column sections (naked / open / unworn, crotchless / double-breasted /
     // side slit) and the long trims must not squeeze the labels.
@@ -1011,7 +1014,15 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     // dress", so the dress button lights up, and a click on it must clear it.
     // (current, requested): only a child spelling that is already composed makes
     // the parent a toggle-off; picking a child of the composed parent switches.
-    widget->setTypeFamily([](const QString& current,const QString& requested){ return clothesTypeIsA(current,requested); });
+    widget->setTypeFamily([](const QString& current,const QString& requested){
+        // A captured singular alias is shown by the thighhighs button, but the
+        // button itself is the plural spelling. Clicking it edits thighhigh ->
+        // thighhighs (reverse direction); the singular is never a selectable
+        // add-widget type, so thighhighs can never be switched to it.
+        if(current==qsl("thighhigh")&&requested==qsl("thighhighs"))
+            return false;
+        return clothesTypeIsA(current,requested);
+    });
     // The type list reads tags before the buttons do, exactly as it did when it
     // was the only control here.
     auto* clothesList = new ClothesList(widget,taglistwidget);

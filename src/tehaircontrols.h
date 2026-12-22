@@ -1111,6 +1111,21 @@ struct ponytail_buttongroup : public teTagButtonGroup {
         if(!mergeAllowed(*slot,*tag))
             return false;
         bool (&kinds)[4]=twin?kindOfTwintails:kindOfPonytail;
+        // Level 1 only removes a redundant spelling: the merged kind set must
+        // be one of the two inputs. "twintails" + "low twintails" survives as
+        // the latter, while "low twintails" + "short twintails" would invent
+        // the non-Danbooru "short low twintails" and must stay apart.
+        if(mergeLevel==1){
+            bool incomingContained=true,existingContained=true;
+            for(int i=0;i<4;++i){
+                if(tail.kinds[i]&&!kinds[i])
+                    incomingContained=false;
+                if(kinds[i]&&!tail.kinds[i])
+                    existingContained=false;
+            }
+            if(!incomingContained&&!existingContained)
+                return false;
+        }
         markMerged(*slot,*tag);
         for(int i=0;i<4;++i)
             if(tail.kinds[i])

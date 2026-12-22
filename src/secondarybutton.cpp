@@ -303,6 +303,13 @@ QString SecondaryButton::paletteTagFor(const QString& tagText) const
     if (m_ownTag == qsl("strap")
         && clothesTypeIsStrapFamily(clothesTypeSuffix(teTag(tagText))))
         return clothesTypeSuffix(teTag(tagText));
+    // Like strap/straps, thighhigh/thighhighs are one family. Return the
+    // spelling actually present in the edited tag: "single thighhigh" lights
+    // and captions the thighhighs button as singular, and the add widget keeps
+    // that spelling when a colour is applied.
+    if (m_ownTag == qsl("thighhighs")
+        && clothesTypeIsThighhighFamily(clothesTypeSuffix(teTag(tagText))))
+        return clothesTypeSuffix(teTag(tagText));
     return QString();
 }
 
@@ -1342,6 +1349,9 @@ bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
     // including tags that are not spelled out in its menu.
     if (m_ownTag == qsl("strap") && tag
         && clothesTypeIsStrapFamily(clothesTypeSuffix(*tag)))
+        return true;
+    if (m_ownTag == qsl("thighhighs") && tag
+        && clothesTypeIsThighhighFamily(clothesTypeSuffix(*tag)))
         return true;
     const QString canonical = canonicalTag(text);
     if (canonical.isEmpty())

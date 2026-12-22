@@ -335,6 +335,14 @@ MainWindow::MainWindow(QWidget *parent)
         if(proxyUiSelf&&proxyUiSelf->wikiManager)
             proxyUiSelf->wikiManager->syncProxyFromSettings();
     });
+    setWikiStoreAlertHandler([proxyUiSelf](const QString& message){
+        if(!proxyUiSelf)
+            return;
+        QTimer::singleShot(0,proxyUiSelf,[proxyUiSelf,message]{
+            if(proxyUiSelf&&global_window)
+                createFloatingLabel(global_window,message);
+        });
+    });
     // The fake title bar is a QMenuBar; its height is whatever the current
     // style/Qt version derives from font metrics (35 logical px here on Qt 6.9,
     // and a different value on another Qt version or with a bigger system text
@@ -2664,6 +2672,7 @@ void MainWindow::cancelPendingWork()
 MainWindow::~MainWindow()
 {
     setWikiProxyChangedHandler({});
+    setWikiStoreAlertHandler({});
     // Stop every timer first: none of them may fire while the widgets are gone.
     if (m_navNativeFilter) {
         qApp->removeNativeEventFilter(m_navNativeFilter);
@@ -2784,7 +2793,7 @@ int MainWindow::saveState(bool ifRunning)
 
     doc.setObject(configObj);
 
-    QFile f("./runtime_state.json");
+    QFile f(appRuntimeStatePath());
     if (f.open(QFile::WriteOnly | QFile::Text)) {
         QTextStream stream(&f);
         stream.setEncoding(QStringConverter::Utf8);
@@ -2797,7 +2806,7 @@ int MainWindow::saveState(bool ifRunning)
 
 int MainWindow::loadState()
 {
-    QFile f("./runtime_state.json");
+    QFile f(appRuntimeStatePath());
     if (!f.open(QFile::ReadOnly | QFile::Text)) {
         return -1;
     }
@@ -3071,7 +3080,7 @@ saveFlag:
 
         configObj.insert("running", false);
         doc.setObject(configObj);
-        QFile f("./runtime_state.json");
+        QFile f(appRuntimeStatePath());
         if (f.open(QFile::WriteOnly | QFile::Text)) {
             QTextStream stream(&f);
             stream.setEncoding(QStringConverter::Utf8);

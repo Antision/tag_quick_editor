@@ -92,6 +92,10 @@ public:
     /// chosen ("ribbon-trimmed" -> "ribbon trim"). Empty in dialogs that do not
     /// want the behaviour.
     QHash<QString,QString> m_standaloneModifiers;
+    QStringList m_replaceableTypePrefixWords;
+    /// Editing "colored inner hair": a concrete colour replaces the generic
+    /// placeholder "colored" instead of being added alongside it.
+    bool m_dropColoredPlaceholder=false;
     void uncheckAllButtons();
     /// Clears every tick and announces "no tag": the dialog is composing a new one.
     void startNewTag();
@@ -213,6 +217,14 @@ public:
     void setStandaloneModifiers(const QHash<QString,QString>& forms)
     {
         m_standaloneModifiers = forms;
+    }
+
+    /// Old whole-garment words that must disappear from the leftover prefix
+    /// once a concrete type is selected while editing ("checkered clothes" ->
+    /// "checkered apron", not "checkered clothes apron").
+    void setReplaceableTypePrefixWords(const QStringList& words)
+    {
+        m_replaceableTypePrefixWords = words;
     }
 
     /// When section `index` has no checked button but something else was

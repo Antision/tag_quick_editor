@@ -7,7 +7,7 @@
  *
  * Two very different kinds of data live here:
  *  - the record (aliases / shown aliases / definition) is small and lives next
- *    to tag.tag as `wiki.json` unless the user chooses "memory only";
+ *    beside the executable as `wiki.json`, independent of the launch directory;
  *  - the rendered page + its thumbnails are large, so they go to the configured
  *    cache directory (or are kept in memory, or not kept at all).
  */
@@ -18,6 +18,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVector>
+#include <functional>
 
 enum class WikiCacheMode {
     Disk = 0,       ///< thumbnails under <cacheDir>/wiki/thumbs/
@@ -40,6 +41,11 @@ struct WikiSettings {
 };
 
 extern WikiSettings wikiSettings;
+
+/// Reports persistence failures that the user has to know about (the store is
+/// not a QObject and may be used before the main window exists).
+using WikiStoreAlertHandler=std::function<void(const QString&)>;
+void setWikiStoreAlertHandler(WikiStoreAlertHandler handler);
 
 /// One image referenced by a wiki page. `token` is the local file name
 /// (`img_<hash>.<ext>`); `url` is where Danbooru serves it from.
@@ -109,6 +115,9 @@ public:
     void load();
     bool save();
     QString recordFilePath() const;
+    /// Tests can point recordFile at a temporary directory instead of the
+    /// executable directory. Empty restores the normal location.
+    void setRecordFilePathOverride(const QString& path){ m_recordFilePathOverride=path; }
 
     const WikiRecord* record(const QString& tag) const;
     WikiRecord* record(const QString& tag);
@@ -162,6 +171,13 @@ private:
     QHash<QString,QImage> m_memoryImages;
     QSet<QString> m_pinnedTokens;
     bool m_loaded=false;
+    /// A corrupt record file could not be moved/copied aside. Refuse to
+    /// overwrite it with an empty/new store until the file is recovered.
+    bool m_blockOverwrite=false;
+    /// No record file existed, but thumbnails did. Do not turn that recovery
+    /// state into a valid empty cache on exit.
+    bool m_refuseEmptyWrite=false;
+    QString m_recordFilePathOverride;
 };
 
 #endif // WIKISTORE_H

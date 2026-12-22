@@ -4,6 +4,7 @@
 
 #include <QCoreApplication>
 #include <QCryptographicHash>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -18,6 +19,22 @@
 #include <algorithm>
 
 WikiSettings wikiSettings;
+
+namespace {
+WikiStoreAlertHandler g_wikiStoreAlertHandler;
+
+void notifyWikiStoreFailure(const QString& message)
+{
+    telog(message);
+    if(g_wikiStoreAlertHandler)
+        g_wikiStoreAlertHandler(message);
+}
+} // namespace
+
+void setWikiStoreAlertHandler(WikiStoreAlertHandler handler)
+{
+    g_wikiStoreAlertHandler=std::move(handler);
+}
 
 QString wikiKey(const QString& tag)
 {
@@ -53,8 +70,12 @@ QString wikiSafeComponent(const QString& text)
 QString effectiveWikiCacheDir()
 {
     const QString configured=wikiSettings.cacheDir.trimmed();
-    if(!configured.isEmpty())
-        return QDir::cleanPath(configured);
+    if(!configured.isEmpty()){
+        const QDir configuredDir(configured);
+        return configuredDir.isAbsolute()
+            ?QDir::cleanPath(configured)
+            :QDir::cleanPath(QDir(QCoreApplication::applicationDirPath()).filePath(configured));
+    }
     return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("cache"));
 }
 
@@ -100,6 +121,8 @@ WikiStore& WikiStore::instance()
 
 QString WikiStore::recordFilePath() const
 {
+    if(!m_recordFilePathOverride.isEmpty())
+        return m_recordFilePathOverride;
     return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("wiki.json"));
 }
 
@@ -107,19 +130,73 @@ void WikiStore::load()
 {
     m_records.clear();
     m_posts.clear();
-    QFile file(recordFilePath());
+    m_blockOverwrite=false;
+    m_refuseEmptyWrite=false;
+    const QString path=recordFilePath();
+    QFile file(path);
     if(!file.open(QIODevice::ReadOnly)){
+        if(file.exists()){
+            // An existing file we cannot read may still hold the real cache;
+            // neither garbage-collect its thumbnails nor overwrite it.
+            m_blockOverwrite=true;
+            notifyWikiStoreFailure(QStringLiteral(
+                "[wiki] cannot read %1: %2. The file will not be overwritten and existing thumbnails were kept.")
+                .arg(path,file.errorString()));
+        }else{
+            const QDir thumbs(thumbnailDir());
+            m_refuseEmptyWrite=thumbs.exists()
+                &&!thumbs.entryList(QDir::Files|QDir::Hidden|QDir::NoDotAndDotDot).isEmpty();
+        }
         m_loaded=true;
-        collectGarbage();
         return;
     }
     QJsonParseError error{};
-    const QJsonDocument doc=QJsonDocument::fromJson(file.readAll(),&error);
+    const QByteArray bytes=file.readAll();
+    const QJsonDocument doc=QJsonDocument::fromJson(bytes,&error);
     file.close();
-    if(error.error!=QJsonParseError::NoError||!doc.isObject()){
-        telog(QStringLiteral("[wiki] failed to read wiki.json: %1").arg(error.errorString()));
+    const QJsonObject root=doc.object();
+    const QJsonValue tagsValue=root.value(QStringLiteral("tags"));
+    const QJsonValue postsValue=root.value(QStringLiteral("posts"));
+    bool valid=error.error==QJsonParseError::NoError&&doc.isObject()
+               &&((tagsValue.isObject())||(postsValue.isObject()))
+               &&(!tagsValue.isUndefined()||!postsValue.isUndefined());
+    auto entriesAreObjects=[](const QJsonValue& value){
+        if(value.isUndefined())
+            return true;
+        if(!value.isObject())
+            return false;
+        const QJsonObject object=value.toObject();
+        for(auto it=object.begin();it!=object.end();++it)
+            if(!it.value().isObject())
+                return false;
+        return true;
+    };
+    valid=valid&&entriesAreObjects(tagsValue)&&entriesAreObjects(postsValue);
+    if(!valid){
+        // Never treat a damaged record file as an empty cache: collecting
+        // garbage here would delete every thumbnail, and the next save would
+        // overwrite the record file with an empty store. Quarantine the bad
+        // file first and keep all thumbnails available for recovery.
+        const QString stamp=QDateTime::currentDateTimeUtc().toString(QStringLiteral("yyyyMMdd-HHmmsszzz"));
+        const QString backup=path+QStringLiteral(".corrupt-")+stamp+QStringLiteral(".bak");
+        const QString reason=error.error!=QJsonParseError::NoError
+            ?error.errorString():QStringLiteral("invalid record structure");
+        const bool moved=QFile::rename(path,backup);
+        const bool copied=!moved&&QFile::copy(path,backup);
+        if(!moved&&!copied){
+            m_blockOverwrite=true;
+            notifyWikiStoreFailure(QStringLiteral(
+                "[wiki] wiki.json is damaged and could not be backed up (%1). "
+                "The file will not be overwritten and thumbnails were kept.")
+                .arg(reason));
+        }else{
+            m_refuseEmptyWrite=true;
+            notifyWikiStoreFailure(QStringLiteral(
+                "[wiki] wiki.json was damaged (%1). The original was preserved as %2; "
+                "thumbnails were kept and can be rebuilt from a recovered copy.")
+                .arg(reason,backup));
+        }
         m_loaded=true;
-        collectGarbage();
         return;
     }
     auto parseRecord=[this](const QJsonObject& obj,const QString& fallbackTag,bool post){
@@ -177,12 +254,12 @@ void WikiStore::load()
             record.shownAliases=record.aliases;
         return record;
     };
-    const QJsonObject tags=doc.object().value(QStringLiteral("tags")).toObject();
+    const QJsonObject tags=tagsValue.toObject();
     for(auto it=tags.begin();it!=tags.end();++it){
         const WikiRecord record=parseRecord(it.value().toObject(),it.key(),false);
         m_records.insert(wikiKey(record.tag),record);
     }
-    const QJsonObject posts=doc.object().value(QStringLiteral("posts")).toObject();
+    const QJsonObject posts=postsValue.toObject();
     for(auto it=posts.begin();it!=posts.end();++it){
         const WikiRecord record=parseRecord(it.value().toObject(),
                                             QStringLiteral("post:")+it.key(),true);
@@ -196,6 +273,23 @@ void WikiStore::load()
 
 bool WikiStore::save()
 {
+    if(m_blockOverwrite){
+        notifyWikiStoreFailure(QStringLiteral(
+            "[wiki] save refused: the damaged wiki.json could not be backed up safely (%1)")
+            .arg(recordFilePath()));
+        return false;
+    }
+    if(m_records.isEmpty()&&m_posts.isEmpty()&&m_refuseEmptyWrite){
+        // A recovered/missing record file must not be replaced by a valid but
+        // empty one: the next startup would mistake it for an empty cache and
+        // garbage-collect every thumbnail that survived the incident.
+        const QDir thumbs(thumbnailDir());
+        if(thumbs.exists()
+           &&!thumbs.entryList(QDir::Files|QDir::Hidden|QDir::NoDotAndDotDot).isEmpty()){
+            telog(QStringLiteral("[wiki] kept thumbnails and did not write an empty wiki.json"));
+            return true;
+        }
+    }
     auto recordJson=[](const WikiRecord& record){
         QJsonObject obj;
         obj.insert(QStringLiteral("tag"),record.tag);
@@ -234,14 +328,27 @@ bool WikiStore::save()
     root.insert(QStringLiteral("posts"),posts);
     QSaveFile file(recordFilePath());
     if(!file.open(QIODevice::WriteOnly)){
-        telog(QStringLiteral("[wiki] cannot write %1").arg(recordFilePath()));
+        notifyWikiStoreFailure(QStringLiteral(
+            "[wiki] cannot write %1: %2. New wiki lookups may be lost on exit.")
+            .arg(recordFilePath(),file.errorString()));
         return false;
     }
-    file.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+    const QByteArray data=QJsonDocument(root).toJson(QJsonDocument::Indented);
+    if(file.write(data)!=data.size()){
+        const QString error=file.errorString();
+        file.cancelWriting();
+        notifyWikiStoreFailure(QStringLiteral(
+            "[wiki] incomplete write to %1: %2. New wiki lookups may be lost on exit.")
+            .arg(recordFilePath(),error));
+        return false;
+    }
     if(!file.commit()){
-        telog(QStringLiteral("[wiki] failed to save wiki.json"));
+        notifyWikiStoreFailure(QStringLiteral(
+            "[wiki] failed to save %1: %2. New wiki lookups may be lost on exit.")
+            .arg(recordFilePath(),file.errorString()));
         return false;
     }
+    m_refuseEmptyWrite=false;
     return true;
 }
 
@@ -287,15 +394,21 @@ void WikiStore::storeRecord(const WikiRecord& record)
     if(record.tag.trimmed().isEmpty())
         return;
     m_records.insert(wikiKey(record.tag),record);
-    save();
-    collectGarbage();
+    if(save())
+        collectGarbage();
 }
 
 void WikiStore::removeRecord(const QString& tag)
 {
-    if(m_records.remove(wikiKey(tag))>0){
-        save();
-        collectGarbage();
+    const QString key=wikiKey(tag);
+    const auto it=m_records.find(key);
+    if(it!=m_records.end()){
+        const WikiRecord old=it.value();
+        m_records.remove(key);
+        if(save())
+            collectGarbage();
+        else
+            m_records.insert(key,old);      // keep memory consistent with the old file
     }
 }
 
@@ -317,8 +430,8 @@ void WikiStore::storePostRecord(const QString& postId,const WikiRecord& record)
     if(key.isEmpty())
         return;
     m_posts.insert(key,record);
-    save();
-    collectGarbage();
+    if(save())
+        collectGarbage();
 }
 
 QString WikiStore::postUrlForImageToken(const QString& token) const
@@ -348,12 +461,14 @@ void WikiStore::setShownAliases(const QString& tag,const QStringList& shown)
     WikiRecord* rec=record(tag);
     if(!rec)
         return;
+    const QStringList oldShown=rec->shownAliases;
     QStringList filtered;
     for(const QString& alias:rec->aliases)
         if(shown.contains(alias)&&!filtered.contains(alias))
             filtered.append(alias);
     rec->shownAliases=filtered;
-    save();
+    if(!save())
+        record(tag)->shownAliases=oldShown;
 }
 
 QStringList WikiStore::shownAliasesFor(const QString& tag) const
@@ -515,6 +630,15 @@ bool WikiStore::loadCachedPage(const QString& tag,WikiCachedPage* out) const
 
 void WikiStore::collectGarbage()
 {
+    // A quarantined wiki.json is the user's recovery copy. Until they have
+    // restored it, never delete unreferenced thumbnails: those files may be
+    // exactly what the recovered records need. The same check survives
+    // restarts because the backup lives on disk beside wiki.json.
+    const QDir recordDir(QFileInfo(recordFilePath()).absolutePath());
+    if(!recordDir.entryList({QStringLiteral("wiki.json.corrupt-*.bak")},QDir::Files).isEmpty()){
+        telog(QStringLiteral("[wiki] damaged-record backup present; keeping thumbnails for recovery"));
+        return;
+    }
     QSet<QString> referenced;
     for(const WikiRecord& record:m_records)
         for(const WikiImageRef& ref:record.images)

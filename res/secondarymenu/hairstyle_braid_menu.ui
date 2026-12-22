@@ -117,6 +117,13 @@
      <property name="tags" stdset="0"><string>half up half down braid</string></property>
     </widget>
    </item>
+   <item row="7" column="1">
+    <widget class="QPushButton" name="chk_single_braided_sidelock">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single braided sidelock</string></property>
+     <property name="tags" stdset="0"><string>single braided sidelock</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

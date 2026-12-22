@@ -279,9 +279,16 @@
     <property name="tags" stdset="0"><string>pubic hair</string></property>
     <property name="submenu" stdset="0"><string>:/secondarymenu/pubic_hair_menu.ui</string></property>
     <property name="family" stdset="0"><bool>true</bool></property>
+    </widget>
+   </item>
+<item row="7" column="3">
+   <widget class="QPushButton" name="chk_tongue">
+    <property name="checkable"><bool>true</bool></property>
+    <property name="text"><string>tongue</string></property>
+    <property name="tags" stdset="0"><string>tongue</string></property>
    </widget>
   </item>
-</layout>
+  </layout>
  </widget>
  <resources/>
  <connections/>

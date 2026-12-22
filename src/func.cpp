@@ -3,6 +3,8 @@
 #include <QFile>
 #include <QPointer>
 #include <QTextStream>
+#include <QCoreApplication>
+#include <QDir>
 #include "pch.h"
 #include"mainwindow.h"
 #include "danbooruclient.h"
@@ -14,6 +16,16 @@
 QString mergeARoot;
 QString mergeBRoot;
 bool datasetAutoPaste = true;
+
+QString appConfigPath()
+{
+    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("config.json"));
+}
+
+QString appRuntimeStatePath()
+{
+    return QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("runtime_state.json"));
+}
 
 void setStyleSheetOnce(QWidget* widget,const QString& sheet){
     if (!widget)
@@ -167,7 +179,7 @@ std::function<void(const QString&)> g_wikiProxyChangedHandler;
 
 QString wikiProxyFromConfigFile()
 {
-    QFile f(QStringLiteral("./config.json"));
+    QFile f(appConfigPath());
     if(!f.open(QFile::ReadOnly | QFile::Text))
         return {};
     const QByteArray data=f.readAll();
@@ -224,7 +236,7 @@ QString rememberDetectedWikiProxy(const QString& detected)
 }
 
 int load_config(){
-    QFile f("./config.json");
+    QFile f(appConfigPath());
     QJsonObject configObj;
     try{
         if(!f.open(QFile::ReadOnly | QFile::Text)){
@@ -446,7 +458,7 @@ int save_config() {
     configObj.insert("tagDecorations", tagDecorationArr);
 
     {
-        QFile previous("./config.json");
+    QFile previous(appConfigPath());
         if (previous.open(QFile::ReadOnly | QFile::Text)) {
             const QJsonDocument previousDoc = QJsonDocument::fromJson(previous.readAll());
             previous.close();
@@ -456,7 +468,7 @@ int save_config() {
     }
 
     doc.setObject(configObj);
-    QFile f("./config.json");
+    QFile f(appConfigPath());
     if (f.open(QFile::WriteOnly | QFile::Text)) {
         QTextStream stream(&f);
         stream.setEncoding(QStringConverter::Utf8);
