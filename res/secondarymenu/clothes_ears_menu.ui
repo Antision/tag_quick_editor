@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_ears_menu</class>
- <widget class="QWidget" name="clothes_ears_menu">
+ <class>clothes_ears</class>
+ <widget class="QWidget" name="clothes_ears">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>ears</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_wolf_ears">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐺 wolf ears</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>ears</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_horse_ears">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐴 horse ears</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>ears</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_pointy_ears">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🔺 pointy ears</string></property>
@@ -76,11 +76,51 @@
      <property name="group" stdset="0"><string>ears</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_animal_ears">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👂 animal ears</string></property>
      <property name="tags" stdset="0"><string>animal ears</string></property>
+     <property name="group" stdset="0"><string>ears</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_fake_animal_ears">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👂 fake animal ears</string></property>
+     <property name="tags" stdset="0"><string>fake animal ears</string></property>
+     <property name="group" stdset="0"><string>ears</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_mouse_ears">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐭 mouse ears</string></property>
+     <property name="tags" stdset="0"><string>mouse ears</string></property>
+     <property name="group" stdset="0"><string>ears</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_cow_ears">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐮 cow ears</string></property>
+     <property name="tags" stdset="0"><string>cow ears</string></property>
+     <property name="group" stdset="0"><string>ears</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_tiger_ears">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐯 tiger ears</string></property>
+     <property name="tags" stdset="0"><string>tiger ears</string></property>
+     <property name="group" stdset="0"><string>ears</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_raccoon_ears">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🦝 raccoon ears</string></property>
+     <property name="tags" stdset="0"><string>raccoon ears</string></property>
      <property name="group" stdset="0"><string>ears</string></property>
     </widget>
    </item>

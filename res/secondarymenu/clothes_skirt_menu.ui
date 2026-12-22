@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_skirt_menu</class>
- <widget class="QWidget" name="clothes_skirt_menu">
+ <class>clothes_skirt</class>
+ <widget class="QWidget" name="clothes_skirt">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -84,7 +84,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="9" column="0">
     <widget class="QPushButton" name="chk_high_waist_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👗 high-waist skirt</string></property>
@@ -92,7 +92,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="10" column="0">
     <widget class="QPushButton" name="chk_suspender_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩱 suspender skirt</string></property>
@@ -100,7 +100,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_microskirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👗 microskirt</string></property>
@@ -108,7 +108,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_showgirl_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🎭 showgirl skirt</string></property>
@@ -116,7 +116,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_bubble_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🫧 bubble skirt</string></property>
@@ -124,7 +124,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="5" column="1">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_overskirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👗 overskirt</string></property>
@@ -132,7 +132,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="6" column="1">
+   <item row="4" column="1">
     <widget class="QPushButton" name="chk_tutu">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩰 tutu</string></property>
@@ -140,7 +140,7 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="7" column="1">
+   <item row="5" column="1">
     <widget class="QPushButton" name="chk_overall_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👖 overall skirt</string></property>
@@ -148,11 +148,35 @@
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>
-   <item row="8" column="1">
+   <item row="6" column="1">
     <widget class="QPushButton" name="chk_pencil_skirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>✏️ pencil skirt</string></property>
      <property name="tags" stdset="0"><string>pencil skirt</string></property>
+     <property name="group" stdset="0"><string>skirt</string></property>
+    </widget>
+   </item>
+   <item row="7" column="1">
+    <widget class="QPushButton" name="chk_hakama_skirt">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👗 hakama skirt</string></property>
+     <property name="tags" stdset="0"><string>hakama skirt</string></property>
+     <property name="group" stdset="0"><string>skirt</string></property>
+    </widget>
+   </item>
+   <item row="8" column="1">
+    <widget class="QPushButton" name="chk_layered_skirt">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👗 layered skirt</string></property>
+     <property name="tags" stdset="0"><string>layered skirt</string></property>
+     <property name="group" stdset="0"><string>skirt</string></property>
+    </widget>
+   </item>
+   <item row="9" column="1">
+    <widget class="QPushButton" name="chk_bikini_skirt">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👙 bikini skirt</string></property>
+     <property name="tags" stdset="0"><string>bikini skirt</string></property>
      <property name="group" stdset="0"><string>skirt</string></property>
     </widget>
    </item>

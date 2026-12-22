@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_dress_menu</class>
- <widget class="QWidget" name="clothes_dress_menu">
+ <class>clothes_dress</class>
+ <widget class="QWidget" name="clothes_dress">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_halter_dress">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👗 halter dress</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_sweater_dress">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧶 sweater dress</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="7" column="0">
     <widget class="QPushButton" name="chk_nightgown">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🌙 nightgown</string></property>
@@ -76,7 +76,7 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_evening_gown">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🌃 evening gown</string></property>
@@ -84,14 +84,62 @@
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
    </item>
-  <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_pleated_dress">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pleated dress</string></property>
      <property name="tags" stdset="0"><string>pleated dress</string></property>
      <property name="group" stdset="0"><string>dress</string></property>
     </widget>
-  </item>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_short_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>💃 short dress</string></property>
+     <property name="tags" stdset="0"><string>short dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_strapless_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👗 strapless dress</string></property>
+     <property name="tags" stdset="0"><string>strapless dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_long_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👗 long dress</string></property>
+     <property name="tags" stdset="0"><string>long dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_collared_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👔 collared dress</string></property>
+     <property name="tags" stdset="0"><string>collared dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_off_shoulder_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>💃 off-shoulder dress</string></property>
+     <property name="tags" stdset="0"><string>off-shoulder dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
+   <item row="7" column="1">
+    <widget class="QPushButton" name="chk_layered_dress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👗 layered dress</string></property>
+     <property name="tags" stdset="0"><string>layered dress</string></property>
+     <property name="group" stdset="0"><string>dress</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

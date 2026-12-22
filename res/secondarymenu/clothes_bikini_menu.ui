@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_bikini_menu</class>
- <widget class="QWidget" name="clothes_bikini_menu">
+ <class>clothes_bikini</class>
+ <widget class="QWidget" name="clothes_bikini">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>bikini</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_thong_bikini">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩲 thong bikini</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>bikini</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_lowleg_bikini">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👙 lowleg bikini</string></property>
@@ -68,11 +68,27 @@
      <property name="group" stdset="0"><string>bikini</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_sports_bikini">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👙 sports bikini</string></property>
      <property name="tags" stdset="0"><string>sports bikini</string></property>
+     <property name="group" stdset="0"><string>bikini</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_front_tie_bikini_top">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎀 front-tie bikini top</string></property>
+     <property name="tags" stdset="0"><string>front-tie bikini top</string></property>
+     <property name="group" stdset="0"><string>bikini</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_highleg_bikini">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👙 highleg bikini</string></property>
+     <property name="tags" stdset="0"><string>highleg bikini</string></property>
      <property name="group" stdset="0"><string>bikini</string></property>
     </widget>
    </item>

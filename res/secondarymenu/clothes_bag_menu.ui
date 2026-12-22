@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_bag_menu</class>
- <widget class="QWidget" name="clothes_bag_menu">
+ <class>clothes_bag</class>
+ <widget class="QWidget" name="clothes_bag">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -41,6 +41,14 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>💼 school briefcase</string></property>
      <property name="tags" stdset="0"><string>school briefcase</string></property>
+     <property name="group" stdset="0"><string>bag</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_shoulder_bag">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎒 shoulder bag</string></property>
+     <property name="tags" stdset="0"><string>shoulder bag</string></property>
      <property name="group" stdset="0"><string>bag</string></property>
     </widget>
    </item>

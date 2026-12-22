@@ -404,7 +404,7 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     // the next column. Dashed gray rules divide the three columns.
     auto* hairPalette = new colorsWidget({{{qsl("gradient"),qsl("streaked")},true},
                                           {{qsl("inner")},false},
-                                          {{qsl("hair"),qsl("eyes")},true}},
+                                          {{qsl("hair"),qsl("eyes"),qsl("pupils")},true}},
                                          nullptr, 0, {}, {}, nullptr, false, {1, 1, 2});
     hairPalette->setFallbackCategory(4,qsl("hair"));
     finishColumnLayout(hairPalette, 12, 8);
@@ -427,6 +427,7 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     // so they move into the add widget as global controls instead of taking a
     // row of the editor page. They still read the tag list like every control.
     auto* multicoloredEyes = new teTagCheckBox({ "multicolored eyes" });
+    auto* brightPupils = new teTagCheckBox({ "bright pupils" });
     auto* multicoloredHair = [] {
         auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/multicolored_hair_menu.ui"),
                                            qsl("multicolored hair"));
@@ -434,9 +435,10 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
         button->setOwnTag(qsl("multicolored hair"));
         return button;
     }();
-    hairPalette->addGlobalControls({multicoloredEyes,multicoloredHair});
+    hairPalette->addGlobalControls({multicoloredEyes,multicoloredHair,brightPupils});
     registerControl(multicoloredEyes);
     registerControl(multicoloredHair);
+    registerControl(brightPupils);
 
     addControl(new ponytail_buttongroup);
     // Hairstyles: the pure launcher below the ponytail control. The entries
@@ -977,7 +979,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
         {
             // The two pattern words sit next to each other (they are the two
             // triggers of the colour queue), the rest around them.
-            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("striped"),qsl("gradient"),qsl("fishnet")},false},
+            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("striped"),qsl("gradient"),qsl("fishnet"),qsl("layered")},false},
             {{qsl("naked"),qsl("open"),qsl("unworn")},false},
             {{qsl("see-through"),qsl("wet"),qsl("backless"),qsl("sleeveless")},false},
             {{qsl("crotchless"),qsl("double-breasted"),qsl("side slit")},false},

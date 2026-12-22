@@ -33,43 +33,59 @@ inline QStringList headClothesTypes{
     // Capture-only generic word: "asymmetrical headwear" merges like the other
     // generic garment words (level 3, or manually).
     qsl("headwear"),
+    // `cap` is the ambiguous base word (Danbooru: "do not use"): it is capture-only,
+    // the cap button is a pure launcher. Every "<word> cap" resolves to this suffix
+    // or to a longer registered cap type; `nightcap` is one word, so it is listed on
+    // its own.
+    qsl("cap"),
+    qsl("visor cap"),qsl("flat cap"),qsl("garrison cap"),qsl("jester cap"),
+    qsl("shako cap"),qsl("swim cap"),qsl("phrygian cap"),qsl("aviator cap"),
+    qsl("female service cap"),qsl("field cap"),qsl("nightcap"),
     qsl("hat"),qsl("beret"),qsl("witch hat"),qsl("mob cap"),qsl("baseball cap"),
     qsl("peaked cap"),qsl("top hat"),qsl("santa hat"),qsl("tokin hat"),qsl("sun hat"),
     qsl("beanie"),qsl("nurse cap"),qsl("straw hat"),qsl("newsboy cap"),qsl("sailor hat"),
     qsl("bonnet"),qsl("cowboy hat"),qsl("fedora"),qsl("jingasa"),qsl("deerstalker"),
     qsl("bucket hat"),qsl("ushanka"),qsl("mortarboard"),
-    qsl("helmet"),qsl("hood"),
+    qsl("mini hat"),qsl("animal hat"),
+    qsl("turban"),qsl("tricorne"),qsl("bicorne"),qsl("kepi"),
+    qsl("tam o' shanter"),qsl("tate eboshi"),qsl("qingdai guanmao"),qsl("chinstrap"),
+    qsl("helmet"),qsl("hood"),qsl("animal hood"),
     qsl("crown"),qsl("tiara"),qsl("circlet"),qsl("headpiece"),qsl("head wreath"),
-    qsl("laurel crown"),
+    qsl("laurel crown"),qsl("mini crown"),qsl("triangular headpiece"),
     qsl("hairband"),
+    qsl("animal ear hairband"),qsl("rabbit ear hairband"),qsl("bow hairband"),
     qsl("headband"),qsl("forehead protector"),qsl("hachimaki"),qsl("sweatband"),
     qsl("veil"),qsl("bridal veil"),
     qsl("headdress"),qsl("ornament"),qsl("headscarf"),qsl("bandana"),qsl("balaclava"),
-    qsl("coif"),qsl("ear covers"),qsl("wig"),
+    qsl("coif"),qsl("ear covers"),qsl("wig"),qsl("earmuffs"),
+    qsl("hat flower"),qsl("hat feather"),
     // bows and ribbons (§2.2): both are base words of their own family
     qsl("bow"),qsl("hair bow"),qsl("back bow"),qsl("ear bow"),qsl("bow choker"),
-    qsl("bow legwear"),qsl("chest bow"),qsl("wrist bow"),
+    qsl("bow legwear"),qsl("chest bow"),qsl("wrist bow"),qsl("hat bow"),
     qsl("ribbon"),qsl("hair ribbon"),qsl("neck ribbon"),qsl("tress ribbon"),
     qsl("leg ribbon"),qsl("arm ribbon"),qsl("thigh ribbon"),qsl("footwear ribbon"),
+    qsl("hat ribbon"),
     // hair ornaments (§2.3)
     qsl("hair ornament"),qsl("hairclip"),qsl("hair flower"),qsl("hair tubes"),
     qsl("hair bobbles"),qsl("hair scrunchie"),qsl("hair tie"),qsl("hair stick"),
     qsl("kanzashi"),qsl("hair beads"),
     // eyes, face, neck, shoulders (§2.4)
     qsl("glasses"),qsl("sunglasses"),qsl("goggles"),qsl("monocle"),qsl("pince-nez"),
-    qsl("mask"),qsl("surgical mask"),
+    qsl("mask"),qsl("surgical mask"),qsl("mouth mask"),qsl("fox mask"),
     qsl("eyepatch"),qsl("medical eyepatch"),
     qsl("headphones"),qsl("headset"),qsl("earphones"),qsl("earpiece"),
     qsl("earrings"),qsl("hoop earrings"),qsl("stud earrings"),qsl("earclip"),
+    qsl("star earrings"),qsl("heart earrings"),
     qsl("ear chain"),
     qsl("collar"),qsl("sailor collar"),qsl("detached collar"),qsl("wing collar"),
     qsl("high collar"),qsl("fur collar"),qsl("mandarin collar"),qsl("neck ruff"),
-    qsl("usekh collar"),
+    qsl("usekh collar"),qsl("belt collar"),
     qsl("choker"),qsl("neck bell"),qsl("spiked collar"),qsl("ribbon choker"),
     qsl("o-ring choker"),qsl("pendant choker"),
     qsl("necktie"),qsl("ascot"),qsl("cross tie"),qsl("bolo tie"),
     qsl("bowtie"),qsl("neckerchief"),qsl("scarf"),
     qsl("necklace"),qsl("brooch"),qsl("pendant"),
+    qsl("cross necklace"),qsl("bead necklace"),
     qsl("tie clip"),qsl("badge"),
     qsl("cape"),qsl("capelet"),qsl("cloak"),qsl("hooded cloak"),qsl("waist cape"),
     qsl("side cape"),
@@ -79,19 +95,22 @@ inline QStringList headClothesTypes{
 inline QStringList upperBodyClothesTypes{
     qsl("shirt"),qsl("collared shirt"),qsl("sleeveless shirt"),qsl("dress shirt"),
     qsl("t-shirt"),qsl("blouse"),qsl("frilled shirt"),qsl("off-shoulder shirt"),
+    qsl("sailor shirt"),
     qsl("crop top"),qsl("halterneck"),qsl("tank top"),qsl("camisole"),qsl("bandeau"),
     qsl("tube top"),qsl("underbust"),qsl("bustier"),
     qsl("turtleneck"),
     qsl("sweater"),qsl("cardigan"),qsl("sweater vest"),qsl("turtleneck sweater"),
     qsl("ribbed sweater"),qsl("virgin killer sweater"),qsl("aran sweater"),
+    qsl("off-shoulder sweater"),
     qsl("jacket"),qsl("blazer"),qsl("suit jacket"),
     qsl("leather jacket"),qsl("letterman jacket"),qsl("bomber jacket"),
-    qsl("denim jacket"),qsl("sukajan"),
+    qsl("denim jacket"),qsl("sukajan"),qsl("hooded jacket"),qsl("track jacket"),
+    qsl("collared jacket"),
     qsl("coat"),qsl("tailcoat"),qsl("long coat"),qsl("winter coat"),qsl("trench coat"),
-    qsl("raincoat"),qsl("fur coat"),qsl("duffel coat"),qsl("overcoat"),
+    qsl("raincoat"),qsl("fur coat"),qsl("duffel coat"),qsl("overcoat"),qsl("lab coat"),
     qsl("hoodie"),
     qsl("vest"),qsl("waistcoat"),
-    qsl("apron"),
+    qsl("apron"),qsl("maid apron"),qsl("waist apron"),
     qsl("robe"),qsl("open robe"),qsl("bathrobe"),
     qsl("poncho"),qsl("tabard"),qsl("surcoat"),qsl("tunic"),qsl("shrug (clothing)"),
     qsl("corset"),qsl("muneate")
@@ -107,7 +126,8 @@ inline QStringList lowerBodyClothesTypes{
     qsl("skirt"),qsl("pleated skirt"),qsl("miniskirt"),qsl("plaid skirt"),
     qsl("long skirt"),qsl("high-waist skirt"),qsl("suspender skirt"),
     qsl("microskirt"),qsl("showgirl skirt"),qsl("bubble skirt"),qsl("overskirt"),
-    qsl("tutu"),qsl("overall skirt"),qsl("pencil skirt"),
+    qsl("tutu"),qsl("overall skirt"),qsl("pencil skirt"),qsl("hakama skirt"),
+    qsl("bikini skirt"),
     qsl("overalls")
 };
 inline QStringList legwearClothesTypes{
@@ -138,8 +158,10 @@ inline QStringList feetClothesTypes{
 inline QStringList fullBodyClothesTypes{
     qsl("dress"),qsl("sailor dress"),qsl("pinafore dress"),qsl("wedding dress"),
     qsl("sundress"),qsl("halter dress"),qsl("sweater dress"),qsl("nightgown"),
-    qsl("pleated dress"),
-    qsl("evening gown"),
+    qsl("pleated dress"),qsl("short dress"),qsl("strapless dress"),qsl("long dress"),
+    qsl("collared dress"),qsl("off-shoulder dress"),
+    qsl("evening gown"),qsl("gown"),
+    qsl("skirt set"),
     qsl("serafuku"),
     qsl("school uniform"),qsl("gakuran"),qsl("gym uniform"),
     qsl("meiji schoolgirl uniform"),
@@ -148,15 +170,16 @@ inline QStringList fullBodyClothesTypes{
     qsl("military uniform"),qsl("cheerleader"),
     qsl("uniform"),qsl("costume"),
     qsl("bodysuit"),qsl("mecha pilot suit"),qsl("bodystocking"),qsl("plugsuit"),
-    qsl("diving suit"),qsl("bikesuit"),qsl("wetsuit"),
+    qsl("plugsuit (evangelion)"),qsl("diving suit"),qsl("bikesuit"),qsl("wetsuit"),
     qsl("leotard"),qsl("playboy bunny"),qsl("strapless leotard"),
-    qsl("see-through leotard"),
+    qsl("see-through leotard"),qsl("highleg leotard"),
     qsl("swimsuit"),qsl("bikini"),qsl("one-piece swimsuit"),qsl("school swimsuit"),
     qsl("competition swimsuit"),qsl("slingshot swimsuit"),qsl("tankini"),
     qsl("rash guard"),qsl("swim briefs"),
+    qsl("highleg one-piece swimsuit"),
     qsl("side-tie bikini bottom"),qsl("string bikini"),qsl("micro bikini"),
     qsl("criss-cross halter"),qsl("thong bikini"),qsl("lowleg bikini"),
-    qsl("sports bikini"),
+    qsl("sports bikini"),qsl("highleg bikini"),qsl("front-tie bikini top"),
     qsl("jumpsuit"),qsl("romper"),qsl("unitard"),qsl("harem outfit"),qsl("babydoll"),
     qsl("kigurumi"),qsl("loincloth"),qsl("kesa"),qsl("cassock"),qsl("pajamas")
 };
@@ -178,9 +201,10 @@ inline QStringList accessoryClothesTypes{
     qsl("long sleeves"),qsl("short sleeves"),qsl("puffy sleeves"),qsl("wide sleeves"),
     qsl("frilled sleeves"),qsl("juliet sleeves"),qsl("sleeves rolled up"),
     qsl("layered sleeves"),qsl("sleeve cuffs"),
+    qsl("puffy short sleeves"),qsl("puffy long sleeves"),qsl("three-quarter sleeves"),
     // a spelling of its own (not a "sleeves" variant): the tag ends with its
     // own name, so the clothes list has to know it as a type to capture it
-    qsl("sleeves past wrists"),
+    qsl("sleeves past wrists"),qsl("sleeves past fingers"),
     // accessories added with their menus
     qsl("tassel"),qsl("tassel hair ornament"),qsl("neck tassel"),qsl("hat tassel"),
     qsl("fringe trim"),qsl("pom pom (clothes)"),
@@ -189,6 +213,7 @@ inline QStringList accessoryClothesTypes{
     // hands and arms (§2.12)
     qsl("gloves"),qsl("elbow gloves"),qsl("fingerless gloves"),qsl("bridal gauntlets"),
     qsl("mittens"),qsl("boxing gloves"),qsl("yugake"),
+    qsl("partially fingerless gloves"),qsl("half gloves"),qsl("paw gloves"),
     qsl("bracelet"),qsl("bangle"),qsl("spiked bracelet"),
     qsl("ring"),qsl("wedding ring"),
     qsl("wrist cuffs"),qsl("wrist scrunchie"),qsl("wristband"),qsl("armband"),
@@ -203,11 +228,14 @@ inline QStringList accessoryClothesTypes{
     qsl("garter"),qsl("garter straps"),qsl("garter belt"),
     qsl("thigh strap"),qsl("frilled thigh strap"),qsl("multiple thigh straps"),
     qsl("strap"),qsl("spaghetti strap"),qsl("panty straps"),
-    qsl("criss-cross straps"),
-    qsl("harness"),
+    qsl("criss-cross straps"),qsl("arm strap"),
+    qsl("harness"),qsl("pauldrons"),qsl("belt buckle"),qsl("pouch"),qsl("gauntlets"),
     // underwear (§2.14)
     qsl("panties"),qsl("bra"),qsl("lingerie"),qsl("sports bra"),qsl("pasties"),
-    qsl("boxer briefs"),
+    qsl("boxer briefs"),qsl("bow bra"),qsl("bow panties"),qsl("side-tie panties"),
+    qsl("highleg panties"),qsl("thong panties"),qsl("thong"),qsl("boxers"),
+    qsl("chemise"),qsl("g-string"),qsl("briefs"),
+    qsl("dress flower"),
     // "underwear" is the word the panties button deliberately does *not* use, but
     // genericClothesTypes still absorbs it into panties - old tags keep working
     // and stay editable (§2.14). Capture only, no button.
@@ -219,13 +247,16 @@ inline QStringList accessoryClothesTypes{
     // accessories with their own menu - and every menu entry is a type of its
     // own, which is what makes "red cat tail" keep `cat tail` in one piece.
     qsl("bag"),qsl("randoseru"),qsl("school bag"),qsl("school briefcase"),
+    qsl("shoulder bag"),
     qsl("halo"),
     qsl("tail"),qsl("cat tail"),qsl("fox tail"),qsl("wolf tail"),qsl("dog tail"),
     qsl("horse tail"),qsl("devil tail"),qsl("dragon tail"),qsl("fish tail"),
-    qsl("bird tail"),
+    qsl("bird tail"),qsl("demon tail"),qsl("rabbit tail"),qsl("fake tail"),
+    qsl("mouse tail"),qsl("shark tail"),
     qsl("ears"),qsl("animal ears"),qsl("cat ears"),qsl("rabbit ears"),
     qsl("fox ears"),qsl("dog ears"),qsl("wolf ears"),qsl("horse ears"),
-    qsl("pointy ears"),
+    qsl("pointy ears"),qsl("mouse ears"),qsl("cow ears"),
+    qsl("tiger ears"),qsl("raccoon ears"),
     qsl("drawstring"),
     // a cut-out is a state of a garment, but it is captured like a type (§2.15)
     qsl("clothing cutout")
@@ -514,6 +545,7 @@ inline std::multimap<QString, QString> prefix_front{
     // type of its own (a cropped jacket still IS a jacket, and a tag list may hold
     // only one of each garment).
     {qsl(""),qsl("cropped")},
+    {qsl(""),qsl("layered")},
     // garment details that stand in front of the type (§2.15)
     {qsl(""),qsl("naked")},
     {qsl(""),qsl("open")},

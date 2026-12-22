@@ -101,6 +101,7 @@
         <file alias="body_parts_uterus_menu.ui">../res/secondarymenu/body_parts_uterus_menu.ui</file>
         <file alias="censor_menu.ui">../res/secondarymenu/censor_menu.ui</file>
         <file alias="character_type_menu.ui">../res/secondarymenu/character_type_menu.ui</file>
+        <file alias="clothes_apron_menu.ui">../res/secondarymenu/clothes_apron_menu.ui</file>
         <file alias="clothes_armor_menu.ui">../res/secondarymenu/clothes_armor_menu.ui</file>
         <file alias="clothes_bag_menu.ui">../res/secondarymenu/clothes_bag_menu.ui</file>
         <file alias="clothes_bikini_menu.ui">../res/secondarymenu/clothes_bikini_menu.ui</file>
@@ -108,6 +109,7 @@
         <file alias="clothes_boots_menu.ui">../res/secondarymenu/clothes_boots_menu.ui</file>
         <file alias="clothes_bow_menu.ui">../res/secondarymenu/clothes_bow_menu.ui</file>
         <file alias="clothes_bracelet_menu.ui">../res/secondarymenu/clothes_bracelet_menu.ui</file>
+        <file alias="clothes_cap_menu.ui">../res/secondarymenu/clothes_cap_menu.ui</file>
         <file alias="clothes_cape_menu.ui">../res/secondarymenu/clothes_cape_menu.ui</file>
         <file alias="clothes_chinese_clothes_menu.ui">../res/secondarymenu/clothes_chinese_clothes_menu.ui</file>
         <file alias="clothes_choker_menu.ui">../res/secondarymenu/clothes_choker_menu.ui</file>
@@ -123,13 +125,16 @@
         <file alias="clothes_glasses_menu.ui">../res/secondarymenu/clothes_glasses_menu.ui</file>
         <file alias="clothes_gloves_menu.ui">../res/secondarymenu/clothes_gloves_menu.ui</file>
         <file alias="clothes_hair_ornament_menu.ui">../res/secondarymenu/clothes_hair_ornament_menu.ui</file>
+        <file alias="clothes_hairband_menu.ui">../res/secondarymenu/clothes_hairband_menu.ui</file>
         <file alias="clothes_halo_menu.ui">../res/secondarymenu/clothes_halo_menu.ui</file>
         <file alias="clothes_hat_menu.ui">../res/secondarymenu/clothes_hat_menu.ui</file>
         <file alias="clothes_headband_menu.ui">../res/secondarymenu/clothes_headband_menu.ui</file>
         <file alias="clothes_headphones_menu.ui">../res/secondarymenu/clothes_headphones_menu.ui</file>
         <file alias="clothes_high_heels_menu.ui">../res/secondarymenu/clothes_high_heels_menu.ui</file>
+        <file alias="clothes_hood_menu.ui">../res/secondarymenu/clothes_hood_menu.ui</file>
         <file alias="clothes_jacket_menu.ui">../res/secondarymenu/clothes_jacket_menu.ui</file>
         <file alias="clothes_japanese_clothes_menu.ui">../res/secondarymenu/clothes_japanese_clothes_menu.ui</file>
+        <file alias="clothes_legwear_menu.ui">../res/secondarymenu/clothes_legwear_menu.ui</file>
         <file alias="clothes_leotard_menu.ui">../res/secondarymenu/clothes_leotard_menu.ui</file>
         <file alias="clothes_mask_menu.ui">../res/secondarymenu/clothes_mask_menu.ui</file>
         <file alias="clothes_necklace_menu.ui">../res/secondarymenu/clothes_necklace_menu.ui</file>

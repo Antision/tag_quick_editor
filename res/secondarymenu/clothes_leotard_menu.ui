@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_leotard_menu</class>
- <widget class="QWidget" name="clothes_leotard_menu">
+ <class>clothes_leotard</class>
+ <widget class="QWidget" name="clothes_leotard">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -41,6 +41,14 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👻 see-through leotard</string></property>
      <property name="tags" stdset="0"><string>see-through leotard</string></property>
+     <property name="group" stdset="0"><string>leotard</string></property>
+    </widget>
+   </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_highleg_leotard">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🩰 highleg leotard</string></property>
+     <property name="tags" stdset="0"><string>highleg leotard</string></property>
      <property name="group" stdset="0"><string>leotard</string></property>
     </widget>
    </item>

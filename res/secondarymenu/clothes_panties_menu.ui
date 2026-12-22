@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_panties_menu</class>
- <widget class="QWidget" name="clothes_panties_menu">
+ <class>clothes_panties</class>
+ <widget class="QWidget" name="clothes_panties">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -60,11 +60,51 @@
      <property name="group" stdset="0"><string>panties</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_boxer_briefs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩲 boxer briefs</string></property>
      <property name="tags" stdset="0"><string>boxer briefs</string></property>
+     <property name="group" stdset="0"><string>panties</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_bow_panties">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎀 bow panties</string></property>
+     <property name="tags" stdset="0"><string>bow panties</string></property>
+     <property name="group" stdset="0"><string>panties</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_side_tie_panties">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🩲 side-tie panties</string></property>
+     <property name="tags" stdset="0"><string>side-tie panties</string></property>
+     <property name="group" stdset="0"><string>panties</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_highleg_panties">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🩲 highleg panties</string></property>
+     <property name="tags" stdset="0"><string>highleg panties</string></property>
+     <property name="group" stdset="0"><string>panties</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_thong_panties">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🩲 thong panties</string></property>
+     <property name="tags" stdset="0"><string>thong panties</string></property>
+     <property name="group" stdset="0"><string>panties</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_bow_bra">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎀 bow bra</string></property>
+     <property name="tags" stdset="0"><string>bow bra</string></property>
      <property name="group" stdset="0"><string>panties</string></property>
     </widget>
    </item>

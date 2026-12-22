@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_tail_menu</class>
- <widget class="QWidget" name="clothes_tail_menu">
+ <class>clothes_tail</class>
+ <widget class="QWidget" name="clothes_tail">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_horse_tail">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐴 horse tail</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_devil_tail">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>😈 devil tail</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="7" column="0">
     <widget class="QPushButton" name="chk_dragon_tail">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐉 dragon tail</string></property>
@@ -76,7 +76,7 @@
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_fish_tail">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐟 fish tail</string></property>
@@ -84,11 +84,51 @@
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_bird_tail">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🐦 bird tail</string></property>
      <property name="tags" stdset="0"><string>bird tail</string></property>
+     <property name="group" stdset="0"><string>tail</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_demon_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>😈 demon tail</string></property>
+     <property name="tags" stdset="0"><string>demon tail</string></property>
+     <property name="group" stdset="0"><string>tail</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_rabbit_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐰 rabbit tail</string></property>
+     <property name="tags" stdset="0"><string>rabbit tail</string></property>
+     <property name="group" stdset="0"><string>tail</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_fake_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐾 fake tail</string></property>
+     <property name="tags" stdset="0"><string>fake tail</string></property>
+     <property name="group" stdset="0"><string>tail</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_mouse_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🐭 mouse tail</string></property>
+     <property name="tags" stdset="0"><string>mouse tail</string></property>
+     <property name="group" stdset="0"><string>tail</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_shark_tail">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🦈 shark tail</string></property>
+     <property name="tags" stdset="0"><string>shark tail</string></property>
      <property name="group" stdset="0"><string>tail</string></property>
     </widget>
    </item>

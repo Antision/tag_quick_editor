@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_coat_menu</class>
- <widget class="QWidget" name="clothes_coat_menu">
+ <class>clothes_coat</class>
+ <widget class="QWidget" name="clothes_coat">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_winter_coat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>❄️ winter coat</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_trench_coat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🕵️ trench coat</string></property>
@@ -76,7 +76,7 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_raincoat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🌧️ raincoat</string></property>
@@ -84,7 +84,7 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_fur_coat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧸 fur coat</string></property>
@@ -92,7 +92,7 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_duffel_coat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧥 duffel coat</string></property>
@@ -100,11 +100,19 @@
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>
-   <item row="5" column="1">
+   <item row="4" column="1">
     <widget class="QPushButton" name="chk_overcoat">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧥 overcoat</string></property>
      <property name="tags" stdset="0"><string>overcoat</string></property>
+     <property name="group" stdset="0"><string>coat</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_lab_coat">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🥼 lab coat</string></property>
+     <property name="tags" stdset="0"><string>lab coat</string></property>
      <property name="group" stdset="0"><string>coat</string></property>
     </widget>
    </item>

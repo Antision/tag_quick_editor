@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_shirt_menu</class>
- <widget class="QWidget" name="clothes_shirt_menu">
+ <class>clothes_shirt</class>
+ <widget class="QWidget" name="clothes_shirt">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>shirt</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_blouse">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👚 blouse</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>shirt</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_frilled_shirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🎀 frilled shirt</string></property>
@@ -68,11 +68,27 @@
      <property name="group" stdset="0"><string>shirt</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_off_shoulder_shirt">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>💃 off-shoulder shirt</string></property>
      <property name="tags" stdset="0"><string>off-shoulder shirt</string></property>
+     <property name="group" stdset="0"><string>shirt</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_cropped_shirt">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👕 cropped shirt</string></property>
+     <property name="tags" stdset="0"><string>cropped shirt</string></property>
+     <property name="group" stdset="0"><string>shirt</string></property>
+    </widget>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_sailor_shirt">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👕 sailor shirt</string></property>
+     <property name="tags" stdset="0"><string>sailor shirt</string></property>
      <property name="group" stdset="0"><string>shirt</string></property>
     </widget>
    </item>

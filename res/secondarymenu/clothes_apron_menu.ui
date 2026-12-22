@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>clothes_apron</class>
+ <widget class="QWidget" name="clothes_apron">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_apron">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🍳 apron</string></property>
+     <property name="tags" stdset="0"><string>apron</string></property>
+     <property name="group" stdset="0"><string>apron</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_maid_apron">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🧹 maid apron</string></property>
+     <property name="tags" stdset="0"><string>maid apron</string></property>
+     <property name="group" stdset="0"><string>apron</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_waist_apron">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🍳 waist apron</string></property>
+     <property name="tags" stdset="0"><string>waist apron</string></property>
+     <property name="group" stdset="0"><string>apron</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

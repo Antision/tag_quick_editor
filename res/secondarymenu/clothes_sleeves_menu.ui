@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_sleeves_menu</class>
- <widget class="QWidget" name="clothes_sleeves_menu">
+ <class>clothes_sleeves</class>
+ <widget class="QWidget" name="clothes_sleeves">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -54,35 +54,35 @@
      <property name="tags" stdset="0"><string>frilled sleeves</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_juliet_sleeves">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🎈 juliet sleeves</string></property>
      <property name="tags" stdset="0"><string>juliet sleeves</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="7" column="0">
     <widget class="QPushButton" name="chk_sleeves_rolled_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>💪 sleeves rolled up</string></property>
      <property name="tags" stdset="0"><string>sleeves rolled up</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_layered_sleeves">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧵 layered sleeves</string></property>
      <property name="tags" stdset="0"><string>layered sleeves</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_sleeve_cuffs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧷 sleeve cuffs</string></property>
      <property name="tags" stdset="0"><string>sleeve cuffs</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_detached_sleeves">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧤 detached sleeves</string></property>
@@ -91,14 +91,35 @@
      <property name="submenu" stdset="0"><string>:/secondarymenu/clothes_detached_sleeves_menu.ui</string></property>
     </widget>
    </item>
-  <item row="6" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_sleeves_past_wrists">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sleeves past wrists</string></property>
      <property name="tags" stdset="0"><string>sleeves past wrists</string></property>
      <property name="group" stdset="0"><string>sleeves</string></property>
     </widget>
-  </item>
+   </item>
+   <item row="4" column="1">
+    <widget class="QPushButton" name="chk_puffy_short_sleeves">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎈 puffy short sleeves</string></property>
+     <property name="tags" stdset="0"><string>puffy short sleeves</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_puffy_long_sleeves">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎈 puffy long sleeves</string></property>
+     <property name="tags" stdset="0"><string>puffy long sleeves</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_three_quarter_sleeves">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🧵 three-quarter sleeves</string></property>
+     <property name="tags" stdset="0"><string>three-quarter sleeves</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
- <class>clothes_bow_menu</class>
- <widget class="QWidget" name="clothes_bow_menu">
+ <class>clothes_bow</class>
+ <widget class="QWidget" name="clothes_bow">
   <property name="geometry">
    <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
   </property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>bow</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_bow_legwear">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧦 bow legwear</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>bow</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_chest_bow">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>💖 chest bow</string></property>
@@ -68,11 +68,19 @@
      <property name="group" stdset="0"><string>bow</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_wrist_bow">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>⌚ wrist bow</string></property>
      <property name="tags" stdset="0"><string>wrist bow</string></property>
+     <property name="group" stdset="0"><string>bow</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
+    <widget class="QPushButton" name="chk_hat_bow">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>🎀 hat bow</string></property>
+     <property name="tags" stdset="0"><string>hat bow</string></property>
      <property name="group" stdset="0"><string>bow</string></property>
     </widget>
    </item>
