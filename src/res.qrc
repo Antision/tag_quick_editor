@@ -208,6 +208,7 @@
   <file alias="blush_menu.ui">../res/secondarymenu/blush_menu.ui</file>
   <file alias="multicolored_hair_menu.ui">../res/secondarymenu/multicolored_hair_menu.ui</file>
   <file alias="text_menu.ui">../res/secondarymenu/text_menu.ui</file>
+  <file alias="watermark_menu.ui">../res/secondarymenu/watermark_menu.ui</file>
   <file alias="cutaway_menu.ui">../res/secondarymenu/cutaway_menu.ui</file>
   <file alias="fertilization_menu.ui">../res/secondarymenu/fertilization_menu.ui</file>
   <file alias="clothes_thighhighs_menu.ui">../res/secondarymenu/clothes_thighhighs_menu.ui</file>

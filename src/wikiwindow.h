@@ -111,6 +111,9 @@ public:
     void reload();
     void selectTag(const QString& tag);
     bool isDirty() const;
+    /// Reflects a proxy detected and saved by update check / wiki / tag fetch
+    /// into the Proxy line edit when this window has no pending edit of its own.
+    void syncProxyFromSettings();
 
 protected:
     void closeEvent(QCloseEvent* event) override;

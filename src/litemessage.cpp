@@ -12,6 +12,8 @@
 
 namespace {
 
+int g_activePromptCount=0;
+
 QString iconPath(LiteMessageIcon icon)
 {
     switch (icon) {
@@ -35,6 +37,11 @@ QColor iconColor(LiteMessageIcon icon)
 }
 
 } // namespace
+
+int liteActivePromptCount()
+{
+    return g_activePromptCount;
+}
 
 int liteMessage(QWidget* owner, const QString& title, const QString& text,
                 const QVector<QPair<QString, int>>& buttons,
@@ -100,7 +107,13 @@ int liteMessage(QWidget* owner, const QString& title, const QString& text,
     // has settled (see liteRaiseOnTop): the prompt was open and invisible, and the
     // X of the main window looked dead while its event loop waited here.
     liteRaiseOnTop(&window);
-    loop.exec();
+    {
+        struct ActivePromptGuard {
+            ActivePromptGuard() { ++g_activePromptCount; }
+            ~ActivePromptGuard() { --g_activePromptCount; }
+        } guard;
+        loop.exec();
+    }
     window.hide();
     return result;
 }

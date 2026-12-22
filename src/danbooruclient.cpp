@@ -1,5 +1,7 @@
 #include "danbooruclient.h"
+#include "func.h"
 #include "log.h"
+#include "task_runner.h"
 #include "wikistore.h"
 
 #include <QCoreApplication>
@@ -9,6 +11,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QPointer>
 #include <QTcpSocket>
 #include <QTimer>
 #include <QUrlQuery>
@@ -23,11 +26,6 @@ constexpr int kTimeoutMs=15000;
 constexpr quint16 kLocalProxyPorts[]={
     7890,7897,7891,10809,10808,1080,20171,2080,8888,8889,8080,8118,3128,1087,7899
 };
-
-bool proxyConfigured()
-{
-    return !wikiSettings.proxy.trimmed().isEmpty();
-}
 
 QString replyError(QNetworkReply* reply,const QByteArray& body,int status)
 {
@@ -139,8 +137,15 @@ void DanbooruClient::enqueue(Task task)
 
 void DanbooruClient::pump()
 {
-    if(m_timerActive)
+    if(m_timerActive||m_proxyProbeInFlight)
         return;
+    if(!m_queue.isEmpty()&&effectiveProxy().isEmpty()&&!m_lastProxyProbe.isValid()){
+        // No proxy configured yet: check for a local proxy before the first
+        // request, so a running proxy is used immediately instead of after a
+        // full direct-connection timeout.
+        startProxyProbe();
+        return;
+    }
     while(!m_queue.isEmpty()&&m_active<kMaxConcurrent){
         qint64 wait=0;
         if(m_lastStart.isValid())
@@ -156,17 +161,39 @@ void DanbooruClient::pump()
         Task task=m_queue.dequeue();
         ++m_active;
         m_lastStart.restart();
-        const bool viaProxy=proxyConfigured();
+        const QString proxyText=effectiveProxy();
+        const bool viaProxy=!proxyText.isEmpty();
+        const bool trialProxy=viaProxy&&wikiSettings.proxy.trimmed().isEmpty();
         if(viaProxy)
             applyProxy();
         QNetworkReply* reply=sendRequest(task,viaProxy);
-        connect(reply,&QNetworkReply::finished,this,[this,reply,task=std::move(task),viaProxy]() mutable {
+        connect(reply,&QNetworkReply::finished,this,[this,reply,task=std::move(task),viaProxy,trialProxy,proxyText]() mutable {
             const QByteArray body=reply->readAll();
             const int status=reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
             const QString error=replyError(reply,body,status);
             const QUrl url=reply->url();
             reply->deleteLater();
-            if(viaProxy&&!error.isEmpty()&&status!=404){
+            if(trialProxy&&status>0&&wikiSettings.proxy.trimmed().isEmpty()){
+                // A response (even 404/403) proves the detected proxy connects;
+                // only now write it into the shared config and the UI.
+                const QString verified=rememberDetectedWikiProxy(proxyText);
+                if(!verified.isEmpty())
+                    telog(QStringLiteral("[wiki] local proxy verified: %1").arg(verified));
+                if(m_pendingProxy==proxyText)
+                    m_pendingProxy.clear();
+                applyProxy();
+            }
+            if(trialProxy&&status==0){
+                if(m_pendingProxy==proxyText)
+                    m_pendingProxy.clear();
+                telog(QStringLiteral("[wiki] detected proxy failed: %1").arg(error));
+                if(task.callback)
+                    task.callback(false,body,error);
+                --m_active;
+                pump();
+                return;
+            }
+            if(viaProxy&&!trialProxy&&!error.isEmpty()&&status!=404){
                 // A configured proxy may be stale or temporarily down; one
                 // direct attempt still goes through the normal error handling.
                 telog(QStringLiteral("[wiki] proxy request failed, retrying directly: %1").arg(error));
@@ -179,6 +206,32 @@ void DanbooruClient::pump()
                 });
                 return;
             }
+            if(!viaProxy&&!error.isEmpty()&&status!=404&&!effectiveProxy().isEmpty()){
+                // The tag download (or the update check) remembered a proxy
+                // while this direct request was in flight.
+                telog(QStringLiteral("[wiki] proxy became available, retrying through it: %1").arg(error));
+                applyProxy();
+                QNetworkReply* proxied=sendRequest(task,true);
+                const Callback callback=std::move(task.callback);
+                connect(proxied,&QNetworkReply::finished,this,[this,proxied,callback=std::move(callback)]{
+                    finish(proxied,callback);
+                    --m_active;
+                    pump();
+                });
+                return;
+            }
+            if(!viaProxy&&!error.isEmpty()&&status!=404&&effectiveProxy().isEmpty()){
+                // No proxy configured and the direct route failed: probe local
+                // proxy ports off the GUI thread, then retry the same request
+                // through the detected proxy (or report the failure).
+                telog(QStringLiteral("[wiki] direct request failed, probing local proxy: %1").arg(error));
+                m_probeWaiters.append(ProbeWaiter{std::move(task),error});
+                --m_active;
+                if(!m_proxyProbeInFlight)
+                    startProxyProbe();
+                pump();
+                return;
+            }
             if(!error.isEmpty())
                 telog(QStringLiteral("[wiki] request failed: %1 (%2)").arg(error,url.toString()));
             if(task.callback)
@@ -189,10 +242,67 @@ void DanbooruClient::pump()
     }
 }
 
+void DanbooruClient::startProxyProbe()
+{
+    m_proxyProbeInFlight=true;
+    // Mark as attempted before the probe starts: pump() must not start another
+    // probe while this one (or its queued result) is pending.
+    m_lastProxyProbe.restart();
+    QObject* context=QCoreApplication::instance();
+    if(!context){
+        finishProxyProbe({});
+        return;
+    }
+    QPointer<DanbooruClient> self(this);
+    teDetachTask("wiki-proxy-scan",[self,context]{
+        const QString detected=g_appShuttingDown?QString():scanLocalProxyPort();
+        QMetaObject::invokeMethod(context,[self,detected]{
+            if(self)
+                self->finishProxyProbe(detected);
+        },Qt::QueuedConnection);
+    });
+}
+
+void DanbooruClient::finishProxyProbe(const QString& detected)
+{
+    m_proxyProbeInFlight=false;
+    if(g_appShuttingDown){
+        m_probeWaiters.clear();
+        return;
+    }
+    QList<ProbeWaiter> waiters=std::move(m_probeWaiters);
+    m_probeWaiters.clear();
+    if(!detected.isEmpty()&&wikiSettings.proxy.trimmed().isEmpty()){
+        // Keep the detected proxy as a candidate until a request through it
+        // succeeds; only then is it written to config.json.
+        m_pendingProxy=detected;
+        telog(QStringLiteral("[wiki] local proxy candidate found, verifying: %1").arg(detected));
+    }
+    if(effectiveProxy().isEmpty()){
+        for(const ProbeWaiter& waiter:waiters){
+            if(waiter.task.callback)
+                waiter.task.callback(false,QByteArray(),waiter.error);
+        }
+        pump();
+        return;
+    }
+    applyProxy();
+    // Retry failed requests first, in their original order.
+    for(int i=waiters.size()-1;i>=0;--i)
+        m_queue.prepend(waiters[i].task);
+    pump();
+}
+
+QString DanbooruClient::effectiveProxy() const
+{
+    const QString configured=wikiSettings.proxy.trimmed();
+    return configured.isEmpty()?m_pendingProxy:configured;
+}
+
 void DanbooruClient::applyProxy()
 {
     // Empty/invalid text maps to NoProxy, i.e. a direct connection.
-    m_proxyNam->setProxy(networkProxyFromText(wikiSettings.proxy));
+    m_proxyNam->setProxy(networkProxyFromText(effectiveProxy()));
 }
 
 QNetworkReply* DanbooruClient::sendRequest(const Task& task,bool viaProxy)

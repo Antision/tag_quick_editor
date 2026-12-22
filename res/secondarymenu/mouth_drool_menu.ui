@@ -13,13 +13,20 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_saliva">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>saliva</string></property>
+     <property name="tags" stdset="0"><string>saliva</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_1">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>drooling</string></property>
      <property name="tags" stdset="0"><string>drooling</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="1" column="0">
     <widget class="QPushButton" name="chk_2">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>saliva trail</string></property>

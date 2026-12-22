@@ -14,67 +14,74 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_sitting">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sitting</string></property>
+     <property name="tags" stdset="0"><string>sitting</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="1" column="0">
     <widget class="QPushButton" name="chk_wariza">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>wariza</string></property>
      <property name="tags" stdset="0"><string>wariza</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_seiza">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>seiza</string></property>
      <property name="tags" stdset="0"><string>seiza</string></property>
     </widget>
    </item>
-   <item row="1" column="1">
+   <item row="2" column="0">
     <widget class="QPushButton" name="chk_yokozuwari">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>yokozuwari</string></property>
      <property name="tags" stdset="0"><string>yokozuwari</string></property>
     </widget>
    </item>
-   <item row="2" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_indian_style">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>indian style</string></property>
      <property name="tags" stdset="0"><string>indian style</string></property>
     </widget>
    </item>
-   <item row="2" column="1">
+   <item row="3" column="0">
     <widget class="QPushButton" name="chk_hugging_own_legs">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>hugging own legs</string></property>
      <property name="tags" stdset="0"><string>hugging own legs</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_sitting_on_person">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sitting on person</string></property>
      <property name="tags" stdset="0"><string>sitting on person</string></property>
     </widget>
    </item>
-   <item row="3" column="1">
+   <item row="4" column="0">
     <widget class="QPushButton" name="chk_sitting_on_lap">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>sitting on lap</string></property>
      <property name="tags" stdset="0"><string>sitting on lap</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="4" column="1">
     <widget class="QPushButton" name="chk_straddling">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>straddling</string></property>
      <property name="tags" stdset="0"><string>straddling</string></property>
     </widget>
    </item>
-   <item row="4" column="1">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_reclining">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>reclining</string></property>

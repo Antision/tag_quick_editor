@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>watermark_menu</class>
+ <widget class="QWidget" name="watermark_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>300</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_watermark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>watermark</string></property>
+     <property name="tags" stdset="0"><string>watermark</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_too_many_watermarks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>too many watermarks</string></property>
+     <property name="tags" stdset="0"><string>too many watermarks</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_sample_watermark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sample watermark</string></property>
+     <property name="tags" stdset="0"><string>sample watermark</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_grid_watermark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>grid watermark</string></property>
+     <property name="tags" stdset="0"><string>grid watermark</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_weibo_watermark">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>weibo watermark</string></property>
+     <property name="tags" stdset="0"><string>weibo watermark</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

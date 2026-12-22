@@ -1,9 +1,13 @@
 #include "func.h"
 
 #include <QFile>
+#include <QPointer>
 #include <QTextStream>
 #include "pch.h"
 #include"mainwindow.h"
+#include "danbooruclient.h"
+#include "litemessage.h"
+#include "task_runner.h"
 #include "wikistore.h"
 
 /// The merge pairing window's last two folders, persisted in config.json.
@@ -159,6 +163,8 @@ void applyTagDecorations(){
 
 
 namespace {
+std::function<void(const QString&)> g_wikiProxyChangedHandler;
+
 QString wikiProxyFromConfigFile()
 {
     QFile f(QStringLiteral("./config.json"));
@@ -173,6 +179,11 @@ QString wikiProxyFromConfigFile()
     return doc.object().value(QStringLiteral("wikiProxy")).toString().trimmed();
 }
 } // namespace
+
+void setWikiProxyChangedHandler(WikiProxyChangedHandler handler)
+{
+    g_wikiProxyChangedHandler=std::move(handler);
+}
 
 QString configuredWikiProxy()
 {
@@ -199,6 +210,8 @@ QString rememberDetectedWikiProxy(const QString& detected)
         if(wikiSettings.proxy.trimmed().isEmpty())
             wikiSettings.proxy=value;
         save_config();
+        if(g_wikiProxyChangedHandler&&!wikiSettings.proxy.trimmed().isEmpty())
+            g_wikiProxyChangedHandler(wikiSettings.proxy);
     };
     if(QCoreApplication::instance()
         &&QThread::currentThread()!=QCoreApplication::instance()->thread()){
@@ -454,58 +467,227 @@ int save_config() {
     return -1;
 }
 
+namespace {
+enum class UpdateRetry {
+    None,
+    Direct,
+    DetectProxy
+};
+
+struct UpdateCheckSession {
+    QPointer<MainWindow> window;
+    QVersionNumber currentVersion;
+    bool promptPending = false;
+    QVersionNumber latestVersion;
+    QUrl downloadUrl;
+};
+
+void sendUpdateAttempt(const std::shared_ptr<UpdateCheckSession>& session,
+                       const QString& proxyText, bool viaProxy,
+                       UpdateRetry retry, const QString& commitProxy = QString());
+
+QUrl updateDownloadUrl(const QJsonObject& release)
+{
+    const QJsonArray assets = release.value(QStringLiteral("assets")).toArray();
+    for (const QJsonValue& value : assets) {
+        const QJsonObject asset = value.toObject();
+        if (asset.value(QStringLiteral("name")).toString().compare(
+                QStringLiteral("tag_quick_editor_windows.zip"),
+                Qt::CaseInsensitive) != 0)
+            continue;
+        const QUrl url(asset.value(QStringLiteral("browser_download_url")).toString());
+        if (url.isValid() && !url.isEmpty())
+            return url;
+    }
+    return {};
+}
+
+void showUpdatePromptWhenFree(const std::shared_ptr<UpdateCheckSession>& session)
+{
+    if (!session->window || !session->promptPending)
+        return;
+    if (liteActivePromptCount() > 0) {
+        // An unsaved-changes (or other) prompt is open: it always goes first.
+        QTimer::singleShot(100, session->window, [session] {
+            showUpdatePromptWhenFree(session);
+        });
+        return;
+    }
+    session->promptPending = false;
+    const int answer = liteMessage(
+        session->window,
+        QCoreApplication::translate("MainWindow", "Update Available"),
+        QCoreApplication::translate("MainWindow",
+                                    "New version %1 is available. Download now?")
+            .arg(session->latestVersion.toString()),
+        {{QCoreApplication::translate("MainWindow", "No"), 0},
+         {QCoreApplication::translate("MainWindow", "Yes"), 1}},
+        LiteMessageIcon::Question, 1);
+    if (answer == 1 && !session->downloadUrl.isEmpty())
+        QDesktopServices::openUrl(session->downloadUrl);
+}
+
+void scanLocalProxyForUpdate(const std::shared_ptr<UpdateCheckSession>& session)
+{
+    QObject* context = QCoreApplication::instance();
+    if (!context)
+        return;
+    teDetachTask("update-proxy-scan", [session, context] {
+        if (g_appShuttingDown)
+            return;
+        const QString detected = scanLocalProxyPort();
+        if (detected.isEmpty() || g_appShuttingDown)
+            return;
+        QMetaObject::invokeMethod(context, [session, detected] {
+            if (!session->window)
+                return;
+            const QString configuredNow = configuredWikiProxy();
+            if (!configuredNow.isEmpty()) {
+                sendUpdateAttempt(session, configuredNow, true, UpdateRetry::None);
+                return;
+            }
+            // Candidate only: remember it once the request through it succeeds.
+            sendUpdateAttempt(session, detected, true, UpdateRetry::None, detected);
+        }, Qt::QueuedConnection);
+    });
+}
+
+void handleUpdateReply(const std::shared_ptr<UpdateCheckSession>& session,
+                       QNetworkReply* reply, QNetworkAccessManager* manager,
+                       bool viaProxy, UpdateRetry retry,
+                       const QString& commitProxy)
+{
+    const QByteArray body = reply->readAll();
+    const int status =
+        reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    const QNetworkReply::NetworkError netError = reply->error();
+    const QString errorText = reply->errorString();
+    reply->deleteLater();
+    manager->deleteLater();
+
+    QJsonDocument doc;
+    QString failure;
+    if (netError != QNetworkReply::NoError) {
+        failure = status > 0
+            ? QStringLiteral("HTTP %1: %2").arg(status).arg(errorText)
+            : errorText;
+    } else {
+        QJsonParseError parseError{};
+        doc = QJsonDocument::fromJson(body, &parseError);
+        if (parseError.error != QJsonParseError::NoError || !doc.isObject()) {
+            failure = QStringLiteral("invalid JSON: %1").arg(parseError.errorString());
+        } else if (!doc.object().value(QStringLiteral("tag_name")).isString()) {
+            failure = QStringLiteral("release data has no tag name");
+        }
+    }
+
+    if (!failure.isEmpty()) {
+        telog(QStringLiteral("update check failed (%1): %2")
+                  .arg(viaProxy ? QStringLiteral("proxy") : QStringLiteral("direct"),
+                       failure));
+        if (retry == UpdateRetry::Direct && status != 404) {
+            // A configured wiki proxy may be stale or temporarily down; one
+            // direct attempt still goes through the normal error handling.
+            sendUpdateAttempt(session, QString(), false, UpdateRetry::None);
+            return;
+        }
+        if (retry == UpdateRetry::DetectProxy && status != 404) {
+            const QString configuredNow = configuredWikiProxy();
+            if (!configuredNow.isEmpty()) {
+                // The tag download may have detected and remembered a proxy
+                // while this request was in flight.
+                sendUpdateAttempt(session, configuredNow, true, UpdateRetry::None);
+            } else {
+                scanLocalProxyForUpdate(session);
+            }
+        }
+        return;
+    }
+
+    if (!commitProxy.isEmpty()) {
+        const QString committed = rememberDetectedWikiProxy(commitProxy);
+        if (!committed.isEmpty())
+            telog(QStringLiteral("[update] local proxy verified: %1").arg(committed));
+    }
+
+    const QJsonObject json = doc.object();
+    if (json.value(QStringLiteral("draft")).toBool()
+        || json.value(QStringLiteral("prerelease")).toBool()) {
+        telog(QStringLiteral("update check: latest release is not stable"));
+        return;
+    }
+    if (!session->window)
+        return;
+    const QString rawTag = json.value(QStringLiteral("tag_name")).toString().trimmed();
+    QString versionText = rawTag;
+    if (versionText.startsWith(QLatin1Char('v'), Qt::CaseInsensitive))
+        versionText.remove(0, 1);
+    const QVersionNumber latestVersion = QVersionNumber::fromString(versionText);
+    if (latestVersion.isNull()) {
+        telog(QStringLiteral("update check: unrecognised release version: %1").arg(rawTag));
+        return;
+    }
+    if (!(latestVersion > session->currentVersion))
+        return;
+
+    const QUrl downloadUrl = updateDownloadUrl(json);
+    if (downloadUrl.isEmpty()) {
+        telog(QStringLiteral("update check: release %1 has no tag_quick_editor_windows.zip")
+                  .arg(rawTag));
+        return;
+    }
+    session->latestVersion = latestVersion;
+    session->downloadUrl = downloadUrl;
+    session->promptPending = true;
+    showUpdatePromptWhenFree(session);
+}
+
+void sendUpdateAttempt(const std::shared_ptr<UpdateCheckSession>& session,
+                       const QString& proxyText, bool viaProxy, UpdateRetry retry,
+                       const QString& commitProxy)
+{
+    if (!session->window)
+        return;
+    auto* manager = new QNetworkAccessManager(session->window);
+    // Explicit proxy, like the wiki and tag-download clients: an empty value
+    // means a direct connection independent of the system proxy setting.
+    manager->setProxy(networkProxyFromText(proxyText));
+
+    QNetworkRequest request{QUrl(QStringLiteral(
+        "https://api.github.com/repos/Antision/tag_quick_editor/releases/latest"))};
+    request.setRawHeader("User-Agent", "TagQuickEditor/" +
+                           QCoreApplication::applicationVersion().toUtf8());
+    request.setRawHeader("Accept", "application/vnd.github+json");
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute,
+                         QNetworkRequest::NoLessSafeRedirectPolicy);
+    // No reply is worth a stuck request: the socket is given one idle timeout.
+    request.setTransferTimeout(8000);
+
+    QNetworkReply* reply = manager->get(request);
+    QObject::connect(reply, &QNetworkReply::finished, manager,
+                     [session, reply, manager, viaProxy, retry, commitProxy] {
+        handleUpdateReply(session, reply, manager, viaProxy, retry, commitProxy);
+    });
+}
+} // namespace
+
 void MainWindow::checkForUpdate() {
     // Asynchronous on purpose: running a nested QEventLoop before a.exec()
     // would leave the visible window unable to close for as long as the request
     // lasts (on a slow answer, seconds), because quit() would only end the nested
     // loop.
-    QNetworkAccessManager *manager = new QNetworkAccessManager(this);
-    const QVersionNumber currentVersion = QVersionNumber::fromString(qApp->applicationVersion());
+    auto session = std::make_shared<UpdateCheckSession>();
+    session->window = this;
+    session->currentVersion =
+        QVersionNumber::fromString(QCoreApplication::applicationVersion());
 
-    QNetworkRequest request(QUrl("https://api.github.com/repos/Antision/tag_quick_editor/releases/latest"));
-    request.setRawHeader("User-Agent", "TagQuickEditor/"+qApp->applicationVersion().toUtf8());
-    // No reply is worth a stuck request: the socket is given one idle timeout.
-    request.setTransferTimeout(8000);
-
-    QNetworkReply *reply = manager->get(request);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, currentVersion]{
-        reply->deleteLater();
-
-        if (reply->error()) {
-            telog(QStringLiteral("update check failed: %1").arg(reply->errorString()));
-            return;
-        }
-
-        QJsonParseError parseError{};
-        QJsonDocument doc = QJsonDocument::fromJson(reply->readAll(), &parseError);
-        if (parseError.error != QJsonParseError::NoError) {
-            telog(QStringLiteral("update check: invalid JSON: %1").arg(parseError.errorString()));
-            return;
-        }
-
-        QJsonObject json = doc.object();
-        if (!json.contains("tag_name") || !json["tag_name"].isString()) {
-            telog(QStringLiteral("update check: release data has no tag name"));
-            return;
-        }
-
-        const QVersionNumber latestVersion = QVersionNumber::fromString(json["tag_name"].toString().remove('v'));
-        if (!(latestVersion > currentVersion))
-            return;
-
-        QJsonArray assets = json["assets"].toArray();
-        if (assets.isEmpty())
-            return;
-        QUrl downloadUrl = assets[0].toObject()["browser_download_url"].toString();
-        QMessageBox::StandardButton answer = QMessageBox::question(
-            this,
-            tr("Update Available"),
-            tr("New version %1 is available. Download now?").arg(latestVersion.toString()),
-            QMessageBox::Yes|QMessageBox::No
-            );
-        if (answer == QMessageBox::Yes)
-            QDesktopServices::openUrl(downloadUrl);
-    });
+    // Shared with wiki/tag download: use an explicitly configured proxy first,
+    // otherwise go direct and probe local proxy ports only after that fails.
+    const QString configuredProxy = configuredWikiProxy();
+    if (!configuredProxy.isEmpty())
+        sendUpdateAttempt(session, configuredProxy, true, UpdateRetry::Direct);
+    else
+        sendUpdateAttempt(session, QString(), false, UpdateRetry::DetectProxy);
 }
 double getWindowScale(HWND hwnd)
 {

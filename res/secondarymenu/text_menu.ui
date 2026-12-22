@@ -80,6 +80,8 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>watermark</string></property>
      <property name="tags" stdset="0"><string>watermark</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/watermark_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
    </item>
    <item row="5" column="0">
@@ -87,6 +89,27 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>character name</string></property>
      <property name="tags" stdset="0"><string>character name</string></property>
+    </widget>
+   </item>
+   <item row="5" column="1">
+    <widget class="QPushButton" name="chk_artist_logo">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>artist logo</string></property>
+     <property name="tags" stdset="0"><string>artist logo</string></property>
+    </widget>
+   </item>
+   <item row="6" column="0">
+    <widget class="QPushButton" name="chk_copyright_notice">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>copyright notice</string></property>
+     <property name="tags" stdset="0"><string>copyright notice</string></property>
+    </widget>
+   </item>
+   <item row="6" column="1">
+    <widget class="QPushButton" name="chk_web_address">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>web address</string></property>
+     <property name="tags" stdset="0"><string>web address</string></property>
     </widget>
    </item>
   </layout>

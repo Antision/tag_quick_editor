@@ -277,8 +277,15 @@ public:
     /// Files currently selected in the picture list (one entry per row).
     QList<tePictureFile*> selectedPictureFiles() const;
     void onApplicationClose(){
-        if(checkSave())
+        if(checkSave()){
+            // A normal exit is not an unexpected one. In particular the
+            // no-unsaved-files branch of checkSave() returns immediately, so
+            // without this the last autosave (running=true plus a snapshot
+            // taken before the user clicked Save) survived a clean exit and
+            // triggered the recovery prompt on the next start.
+            saveState(false);
             QCoreApplication::quit();
+        }
     };
 
 public slots:

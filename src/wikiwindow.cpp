@@ -1395,6 +1395,17 @@ void WikiManagerWindow::reload()
     fillTags();
 }
 
+void WikiManagerWindow::syncProxyFromSettings()
+{
+    const QString current=wikiSettings.proxy.trimmed();
+    if(current.isEmpty()||!m_proxy)
+        return;
+    if(!m_settings.proxy.trimmed().isEmpty())
+        return;
+    m_settings.proxy=current;
+    m_proxy->setText(current);
+}
+
 void WikiManagerWindow::selectTag(const QString& tag)
 {
     for(int i=0;i<m_tagList->count();++i){

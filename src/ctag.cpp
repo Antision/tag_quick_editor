@@ -346,54 +346,66 @@ void download_tags(){
      * names the newest snapshot; if the API is unreachable, recent dates are
      * probed as a fallback so a stale binary date is never hard-coded here.
      *
-     * Route order: a proxy already configured for the tag wiki is tried first;
-     * otherwise direct huggingface.co comes first (reachable without a proxy in
-     * most countries) and a local proxy is scanned only after that fails.
-     * hf-mirror directly is the last resort.
+     * Route order:
+     *  - a configured shared proxy is tried first, then direct HF, then mirror;
+     *  - with no proxy configured: direct huggingface.co first; when that
+     *    cannot connect, the hf-mirror is tried next (HF has a mirror); only if
+     *    both fail are local proxy ports probed. A detected proxy is written to
+     *    the shared config only after a download through it actually succeeds.
      */
     const QString hfBase = QString::fromLatin1(kHfDatasetBase);
     const QString mirrorBase = QString::fromLatin1(kHfMirrorDatasetBase);
+    const QString hfTreeApi = QString::fromLatin1(kHfTreeApi);
+    const QString mirrorTreeApi = QString::fromLatin1(kHfMirrorTreeApi);
+    const QString configured = configuredWikiProxy();
 
-    QString proxy = configuredWikiProxy();
-    bool proxyResolved = !proxy.isEmpty();
-    const bool proxyFirst = !proxy.isEmpty();
-    auto resolveProxy = [&]() -> QString {
-        if (!proxyResolved) {
-            proxyResolved = true;
+    bool proxyProbeDone = false;
+    QString candidateProxy;
+    auto probeProxy = [&]() -> QString {
+        if (!configured.isEmpty())
+            return configured;
+        if (!proxyProbeDone) {
+            proxyProbeDone = true;
+            if (g_appShuttingDown)
+                return {};
             const QString detected = scanLocalProxyPort();
             if (!detected.isEmpty()) {
-                telog(QStringLiteral("[tags] local proxy detected: %1").arg(detected));
-                proxy = rememberDetectedWikiProxy(detected);
+                candidateProxy = detected;
+                telog(QStringLiteral("[tags] local proxy candidate found, verifying: %1")
+                          .arg(detected));
             }
         }
-        return proxy;
+        return candidateProxy;
+    };
+    auto fetchTree = [](const QString& apiUrl, const QString& proxyText,
+                        bool& reachable) -> QString {
+        if (g_appShuttingDown)
+            return {};
+        const HttpResult result = httpGet(apiUrl, 20000, proxyText);
+        reachable = result.reachable;
+        return latestDanbooruCsv(result.body);
     };
 
     QString latest;
-    bool proxyApiFailed = false;
     bool directReachable = true;
-    HttpResult hfTree;
-    if (!proxy.isEmpty() && !g_appShuttingDown) {
-        hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, proxy);
-        latest = latestDanbooruCsv(hfTree.body);
-        proxyApiFailed = latest.isEmpty();
+    bool mirrorReachable = true;
+    bool configuredProxyReachable = true;
+    if (!configured.isEmpty()) {
+        configuredProxyReachable = false;
+        latest = fetchTree(hfTreeApi, configured, configuredProxyReachable);
     }
-    if (latest.isEmpty() && !g_appShuttingDown) {
-        hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, QString());
-        directReachable = hfTree.reachable;
-        latest = latestDanbooruCsv(hfTree.body);
-    }
-    if (latest.isEmpty() && !g_appShuttingDown && !proxyResolved) {
-        const QString p = resolveProxy();
-        if (!p.isEmpty()) {
-            hfTree = httpGet(QString::fromLatin1(kHfTreeApi), 20000, p);
-            latest = latestDanbooruCsv(hfTree.body);
-            proxyApiFailed = latest.isEmpty();
+    if (latest.isEmpty() && !g_appShuttingDown)
+        latest = fetchTree(hfTreeApi, QString(), directReachable);
+    if (latest.isEmpty() && !g_appShuttingDown)
+        latest = fetchTree(mirrorTreeApi, QString(), mirrorReachable);
+    if (latest.isEmpty() && configured.isEmpty() && !g_appShuttingDown) {
+        const QString candidate = probeProxy();
+        if (!candidate.isEmpty()) {
+            bool ignoredReachable = true;
+            latest = fetchTree(hfTreeApi, candidate, ignoredReachable);
+            if (latest.isEmpty() && !g_appShuttingDown)
+                latest = fetchTree(mirrorTreeApi, candidate, ignoredReachable);
         }
-    }
-    if (latest.isEmpty() && !g_appShuttingDown) {
-        hfTree = httpGet(QString::fromLatin1(kHfMirrorTreeApi), 20000, QString());
-        latest = latestDanbooruCsv(hfTree.body);
     }
 
     QStringList candidates;
@@ -408,24 +420,42 @@ void download_tags(){
     if (g_appShuttingDown)
         return;
 
-    auto tryProxyDownload = [&]() -> bool {
-        const QString p = resolveProxy();
-        return !p.isEmpty() && !proxyApiFailed
-            && downloadCandidates(candidates, hfBase, p);
+    auto downloadDirect = [&](const QString& base, bool reachable) -> bool {
+        if (g_appShuttingDown || !reachable)
+            return false;
+        return downloadCandidates(candidates, base, QString());
     };
-    if (proxyFirst) {
-        if (tryProxyDownload())
+    auto downloadViaProxy = [&](const QString& proxyText) -> bool {
+        if (proxyText.isEmpty() || g_appShuttingDown)
+            return false;
+        if (downloadCandidates(candidates, hfBase, proxyText))
+            return true;
+        if (g_appShuttingDown)
+            return false;
+        return downloadCandidates(candidates, mirrorBase, proxyText);
+    };
+
+    if (!configured.isEmpty()) {
+        if (configuredProxyReachable && downloadViaProxy(configured))
             return;
-        if (directReachable && downloadCandidates(candidates, hfBase, QString()))
+        if (downloadDirect(hfBase, directReachable))
+            return;
+        if (downloadDirect(mirrorBase, mirrorReachable))
             return;
     } else {
-        if (directReachable && downloadCandidates(candidates, hfBase, QString()))
+        if (downloadDirect(hfBase, directReachable))
             return;
-        if (tryProxyDownload())
+        // Direct huggingface.co failed: prefer its mirror before probing proxy ports.
+        if (downloadDirect(mirrorBase, mirrorReachable))
             return;
+        const QString candidate = probeProxy();
+        if (!candidate.isEmpty() && downloadViaProxy(candidate)) {
+            const QString verified = rememberDetectedWikiProxy(candidate);
+            if (!verified.isEmpty())
+                telog(QStringLiteral("[tags] local proxy verified: %1").arg(verified));
+            return;
+        }
     }
-    if (downloadCandidates(candidates, mirrorBase, QString()))
-        return;
     tewarn(QStringLiteral("failed to download danbooru tags from HF"));
 }
 void load_tags(){

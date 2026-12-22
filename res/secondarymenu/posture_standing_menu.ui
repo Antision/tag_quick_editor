@@ -14,18 +14,25 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_standing">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>standing</string></property>
+     <property name="tags" stdset="0"><string>standing</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="0" column="1">
+   <item row="1" column="0">
     <widget class="QPushButton" name="chk_legs_apart">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>legs apart</string></property>
      <property name="tags" stdset="0"><string>legs apart</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_standing_on_one_leg">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>standing on one leg</string></property>

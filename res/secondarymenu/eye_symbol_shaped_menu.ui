@@ -21,39 +21,46 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_symbol_shaped_pupils">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>symbol-shaped pupils</string></property>
+     <property name="tags" stdset="0"><string>symbol-shaped pupils</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QPushButton" name="chk_heart_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>heart-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>heart-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="2" column="0">
+   <item row="3" column="0">
     <widget class="QPushButton" name="chk_star_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>star-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>star-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="4" column="0">
     <widget class="QPushButton" name="chk_cross_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>cross-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>cross-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_diamond_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>diamond-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>diamond-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_flower_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>flower-shaped pupils</string></property>

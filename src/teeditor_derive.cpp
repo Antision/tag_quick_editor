@@ -1298,9 +1298,9 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
 
     addRow({{qsl("liquid")},{},{new teTagCheckBox({ "cum inside" }),
                                   new teTagCheckBox({ "lactation" }),
-                                  new teTagCheckBox({ "sweat" }),
-                                  new teTagCheckBox({ "facial" }),
-                                  new teTagCheckBox({ "bukkake" })}});
+                                  new teTagCheckBox({ "sweat" })}});
+    addRow({{},{},{new teTagCheckBox({ "facial" }),
+                    new teTagCheckBox({ "bukkake" })}});
 
     addRow({{},{},{new teTagCheckBox({ "(female)", "female ejaculation" }),
                     new teTagCheckBox({ "ejaculation" })}});

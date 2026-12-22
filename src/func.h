@@ -1,6 +1,7 @@
 #ifndef FUNC_H
 #define FUNC_H
 #include <QString>
+#include <functional>
 class QBoxLayout;
 class QWidget;
 inline const int MainWindowWidgetCount=3;
@@ -103,8 +104,15 @@ QString configuredWikiProxy();
 /// Remembers a proxy discovered by scanning local ports. It is written to
 /// config.json as `wikiProxy` and to wikiSettings only when no proxy is
 /// configured yet; an already recorded proxy always wins. Returns the proxy
-/// in effect afterwards.
+/// in effect afterwards. Call this only after a request has actually succeeded
+/// through the proxy.
 QString rememberDetectedWikiProxy(const QString& detected);
+
+/// Called on the GUI thread whenever the shared proxy is written by a detected
+/// proxy (update check / wiki / tag download). The wiki manager uses it to keep
+/// its Proxy line edit in sync.
+using WikiProxyChangedHandler = std::function<void(const QString&)>;
+void setWikiProxyChangedHandler(WikiProxyChangedHandler handler);
 class teTag;
 std::string joinTag(const teTag& tag);
 

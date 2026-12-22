@@ -35,6 +35,10 @@ int liteMessage(QWidget* owner, const QString& title, const QString& text,
                 LiteMessageIcon icon = LiteMessageIcon::Info,
                 int defaultIndex = 0);
 
+/// Number of liteMessage prompts currently open (each runs a nested loop).
+/// Used to defer lower-priority prompts until an unsaved-changes prompt closes.
+int liteActivePromptCount();
+
 void liteInfo(QWidget* owner, const QString& title, const QString& text);
 void liteWarning(QWidget* owner, const QString& title, const QString& text);
 void liteError(QWidget* owner, const QString& title, const QString& text);

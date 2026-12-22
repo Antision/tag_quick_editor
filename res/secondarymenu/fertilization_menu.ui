@@ -13,6 +13,13 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_fertilization">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>fertilization</string></property>
+     <property name="tags" stdset="0"><string>fertilization</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
     <widget class="QPushButton" name="chk_1">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>female fertilization</string></property>

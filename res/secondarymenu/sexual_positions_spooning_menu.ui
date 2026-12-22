@@ -14,11 +14,18 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_spooning">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>spooning</string></property>
+     <property name="tags" stdset="0"><string>spooning</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QPushButton" name="chk_on_side">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>on side</string></property>

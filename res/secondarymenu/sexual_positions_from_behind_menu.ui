@@ -14,39 +14,46 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_sex_from_behind">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sex from behind</string></property>
+     <property name="tags" stdset="0"><string>sex from behind</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QPushButton" name="chk_doggystyle">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>doggystyle</string></property>
      <property name="tags" stdset="0"><string>doggystyle</string></property>
     </widget>
    </item>
-   <item row="2" column="0">
+   <item row="3" column="0">
     <widget class="QPushButton" name="chk_bent_over">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>bent over</string></property>
      <property name="tags" stdset="0"><string>bent over</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="4" column="0">
     <widget class="QPushButton" name="chk_prone_bone">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>prone bone</string></property>
      <property name="tags" stdset="0"><string>prone bone</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_standing_sex">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>standing sex</string></property>
      <property name="tags" stdset="0"><string>standing sex</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_top_down_bottom_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>top-down bottom-up</string></property>

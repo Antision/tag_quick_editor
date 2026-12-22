@@ -328,6 +328,13 @@ MainWindow::MainWindow(QWidget *parent)
     , ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    // The Proxy line edit in the Tag Wiki manager is the single place where a
+    // detected proxy is shown; keep it in sync when update/wiki/tag finds one.
+    QPointer<MainWindow> proxyUiSelf(this);
+    setWikiProxyChangedHandler([proxyUiSelf](const QString&){
+        if(proxyUiSelf&&proxyUiSelf->wikiManager)
+            proxyUiSelf->wikiManager->syncProxyFromSettings();
+    });
     // The fake title bar is a QMenuBar; its height is whatever the current
     // style/Qt version derives from font metrics (35 logical px here on Qt 6.9,
     // and a different value on another Qt version or with a bigger system text
@@ -1014,6 +1021,21 @@ void MainWindow::fetchNextWikiTag()
     const bool fullPage=m_wikiFetchFull;
     const bool single=m_wikiFetchQueue.size()==1;
     const quint64 generation=m_wikiFetchGeneration;
+    // Batch (multi-selection) requests use the same local-cache-first rule as
+    // a single tag. Reuse every cached full page without going through
+    // WikiService::fetch() (which deliberately performs a network fetch);
+    // only tags missing from the cache go down the network path below.
+    if(fullPage&&wikiSettings.cacheMode!=WikiCacheMode::Off
+       &&WikiStore::instance().hasCachedPage(tag)){
+        WikiCachedPage cached;
+        if(WikiStore::instance().loadCachedPage(tag,&cached)){
+            m_wikiFetchAnyOk=true;
+            telog(QStringLiteral("[wiki] %1: local cache").arg(tag));
+            openWikiForTag(tag);
+            QTimer::singleShot(0,this,&MainWindow::fetchNextWikiTag);
+            return;
+        }
+    }
     setWikiEditorFetching(true);
     WikiService::instance().fetch(tag,fullPage,
         [this,tag,fullPage,single,generation]
@@ -2641,6 +2663,7 @@ void MainWindow::cancelPendingWork()
 
 MainWindow::~MainWindow()
 {
+    setWikiProxyChangedHandler({});
     // Stop every timer first: none of them may fire while the widgets are gone.
     if (m_navNativeFilter) {
         qApp->removeNativeEventFilter(m_navNativeFilter);
@@ -2699,6 +2722,12 @@ void MainWindow::save(){
     picturefileListView->style()->polish(picturefileListView);
     QApplication::processEvents();
     picturefileModel->save();
+    // Saving captions makes the previous auto-saved recovery snapshot stale.
+    // Rewrite it immediately: if every file was saved the picture list is now
+    // empty, so even a forced termination before the next autosave tick will
+    // not offer recovery for work that is already on disk. Files that failed
+    // to save stay in the list and remain recoverable.
+    saveState(true);
     save_config();
     QTimer::singleShot(100, [this]() {
         picturefileListView->setProperty("saving",false);

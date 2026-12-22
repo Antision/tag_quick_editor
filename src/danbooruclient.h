@@ -11,7 +11,9 @@
  *  - a 15 s transfer timeout and challenge-page detection;
  *  - the proxy configured for the tag wiki when one is set, otherwise a direct
  *    connection (most users reach Danbooru without a proxy); a failed proxy
- *    request is retried once directly.
+ *    request is retried once directly, and a failed direct request with no
+ *    proxy configured probes local proxy ports once and retries through the
+ *    detected proxy (the shared `wikiProxy` setting).
  */
 
 #include <QByteArray>
@@ -57,19 +59,32 @@ private:
         QByteArray body;
         Callback callback;
     };
+    struct ProbeWaiter {
+        Task task;
+        QString error;
+    };
     DanbooruClient();
     void enqueue(Task task);
     void pump();
     void applyProxy();
+    void startProxyProbe();
+    void finishProxyProbe(const QString& detected);
+    QString effectiveProxy() const;
     QNetworkReply* sendRequest(const Task& task,bool viaProxy);
     void finish(QNetworkReply* reply,const Callback& callback);
 
     QNetworkAccessManager* m_nam=nullptr;
     QNetworkAccessManager* m_proxyNam=nullptr;
     QQueue<Task> m_queue;
+    QList<ProbeWaiter> m_probeWaiters;
     QElapsedTimer m_lastStart;
+    QElapsedTimer m_lastProxyProbe;
+    /// Port discovered by the probe and currently being verified; only written
+    /// to config.json after a request through it actually succeeds.
+    QString m_pendingProxy;
     int m_active=0;
     bool m_timerActive=false;
+    bool m_proxyProbeInFlight=false;
 };
 
 #endif // DANBOORUCLIENT_H

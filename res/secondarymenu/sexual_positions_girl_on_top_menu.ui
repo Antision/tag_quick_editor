@@ -16,46 +16,53 @@
    <property name="horizontalSpacing"><number>2</number></property>
    <property name="verticalSpacing"><number>2</number></property>
    <item row="0" column="0">
+    <widget class="QPushButton" name="chk_girl_on_top">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>girl on top</string></property>
+     <property name="tags" stdset="0"><string>girl on top</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
     <widget class="QPushButton" name="btn_none">
      <property name="text"><string>(none)</string></property>
     </widget>
    </item>
-   <item row="1" column="0">
+   <item row="2" column="0">
     <widget class="QPushButton" name="chk_amazon_position">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>amazon position</string></property>
      <property name="tags" stdset="0"><string>amazon position</string></property>
     </widget>
    </item>
-   <item row="2" column="0">
+   <item row="3" column="0">
     <widget class="QPushButton" name="chk_cowgirl_position">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>cowgirl position</string></property>
      <property name="tags" stdset="0"><string>cowgirl position</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="4" column="0">
     <widget class="QPushButton" name="chk_squatting_cowgirl_position">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>squatting cowgirl position</string></property>
      <property name="tags" stdset="0"><string>squatting cowgirl position</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="5" column="0">
     <widget class="QPushButton" name="chk_reverse_cowgirl_position">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>reverse cowgirl position</string></property>
      <property name="tags" stdset="0"><string>reverse cowgirl position</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="6" column="0">
     <widget class="QPushButton" name="chk_upright_straddle">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>upright straddle</string></property>
      <property name="tags" stdset="0"><string>upright straddle</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="7" column="0">
     <widget class="QPushButton" name="chk_reverse_upright_straddle">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>reverse upright straddle</string></property>
