@@ -249,6 +249,6 @@ private:
 };
 
 extern WidgetPool<teTagWidget,teWordWidget,512,1024> widgetpool;
-extern WidgetPool<teRefTagWidget,teRefWordWidget,128,256> widgetpool_ref;
+extern WidgetPool<teRefTagWidget,teRefWordWidget,256,1024> widgetpool_ref;
 
 #endif // WIDGET_POOL_H

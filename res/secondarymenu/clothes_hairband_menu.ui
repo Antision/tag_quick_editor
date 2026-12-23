@@ -44,6 +44,14 @@
      <property name="group" stdset="0"><string>hairband</string></property>
     </widget>
    </item>
+   <item row="4" column="0">
+    <widget class="QPushButton" name="chk_maid_headdress">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>👒 maid headdress</string></property>
+     <property name="tags" stdset="0"><string>maid headdress</string></property>
+     <property name="group" stdset="0"><string>hairband</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

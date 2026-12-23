@@ -5,6 +5,7 @@
 #include "secondarymenu.h"
 #include "teeditorcontrol.h"
 
+#include <QHash>
 #include <QPoint>
 #include <QStringList>
 #include <QVector>
@@ -70,6 +71,15 @@ public:
     /// (`animal penis` next to `dog penis`). The specific tag survives; the
     /// generic one is retired as a merge, whichever was read/added first.
     void setGenericMergeRule(const QString& generic, const QStringList& specifics);
+    /// Claims any tag whose last word is one of `suffixes` in addition to the
+    /// menu entries (the hairstyle family needs both `sidelocks` and the
+    /// singular `sidelock`: "single sidelock" is a real tag).
+    void setCaptureSuffixes(const QStringList& suffixes);
+    /// Retires `base` when both it and a tag ending in one of `subtypeSuffixes`
+    /// are captured. With `singlePersonOnly` the rule stays off in multi-person
+    /// pictures at every merge level; it never merges two subtypes together.
+    void setBaseMergeRule(const QString& base,const QStringList& subtypeSuffixes,
+                          bool singlePersonOnly);
     int maxCaptionLines() const { return m_maxLines; }
 
     /**
@@ -331,6 +341,8 @@ private:
     /// Generic-tag merge rules (setGenericMergeRule): retire the generic tag
     /// whenever one of its specific spellings is captured too.
     void mergeGenericTags();
+    /// Base-to-subtype rules (setBaseMergeRule), single-person guarded.
+    void mergeBaseTags();
     /// A press that lands inside one of the menus (the preview is click-through, so
     /// those arrive at the button).
     void handleMenuPress(const QPoint& global, bool right);
@@ -424,6 +436,13 @@ private:
     std::function<bool(std::shared_ptr<teTag>, const QString&, const QStringList&)> m_rewriteSink;
     mutable QStringList m_familyTags;
     mutable bool m_familyDirty = true;
+    /// Lower-cased spelling of every mixed-case capture tag; built lazily and
+    /// invalidated when captureList changes. Most menus have none, which is what
+    /// keeps filter() from lower-casing every tag for every button.
+    mutable QHash<QString,QString> m_lowerCapture;
+    mutable bool m_lowerCaptureReady = false;
+    const QHash<QString,QString>& lowerCapture() const;
+    void invalidateLowerCapture() const { m_lowerCaptureReady = false; }
     QString m_placeholder;
     QString m_caption;
     int m_maxLines = 1;
@@ -435,6 +454,14 @@ private:
     };
     QVector<GenericMergeRule> m_genericMergeRules;
     bool m_mergingGeneric = false;
+    struct BaseMergeRule {
+        QString base;
+        QStringList subtypeSuffixes;
+        bool singlePersonOnly = false;
+    };
+    QVector<BaseMergeRule> m_baseMergeRules;
+    QStringList m_captureSuffixes;
+    bool m_mergingBase = false;
     /// The entries of the first menu and of every third-level menu it declares.
     QVector<Action> m_actions;
     /// The same for the second menu (SC-05).

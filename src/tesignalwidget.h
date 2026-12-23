@@ -96,6 +96,9 @@ public:
     /// Editing "colored inner hair": a concrete colour replaces the generic
     /// placeholder "colored" instead of being added alongside it.
     bool m_dropColoredPlaceholder=false;
+    /// Last-step normalisation of the composed tag (e.g. bright pupils + a
+    /// colour -> "<colour> pupils"); empty means no rewrite.
+    std::function<QString(const QString&)> m_composedTagRewriter;
     void uncheckAllButtons();
     /// Clears every tick and announces "no tag": the dialog is composing a new one.
     void startNewTag();
@@ -195,6 +198,11 @@ public:
      * values the button texts they may stand for.
      */
     void setWordAliases(const QHash<QString,QStringList>& aliases);
+    /// Rewrites the fully composed tag just before stringSignal is emitted.
+    void setComposedTagRewriter(std::function<QString(const QString&)> rewriter)
+    {
+        m_composedTagRewriter = std::move(rewriter);
+    }
     /// A colour word used only by the queue (e.g. "blonde" in the hair dialog):
     /// it is not a button caption, but its swatch still needs a colour.
     void setColorValue(const QString& word,const QColor& color);

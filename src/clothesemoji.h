@@ -478,6 +478,7 @@ inline QString emoji_for_tag(const QString& tag)
         {QStringLiteral("off-shoulder dress"),QStringLiteral("💃")},
         {QStringLiteral("layered dress"),QStringLiteral("👗")},
         {QStringLiteral("maid apron"),QStringLiteral("🧹")},
+        {QStringLiteral("maid headdress"),QStringLiteral("👒")},
         {QStringLiteral("waist apron"),QStringLiteral("🍳")},
         {QStringLiteral("animal ear hairband"),QStringLiteral("🐾")},
         {QStringLiteral("rabbit ear hairband"),QStringLiteral("🐰")},

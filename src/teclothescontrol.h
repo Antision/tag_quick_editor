@@ -6,6 +6,7 @@
  */
 #pragma once
 #include "teeditorhelpers.h"
+#include <algorithm>
 
 // Clothes types, grouped by the body area they belong to. The groups are only a
 // visual aid: every type button shares one exclusive group (built in
@@ -94,14 +95,13 @@ inline QStringList headClothesTypes{
 };
 inline QStringList upperBodyClothesTypes{
     qsl("shirt"),qsl("collared shirt"),qsl("sleeveless shirt"),qsl("dress shirt"),
-    qsl("t-shirt"),qsl("blouse"),qsl("frilled shirt"),qsl("off-shoulder shirt"),
+    qsl("t-shirt"),qsl("blouse"),qsl("frilled shirt"),
     qsl("sailor shirt"),
     qsl("crop top"),qsl("halterneck"),qsl("tank top"),qsl("camisole"),qsl("bandeau"),
     qsl("tube top"),qsl("underbust"),qsl("bustier"),
     qsl("turtleneck"),
     qsl("sweater"),qsl("cardigan"),qsl("sweater vest"),qsl("turtleneck sweater"),
     qsl("ribbed sweater"),qsl("virgin killer sweater"),qsl("aran sweater"),
-    qsl("off-shoulder sweater"),
     qsl("jacket"),qsl("blazer"),qsl("suit jacket"),
     qsl("leather jacket"),qsl("letterman jacket"),qsl("bomber jacket"),
     qsl("denim jacket"),qsl("sukajan"),qsl("hooded jacket"),qsl("track jacket"),
@@ -159,7 +159,7 @@ inline QStringList fullBodyClothesTypes{
     qsl("dress"),qsl("sailor dress"),qsl("pinafore dress"),qsl("wedding dress"),
     qsl("sundress"),qsl("halter dress"),qsl("sweater dress"),qsl("nightgown"),
     qsl("pleated dress"),qsl("short dress"),qsl("strapless dress"),qsl("long dress"),
-    qsl("collared dress"),qsl("off-shoulder dress"),
+    qsl("collared dress"),
     qsl("evening gown"),qsl("gown"),
     qsl("skirt set"),
     qsl("serafuku"),
@@ -286,6 +286,7 @@ inline const QHash<QString,QString>& clothesStandaloneModifierForms()
         {qsl("ribbon-trimmed"),qsl("ribbon trim")},
         {qsl("gold-trimmed"),qsl("gold trim")},
         {qsl("naked"),qsl("naked")},
+        {qsl("off-shoulder"),qsl("off shoulder")},
         {qsl("pleated"),qsl("pleated")},
         {qsl("sleeveless"),qsl("sleeveless")},
         {qsl("crotchless"),qsl("crotchless")},
@@ -305,7 +306,7 @@ inline QStringList standaloneClothesTypes{
     qsl("frills"),qsl("fishnets"),qsl("backless outfit"),
     qsl("fur trim"),qsl("lace trim"),qsl("ribbon trim"),qsl("gold trim"),
     qsl("sleeveless"),qsl("crotchless"),qsl("double-breasted"),qsl("side slit"),
-    qsl("striped"),qsl("gradient")
+    qsl("off shoulder"),qsl("striped"),qsl("gradient")
 };
 
 /// Every word the clothes editor recognises as a garment type.
@@ -340,6 +341,41 @@ inline bool isGenericGarmentWord(const QString& type)
     return genericGarmentWords().contains(type);
 }
 
+/// Set form of allClothesTypes: the read path asks "is this known?" once per
+/// control and tag, so a linear scan of the whole vocabulary would dominate.
+inline const QSet<QString>& allClothesTypeSet()
+{
+    static const QSet<QString> set=[]{
+        QSet<QString> out;
+        for(const QString& type:allClothesTypes)
+            out.insert(type);
+        return out;
+    }();
+    return set;
+}
+
+/// Every registered type (and generic family word) bucketed by its last
+/// space-delimited token, longest first. clothesTypeSuffix() only has to look
+/// at the bucket for the tag's own last token instead of scanning the whole
+/// vocabulary - this is the read path of every picture switch.
+inline const QHash<QString,QStringList>& clothesTypeSuffixIndex()
+{
+    static const QHash<QString,QStringList> index=[]{
+        QStringList all=allClothesTypes;
+        for(const QString& word:genericGarmentWords())
+            if(!all.contains(word))
+                all.append(word);
+        std::sort(all.begin(),all.end(),[](const QString& a,const QString& b){
+            return a.size()>b.size();
+        });
+        QHash<QString,QStringList> out;
+        for(const QString& type:all)
+            out[type.section(QLatin1Char(' '),-1)].append(type);
+        return out;
+    }();
+    return index;
+}
+
 /// `strap` is the base garment type: concrete variants may spell it singular
 /// (`thigh strap`) or plural (`garter straps`), and unregistered types ending
 /// in either word (`ankle strap(s)`) belong to the same strap family rather
@@ -363,7 +399,7 @@ inline bool clothesTypeIsThighhighFamily(const QString& type)
 /// Every word the clothes editor accepts as a garment (or generic garment family).
 inline bool isKnownClothesType(const QString& type)
 {
-    return allClothesTypes.contains(type)||isGenericGarmentWord(type)
+    return allClothesTypeSet().contains(type)||isGenericGarmentWord(type)
            ||clothesTypeIsStrapFamily(type)||clothesTypeIsThighhighFamily(type);
 }
 
@@ -416,7 +452,7 @@ inline QStringList clothesTypeWords(const QString& type)
     const QStringList words = type.split(QLatin1Char(' '), Qt::SkipEmptyParts);
     if (words.size() < 2)
         return words;
-    if (allClothesTypes.contains(words.back())||clothesTypeIsStrapFamily(words.back())
+    if (allClothesTypeSet().contains(words.back())||clothesTypeIsStrapFamily(words.back())
         ||clothesTypeIsThighhighFamily(words.back()))
         return words;
     return QStringList{type};
@@ -447,13 +483,29 @@ inline QHash<QString,QSet<QString>> genericClothesTypes{
 inline std::shared_ptr<teTag> clothesTagFromText(const QString& text)
 {
     QString type;
-    for (const QString& candidate : allClothesTypes) {
-        if (!candidate.contains(QLatin1Char(' ')))
-            continue;
-        if (candidate.size() <= type.size())
-            continue;
-        if (text == candidate || text.endsWith(QLatin1Char(' ') + candidate))
-            type = candidate;
+    const QString lastToken = text.section(QLatin1Char(' '), -1);
+    const auto& index = clothesTypeSuffixIndex();
+    const auto it = index.constFind(lastToken);
+    if (it != index.constEnd()) {
+        for (const QString& candidate : it.value()) {
+            if (!candidate.contains(QLatin1Char(' ')))
+                continue;
+            if (candidate.size() > text.size())
+                continue;
+            if (candidate.size() == text.size()) {
+                if (text == candidate) {
+                    type = candidate;
+                    break;
+                }
+                continue;
+            }
+            const int start = int(text.size() - candidate.size());
+            if (start > 0 && text.at(start - 1) == QLatin1Char(' ')
+                && text.endsWith(candidate)) {
+                type = candidate;
+                break;
+            }
+        }
     }
     if (type.isEmpty())
         return std::make_shared<teTag>(text);
@@ -547,6 +599,9 @@ inline std::multimap<QString, QString> prefix_front{
     {qsl(""),qsl("cropped")},
     {qsl(""),qsl("layered")},
     // garment details that stand in front of the type (§2.15)
+    // "off-shoulder dress" is hyphenated as a modifier; on its own the tag is
+    // the two words "off shoulder" (see clothesStandaloneModifierForms).
+    {qsl(""),qsl("off-shoulder")},
     {qsl(""),qsl("naked")},
     {qsl(""),qsl("open")},
     {qsl(""),qsl("wet")},
@@ -699,20 +754,28 @@ inline QString clothesTypeSuffix(const teTag& tag)
     if (tag.words.isEmpty())
         return QString();
     const QString text = static_cast<QString>(tag);
-    QString best;
-    for (const QString& candidate : allClothesTypes) {
-        if (candidate.size() <= best.size())
-            continue;
-        if (text == candidate || text.endsWith(QLatin1Char(' ') + candidate))
-            best = candidate;
+    // A suffix match on a space boundary always ends with the candidate's own
+    // last token, so only the bucket for the tag's last token can match. The
+    // bucket is sorted longest first: the first hit is the longest suffix.
+    const QString lastToken = text.section(QLatin1Char(' '), -1);
+    const auto& index = clothesTypeSuffixIndex();
+    const auto it = index.constFind(lastToken);
+    if (it != index.constEnd()) {
+        for (const QString& candidate : it.value()) {
+            if (candidate.size() > text.size())
+                continue;
+            if (candidate.size() == text.size()) {
+                if (text == candidate)
+                    return candidate;
+                continue;
+            }
+            const int start = int(text.size() - candidate.size());
+            if (start > 0 && text.at(start - 1) == QLatin1Char(' ')
+                && text.endsWith(candidate))
+                return candidate;
+        }
     }
-    for (const QString& candidate : genericGarmentWords()) {
-        if (candidate.size() <= best.size())
-            continue;
-        if (text == candidate || text.endsWith(QLatin1Char(' ') + candidate))
-            best = candidate;
-    }
-    return best.isEmpty() ? tag.words.back()->text : best;
+    return tag.words.back()->text;
 }
 
 /**
@@ -772,21 +835,35 @@ inline QStringList clothesFusedWords(const QStringList& words)
 
 inline ClothesParts clothesParse(const teTag& tag)
 {
-    // Read the fused tokens before anything looks at the words: the canonical
-    // rewrite drops duplicate words, and two "pom" words would become one.
-    QStringList raw;
-    raw.reserve(tag.words.size());
-    for (teWord* word : tag.words)
-        raw.append(word->text);
-    const QStringList fused = clothesFusedWords(raw);
-    if (fused != raw) {
-        teTag copy = tag;
-        for (teWord* word : copy.words)
-            delete word;
-        copy.words.clear();
-        for (const QString& text : fused)
-            copy.words.append(new teWord{text});
-        return clothesParse(copy);
+    // Fusing only matters for "pom pom" and "side slit". Most tags contain
+    // neither stem, and this runs many times per clothes tag while a picture
+    // is read; scan for the two stems instead of copying every word list.
+    bool needsFuse=false;
+    for(teWord* word : tag.words){
+        if(!word)
+            continue;
+        const QString& text=word->text;
+        if(text.compare(qsl("pom"),Qt::CaseInsensitive)==0
+           ||text.compare(qsl("side"),Qt::CaseInsensitive)==0){
+            needsFuse=true;
+            break;
+        }
+    }
+    if(needsFuse){
+        QStringList raw;
+        raw.reserve(tag.words.size());
+        for (teWord* word : tag.words)
+            raw.append(word->text);
+        const QStringList fused = clothesFusedWords(raw);
+        if (fused != raw) {
+            teTag copy = tag;
+            for (teWord* word : copy.words)
+                delete word;
+            copy.words.clear();
+            for (const QString& text : fused)
+                copy.words.append(new teWord{text});
+            return clothesParse(copy);
+        }
     }
     ClothesParts parts;
     if (tag.words.isEmpty())
@@ -798,7 +875,10 @@ inline ClothesParts clothesParse(const teTag& tag)
     // instead of the words of the tag made the adjective count 2-2 = 0 for
     // `red crop top`, which dropped the colour from the canonical words.
     int typeWordCount = 0;
-    {
+    if (!parts.type.contains(QLatin1Char(' '))) {
+        // The type is a single word, so it is exactly the tag's last word.
+        typeWordCount = 1;
+    }else{
         QString joined;
         for (int i = tag.words.size() - 1; i >= 0; --i) {
             joined = joined.isEmpty() ? tag.words[i]->text
@@ -933,6 +1013,7 @@ inline const QHash<QString,QString>& clothesStandaloneModifierWords()
         {qsl("lace trim"),qsl("lace-trimmed")},
         {qsl("ribbon trim"),qsl("ribbon-trimmed")},
         {qsl("gold trim"),qsl("gold-trimmed")},
+        {qsl("off shoulder"),qsl("off-shoulder")},
     };
     return forms;
 }
@@ -1302,13 +1383,24 @@ inline bool clothesTagContains(const teTag& container,const teTag& contained)
 {
     if(container.words.isEmpty()||contained.words.isEmpty())
         return false;
-    QStringList remaining;
-    remaining.reserve(container.words.size());
-    for(const teWord* word:container.words)
-        if(word)
-            remaining.append(word->text);
+    if(contained.words.size()>container.words.size())
+        return false;
+    // Match each contained word to one distinct container word (multiplicity
+    // matters for repeated adjectives). No QStringList copy per call.
+    QVector<bool> used(container.words.size(),false);
     for(const teWord* word:contained.words){
-        if(!word||!remaining.removeOne(word->text))
+        if(!word)
+            return false;
+        bool found=false;
+        for(int i=0;i<container.words.size();++i){
+            const teWord* candidate=container.words[i];
+            if(!used[i]&&candidate&&candidate->text==word->text){
+                used[i]=true;
+                found=true;
+                break;
+            }
+        }
+        if(!found)
             return false;
     }
     return true;
@@ -1671,13 +1763,17 @@ struct ClothesList : public teTagListControl {
         const ClothesParts parts=clothesParse(*target);
         if(parts.type.isEmpty())
             return false;
-        if(!clothesTypesCompatible(*target,*incoming))
+        // Inclusion is asked several times below; compute it once and avoid a
+        // second parse of the target through clothesTypesCompatible().
+        const bool targetContainsIncoming=clothesTagContains(*target,*incoming);
+        const bool incomingContainsTarget=clothesTagContains(*incoming,*target);
+        if(!targetContainsIncoming&&!incomingContainsTarget
+           &&!clothesMergeable(parts,*incoming))
             return false;
         // The words containing: incoming in the forward direction are already in target, and clothesMergedWords() returns
         // target itself word order. For reverse inclusion (the short one is linked first), the longer one is used directly.
         // canonical word order - otherwise the two types of overlapping spellings will produce duplicate words.
-        const QStringList words=clothesTagContains(*incoming,*target)
-                && !clothesTagContains(*target,*incoming)
+        const QStringList words=incomingContainsTarget&&!targetContainsIncoming
                 ? clothesCanonicalWords(clothesParse(*incoming))
                 : clothesMergedWords(parts,*incoming);
         if(!manual){
@@ -1686,7 +1782,7 @@ struct ClothesList : public teTagListControl {
             // "<modifier> clothes" merges from level 1 on, but only into a
             // garment that already carries the modifier ("plaid clothes" +
             // "plaid skirt" -> "plaid skirt").
-            const bool targetClothes=clothesTypeSuffix(*target)==qsl("clothes");
+            const bool targetClothes=parts.type==qsl("clothes");
             const bool incomingClothes=clothesTypeSuffix(*incoming)==qsl("clothes");
             if(targetClothes||incomingClothes){
                 const teTag& genericTag=targetClothes?*target:*incoming;

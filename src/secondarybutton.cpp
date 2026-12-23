@@ -116,6 +116,7 @@ void SecondaryButton::loadActions()
     for (const Action& action : m_rightActions)
         for (const QString& tag : action.tags)
             captureList.insert(tag);
+    invalidateLowerCapture();
 }
 
 void SecondaryButton::setRightMenuPath(const QString& path)
@@ -191,6 +192,7 @@ void SecondaryButton::setOwnTag(const QString& tag)
     // would look like it did nothing.
     if (!tag.isEmpty())
         captureList.insert(tag);
+    invalidateLowerCapture();
     setKind(tag.isEmpty() ? QStringLiteral("pure") : QStringLiteral("activatable"));
 }
 
@@ -1228,6 +1230,23 @@ void SecondaryButton::setGenericMergeRule(const QString& generic, const QStringL
     m_genericMergeRules.append({generic, specifics});
 }
 
+void SecondaryButton::setCaptureSuffixes(const QStringList& suffixes)
+{
+    if(m_captureSuffixes == suffixes)
+        return;
+    m_captureSuffixes = suffixes;
+    invalidateLowerCapture();
+}
+
+void SecondaryButton::setBaseMergeRule(const QString& base,const QStringList& subtypeSuffixes,
+                                       bool singlePersonOnly)
+{
+    if(base.isEmpty() || subtypeSuffixes.isEmpty())
+        return;
+    m_baseMergeRules.append({base, subtypeSuffixes, singlePersonOnly});
+    refreshState();
+}
+
 void SecondaryButton::mergeGenericTags()
 {
     if(mergeLevel<1||!MergeSwitch)
@@ -1260,9 +1279,48 @@ void SecondaryButton::mergeGenericTags()
     }
 }
 
+void SecondaryButton::mergeBaseTags()
+{
+    if(mergeLevel<1||!MergeSwitch||m_mergingBase)
+        return;
+    if(m_baseMergeRules.isEmpty() || m_compose || m_palette)
+        return;
+    if(!taglistwidget || !taglistwidget->showing_list)
+        return;
+    for(const BaseMergeRule& rule : m_baseMergeRules){
+        // Single-person only at every merge level: two people may each have a
+        // different sidelock style, so a multi-person picture never folds the
+        // base into a subtype here.
+        if(rule.singlePersonOnly && isMultiPeople(taglistwidget->showing_list))
+            continue;
+        std::shared_ptr<teTag> baseTag;
+        std::shared_ptr<teTag> subtypeTag;
+        const std::set<std::shared_ptr<teTag>> linked = linked_tags;
+        for(const std::shared_ptr<teTag>& tag : linked){
+            if(!tag || tag->retired)
+                continue;
+            const QString text = static_cast<QString>(*tag);
+            if(text == rule.base){
+                if(!baseTag)
+                    baseTag = tag;
+                continue;
+            }
+            if(!subtypeTag && rule.subtypeSuffixes.contains(text.section(QLatin1Char(' '), -1)))
+                subtypeTag = tag;
+        }
+        if(!baseTag || !subtypeTag || !mergeAllowed(*subtypeTag, *baseTag))
+            continue;
+        m_mergingBase = true;
+        markMerged(*subtypeTag, *baseTag);
+        taglistwidget->retire(baseTag);
+        m_mergingBase = false;
+    }
+}
+
 void SecondaryButton::refreshState()
 {
     mergeGenericTags();
+    mergeBaseTags();
     // Pure-secondary family rule: the moment any member below a submenu parent
     // is captured, the parent's own tag merges away - the child spelling says
     // everything the parent did. Without this, a captured `symbol-shaped pupils`
@@ -1329,15 +1387,28 @@ void SecondaryButton::mergePureSecondaryParents()
 /// tags are stored in the menu with their readable case (:D, XD, T_T) while the
 /// tagger writes them lowercase (:d, xd, t_t). Only entries that really carry an
 /// upper-case letter match this way: "smile" must not capture "Smile".
+const QHash<QString,QString>& SecondaryButton::lowerCapture() const
+{
+    if(!m_lowerCaptureReady){
+        m_lowerCapture.clear();
+        for(const QString& tag : captureList){
+            const QString lower=tag.toLower();
+            if(lower!=tag && !m_lowerCapture.contains(lower))
+                m_lowerCapture.insert(lower,tag);
+        }
+        m_lowerCaptureReady=true;
+    }
+    return m_lowerCapture;
+}
+
 QString SecondaryButton::canonicalTag(const QString& text) const
 {
     if (text.isEmpty() || captureList.contains(text))
         return QString();
-    const QString lower = text.toLower();
-    for (const QString& tag : captureList)
-        if (tag != tag.toLower() && tag.toLower() == lower)
-            return tag;
-    return QString();
+    const auto& lower=lowerCapture();
+    if (lower.isEmpty())
+        return QString();
+    return lower.value(text.toLower());
 }
 
 bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
@@ -1345,6 +1416,14 @@ bool SecondaryButton::filter(std::shared_ptr<teTag> tag) const
     const QString text = static_cast<QString>(*tag);
     if (captureList.find(text) != captureList.end())
         return true;
+    // Family suffix capture (e.g. every "... sidelocks" / "... sidelock" tag):
+    // singular spellings such as `single sidelock` belong to the same hairstyle
+    // button even though the family word is plural.
+    if(!m_captureSuffixes.isEmpty() && !text.isEmpty()){
+        const QString lastWord = text.section(QLatin1Char(' '), -1);
+        if(m_captureSuffixes.contains(lastWord))
+            return true;
+    }
     // The strap button claims every garment whose type ends in strap/straps,
     // including tags that are not spelled out in its menu.
     if (m_ownTag == qsl("strap") && tag

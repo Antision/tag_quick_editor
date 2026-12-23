@@ -412,6 +412,11 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     // colour queue the clothes add widget uses ("blue and white streaks",
     // "white to blue gradient hair").
     hairPalette->setMultiColorTriggers({qsl("streaked"),qsl("gradient")});
+    // Editing `bright pupils` and picking a colour must write `<colour> pupils`:
+    // "bright" is only the colour-less placeholder.
+    hairPalette->setComposedTagRewriter([](const QString& text){
+        return composePupilsTagText(text);
+    });
     addControl(new hair_and_eyes_color_list(hairPalette,taglistwidget));
 
     // Eye effects: one pure launcher for every eye tag group
@@ -447,6 +452,11 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     auto* hairstyles = new SecondaryButton(QStringLiteral(":/secondarymenu/hairstyle_menu.ui"),
                                            qsl("hairstyle"));
     hairstyles->setObjectName(qsl("hairstyle"));
+    // `sidelocks` family: both plural and singular spellings are real tags
+    // ("single sidelock"), and the bare base merges into any subtype only at
+    // level >= 1 in single-person pictures.
+    hairstyles->setCaptureSuffixes({qsl("sidelocks"),qsl("sidelock")});
+    hairstyles->setBaseMergeRule(qsl("sidelocks"),{qsl("sidelocks"),qsl("sidelock")},true);
     addControl(hairstyles);
 
     // Bangs are menu entries, not a composed add-widget list: choosing an entry
@@ -980,7 +990,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
             // The two pattern words sit next to each other (they are the two
             // triggers of the colour queue), the rest around them.
             {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("striped"),qsl("gradient"),qsl("fishnet"),qsl("layered")},false},
-            {{qsl("naked"),qsl("open"),qsl("unworn")},false},
+            {{qsl("off-shoulder"),qsl("naked"),qsl("open"),qsl("unworn")},false},
             {{qsl("see-through"),qsl("wet"),qsl("backless"),qsl("sleeveless")},false},
             {{qsl("crotchless"),qsl("double-breasted"),qsl("side slit")},false},
             {{qsl("fur-trimmed"),qsl("lace-trimmed")},false},
@@ -1008,6 +1018,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
     // side slit) and the long trims must not squeeze the labels.
     for (QPushButton* button : widget->findChildren<QPushButton*>())
         if (button->text() == qsl("torn") || button->text() == qsl("naked")
+            || button->text() == qsl("off-shoulder")
             || button->text() == qsl("see-through") || button->text() == qsl("crotchless")
             || button->text() == qsl("fur-trimmed") || button->text() == qsl("ribbon-trimmed"))
             button->setMinimumWidth(126);

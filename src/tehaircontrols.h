@@ -83,6 +83,30 @@ inline QString composeHairTagText(QString text)
 }
 
 /**
+ * @brief What the add widget writes for a pupils tag.
+ *
+ * Selecting a colour while editing `bright pupils` must replace the
+ * colour-less spelling with the concrete one: "white pupils", never
+ * "white bright pupils". `bright` is only the placeholder for "some colour"
+ * and drops out as soon as a colour is chosen.
+ */
+inline QString composePupilsTagText(const QString& text)
+{
+    if(!text.endsWith(qsl(" pupils")))
+        return text;
+    const teTag parsed(text);
+    if(parsed.words.isEmpty()||!parsed.contains(qsl("bright")))
+        return text;
+    if(is_color(parsed).second<=0)
+        return text;
+    QStringList words;
+    for(const teWord* word : parsed.words)
+        if(word&&word->text!=qsl("bright"))
+            words.append(word->text);
+    return words.join(QLatin1Char(' '));
+}
+
+/**
  * @brief True when `source` may be merged into `target`.
  *
  * A plain hair tag absorbs a raw streak tag, a merged streak tag absorbs another
@@ -663,7 +687,47 @@ struct hair_and_eyes_color_list : public teTagListControl{
                         gradientHairText(colors,isEyesTag(*survivor)));
             }
         }
+        /// `bright pupils` is the colour-less pupils spelling: with a concrete
+        /// colour pupils captured, the two are one fact and the colour tag
+        /// survives. Level 1 (and above); the reverse order retires the
+        /// already-linked `bright pupils` and lets the colour tag link normally.
+        bool absorbBrightPupils(const std::shared_ptr<teTag>& in_tag){
+            if(!MergeSwitch||mergeLevel<1||!in_tag||in_tag->retired||m_merging)
+                return false;
+            const QString text=static_cast<QString>(*in_tag);
+            if(text==qsl("bright pupils")){
+                for(const std::shared_ptr<teTag>& target : linked_tags){
+                    if(!target||target->retired)
+                        continue;
+                    if(static_cast<QString>(*target).endsWith(qsl(" pupils"))
+                       &&is_color(*target).second>0
+                       &&mergeAllowed(*target,*in_tag)){
+                        markMerged(*target,*in_tag);
+                        in_tag->retired=true;
+                        return true;
+                    }
+                }
+                return false;
+            }
+            if(!text.endsWith(qsl(" pupils"))||is_color(*in_tag).second<=0)
+                return false;
+            std::shared_ptr<teTag> bright;
+            for(const std::shared_ptr<teTag>& target : linked_tags)
+                if(target&&!target->retired
+                   &&static_cast<QString>(*target)==qsl("bright pupils")){
+                    bright=target;
+                    break;
+                }
+            if(bright&&mergeAllowed(*in_tag,*bright)){
+                markMerged(*in_tag,*bright);
+                if(taglistwidget)
+                    taglistwidget->retire(bright);
+            }
+            return false;
+        }
         bool absorb(std::shared_ptr<teTag> in_tag){
+            if(absorbBrightPupils(in_tag))
+                return true;
             if(mergeLevel<2||!MergeSwitch)
                 return false;
             // Multi-person pictures (girl+boy+other > 1) do not automatically merge gradients/highlights until
@@ -931,7 +995,8 @@ struct hair_and_eyes_color_list : public teTagListControl{
         /// The add-tag window keeps its buttons; only the tag it writes changes
         /// ("blue streaked hair" -> "blue streaks", see composeHairTagText()).
         void reciveWidgetSignal(QString data,bool ifadd)override{
-            teTagListControl::reciveWidgetSignal(composeHairTagText(data),ifadd);
+            data=composePupilsTagText(composeHairTagText(data));
+            teTagListControl::reciveWidgetSignal(data,ifadd);
         }
     };
 

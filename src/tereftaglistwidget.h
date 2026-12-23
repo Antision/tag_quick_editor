@@ -1,7 +1,8 @@
-#ifndef TEREFTAGLISTWIDGET_H
+﻿#ifndef TEREFTAGLISTWIDGET_H
 #define TEREFTAGLISTWIDGET_H
 #include"tetag.h"
 #include"tetaglistwidget.h"
+#include <QPointer>
 
 class teRefTagWidget: public teTagWidgetBase
 {
@@ -94,17 +95,31 @@ public:
     std::map<teRefTagWidget*,teTagList*,bool(*)(teRefTagWidget*,teRefTagWidget*)>::iterator findIterator(std::shared_ptr<teTag>tag);
     void findAndErase(std::shared_ptr<teTag>in_core);
     /**
-     * @brief Adaptive height: 1.. When there are 3 tag, it will occupy their height. If it exceeds 3, it will be counted as 3.
+     * @brief Adaptive height: recompute the list height on the next event-loop turn.
      *
-     * Height = number of rows × height of one tag + 6px. The row height takes the first visible ref widget
-     * sizeHint(), there is no need to change this synchronously when changing the font size.
+     * Inside an editor page this delegates to rebalancePage() for the whole
+     * page; a standalone list keeps the baseline cap (up to 4 rows + 10px).
      */
     void updateAdaptiveHeight();
+    /**
+     * @brief Recompute the heights of every ref list on one editor page.
+     *
+     * With room to spare (the page's layout does not overflow its viewport)
+     * the lists grow past the old 4-row cap, sharing the spare height a row at
+     * a time and never pushing the page into a vertical scrollbar. When even
+     * the baseline (at most 4 rows + 10px) overflows, the baseline is kept.
+     * Called when tags change and whenever the page viewport is resized.
+     */
+    static void schedulePageRebalance(QScrollArea* page);
+    static void rebalancePage(QScrollArea* page);
     /// Measure again when redisplaying: tag added before page reconstruction did not have the real height at that time.
     void showEvent(QShowEvent* event) override;
-    /// The step that actually measures the height (updateAdaptiveHeight() pushes it to the next round of event loop).
+    /// The step that actually measures the height (standalone list fallback; inside an editor page the whole page is rebalanced).
     void applyAdaptiveHeight();
     bool m_heightUpdatePending=false;
+    /// The newest row that still has to be scrolled into view next turn.
+    QPointer<teRefTagWidget> m_pendingReveal;
+    bool m_revealPending=false;
     void Destroy(teRefTagWidget*tag);
     virtual void connectTag(teTagWidgetBase* tag)override{
         teTagListWidgetBase::connectTag(tag);

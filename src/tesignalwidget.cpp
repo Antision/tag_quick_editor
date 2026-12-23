@@ -708,6 +708,8 @@ void colorsWidget::sendString(bool ifadd){
             sendData+=QLatin1Char(' ');
     }
     if(!sendData.isEmpty())sendData.chop(1);
+    if(m_composedTagRewriter&&!sendData.isEmpty())
+        sendData=m_composedTagRewriter(sendData);
     // Nothing chosen: `+` must not insert an empty tag.
     if(sendData.isEmpty()){
         uncheckAllButtons();

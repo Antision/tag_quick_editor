@@ -12,6 +12,7 @@
 #include <algorithm>
 #include "teeditorcontrol.h"
 #include "tetaglistwidget.h"
+#include "tereftaglistwidget.h"
 #include "teeditorhelpers.h"
 #include "testyle.h"
 #include "pch.h"
@@ -483,6 +484,23 @@ bool teEditorList::eventFilter(QObject* watched,QEvent* event)
     }
     if(pageIndex<0)
         return false;
+    QScrollArea* page=editorLayout->pages[pageIndex];
+
+    // A drag of the window/splitter changes how tall a page viewport is: the
+    // ref lists on it must re-decide how many rows fit without a scrollbar.
+    if(event->type()==QEvent::Resize){
+        const int viewportHeight=page->viewport()?page->viewport()->height():0;
+        if(viewportHeight>0
+           &&page->property("tqRefViewportHeight").toInt()!=viewportHeight){
+            page->setProperty("tqRefViewportHeight",viewportHeight);
+            teRefTagListWidget::schedulePageRebalance(page);
+        }
+        return false;
+    }
+    if(event->type()==QEvent::Show){
+        teRefTagListWidget::schedulePageRebalance(page);
+        return false;
+    }
 
     const auto hasEditor=[&](const QMimeData* mime){
         return mime&&mime->hasFormat(kEditorDragMime);

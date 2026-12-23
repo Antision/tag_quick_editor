@@ -7,7 +7,214 @@
 #include "func.h"
 
 #include <QTimer>
+#include <QScrollArea>
 #include <algorithm>
+namespace {
+/// The numbers applyAdaptiveRows() needs for one ref list.
+struct RefListMetrics {
+    int widgets = 0;
+    int rowHeight = 0;
+    int chrome = 0;
+};
+
+/// Measure without changing geometry (sizeHint, not height(): a stretched or
+/// not-yet-laid-out widget would report the wrong row height).
+RefListMetrics measureRefList(const teRefTagListWidget* list)
+{
+    RefListMetrics metrics;
+    if (!list || !list->layout)
+        return metrics;
+    for (int i = 0; i < list->layout->count(); ++i) {
+        QWidget* widget = list->layout->itemAt(i)->widget();
+        if (!widget)
+            continue;                   // the bottom spacer
+        ++metrics.widgets;
+        if (metrics.rowHeight <= 0)
+            metrics.rowHeight = qMax(widget->sizeHint().height(),
+                                     widget->minimumSizeHint().height());
+    }
+    if (metrics.rowHeight <= 0)
+        metrics.rowHeight = list->fontMetrics().height() + 10;
+    // The control also carries the title + "+/-" row above the scroll area; a
+    // fixed height of just `wanted` would take those pixels away from the tags.
+    if (list->wlayout) {
+        for (int i = 0; i < list->wlayout->count(); ++i) {
+            QLayoutItem* item = list->wlayout->itemAt(i);
+            if (!item || item->widget() == list->sc)
+                continue;
+            QWidget* widget = item->widget();
+            if (widget && widget->isHidden())
+                continue;
+            metrics.chrome += item->sizeHint().height();
+        }
+        const QMargins margins = list->wlayout->contentsMargins();
+        metrics.chrome += margins.top() + margins.bottom();
+    }
+    return metrics;
+}
+
+int refListWantedHeight(const RefListMetrics& metrics, int rows)
+{
+    // Leave one line for 0 entries: 6px's empty entries read like a squashed
+    // border, and the list must always be able to catch the dragged in tag.
+    // Non-empty lists add 10px on the outside of the rows.
+    return rows * metrics.rowHeight + (metrics.widgets == 0 ? 0 : 10);
+}
+
+void applyRefListRows(teRefTagListWidget* list, const RefListMetrics& metrics, int rows)
+{
+    if (!list || !list->sc)
+        return;
+    const int wanted = refListWantedHeight(metrics, rows);
+    list->sc->setFixedHeight(wanted);
+    list->setFixedHeight(wanted + metrics.chrome);
+    list->updateGeometry();
+}
+
+int baselineRefRows(int widgets)
+{
+    // Current behaviour: at most four rows + 10px.
+    return qMin(qMax(widgets, 1), 4);
+}
+
+QScrollArea* editorPageFor(const teRefTagListWidget* list)
+{
+    for (QWidget* parent = list ? list->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+        if (auto* area = qobject_cast<QScrollArea*>(parent))
+            return area;
+    }
+    return nullptr;
+}
+}
+
+void teRefTagListWidget::schedulePageRebalance(QScrollArea* page)
+{
+    if (!page || page->property("tqRefRebalancePending").toBool())
+        return;
+    page->setProperty("tqRefRebalancePending", true);
+    QTimer::singleShot(0, page, [page] {
+        page->setProperty("tqRefRebalancePending", false);
+        rebalancePage(page);
+    });
+}
+
+void teRefTagListWidget::rebalancePage(QScrollArea* page)
+{
+    if (!page || !page->widget() || !page->widget()->layout())
+        return;
+    QWidget* container = page->widget();
+    QLayout* pageLayout = container->layout();
+    QVector<teRefTagListWidget*> lists;
+    // teRefTagListWidget has no Q_OBJECT, so dynamic_cast over plain widgets
+    // instead of findChildren<teRefTagListWidget*>() (Qt 6 rejects that).
+    for (QWidget* widget : container->findChildren<QWidget*>()) {
+        auto* list = dynamic_cast<teRefTagListWidget*>(widget);
+        if (!list || !list->sc || !list->layout)
+            continue;
+        if (!list->isVisibleTo(container))
+            continue;
+        lists.append(list);
+    }
+    if (lists.isEmpty())
+        return;
+
+    struct Entry {
+        teRefTagListWidget* list = nullptr;
+        RefListMetrics metrics;
+        int rows = 1;
+    };
+    QVector<Entry> entries;
+    entries.reserve(lists.size());
+    // Start from the baseline for every list so the available space is measured
+    // against what the page really needs in its "no room" state.
+    for (teRefTagListWidget* list : lists) {
+        Entry entry;
+        entry.list = list;
+        entry.metrics = measureRefList(list);
+        entry.rows = baselineRefRows(entry.metrics.widgets);
+        applyRefListRows(list, entry.metrics, entry.rows);
+        entries.append(entry);
+    }
+    pageLayout->invalidate();
+    pageLayout->activate();
+    const int viewportHeight = page->viewport() ? page->viewport()->height() : 0;
+    const int baselineNeed = pageLayout->minimumSize().height();
+    if (viewportHeight <= 0 || baselineNeed > viewportHeight)
+        return;                       // no room: keep the baseline cap
+
+    // Grow one row at a time, round-robin, while the spare height allows it and
+    // the list still has tags left to show. Never spend the room that makes the
+    // page ask for a vertical scrollbar.
+    int spare = viewportHeight - baselineNeed;
+    bool progressed = true;
+    while (progressed) {
+        progressed = false;
+        for (Entry& entry : entries) {
+            const int maxRows = qMax(entry.metrics.widgets, 1);
+            if (entry.rows >= maxRows)
+                continue;
+            if (entry.metrics.rowHeight > spare)
+                continue;
+            ++entry.rows;
+            spare -= entry.metrics.rowHeight;
+            progressed = true;
+        }
+    }
+    for (const Entry& entry : entries)
+        applyRefListRows(entry.list, entry.metrics, entry.rows);
+    // Same per-row propagation the single-list path always did: the list's own
+    // layout, the editor frame, then the page container all have to re-ask.
+    for (const Entry& entry : entries) {
+        for (QWidget* parent = entry.list->parentWidget(); parent; parent = parent->parentWidget()) {
+            parent->updateGeometry();
+            if (QLayout* layout = parent->layout())
+                layout->activate();
+            if (qobject_cast<QScrollArea*>(parent))
+                break;
+        }
+    }
+}
+
+void teRefTagListWidget::updateAdaptiveHeight()
+{
+    // The widgets inserted in this turn are not shown yet, and an unshown tag
+    // reports its pre-stylesheet size hint (25px vs 30px once it is laid out).
+    // Measure on the next turn, and coalesce: inserting ten tags is one update.
+    if (m_heightUpdatePending)
+        return;
+    m_heightUpdatePending = true;
+    QTimer::singleShot(0, this, [this] {
+        m_heightUpdatePending = false;
+        // Inside an editor page every ref list shares the same viewport: one
+        // page-wide pass decides how many rows each may show.
+        if (QScrollArea* page = editorPageFor(this)) {
+            schedulePageRebalance(page);
+            return;
+        }
+        applyAdaptiveHeight();
+    });
+}
+
+void teRefTagListWidget::applyAdaptiveHeight()
+{
+    if (!sc || !layout)
+        return;
+    const RefListMetrics metrics = measureRefList(this);
+    // Leave one line for 0 entries; non-empty lists show at most four rows + 10
+    // outside of them when they stand alone or their editor page has no room.
+    const int rows = baselineRefRows(metrics.widgets);
+    applyRefListRows(this, metrics, rows);
+    // Ask the editor page to lay out again. The control is one widget in a row;
+    // a row inside a page built while this list was empty would otherwise keep
+    // its old geometry until the page is rebuilt.
+    for (QWidget* parent = parentWidget(); parent; parent = parent->parentWidget()) {
+        parent->updateGeometry();
+        if (QLayout* layout = parent->layout())
+            layout->activate();
+        if (qobject_cast<QScrollArea*>(parent))
+            break;
+    }
+}
 bool teRefTagCmp(teRefTagWidget *a, teRefTagWidget *b){
     return a->core<b->core;
 }
@@ -452,80 +659,6 @@ std::map<teRefTagWidget*,teTagList*,bool(*)(teRefTagWidget*,teRefTagWidget*)>::i
         return it;
 }
 
-void teRefTagListWidget::updateAdaptiveHeight()
-{
-    // The widgets inserted in this turn are not shown yet, and an unshown tag
-    // reports its pre-stylesheet size hint (25px vs 30px once it is laid out).
-    // Measure on the next turn, and coalesce: inserting ten tags is one update.
-    if (m_heightUpdatePending)
-        return;
-    m_heightUpdatePending = true;
-    QTimer::singleShot(0, this, [this] {
-        m_heightUpdatePending = false;
-        applyAdaptiveHeight();
-    });
-}
-
-void teRefTagListWidget::applyAdaptiveHeight()
-{
-    if (!sc || !layout)
-        return;
-    int widgets = 0;
-    int rowHeight = 0;
-    for (int i = 0; i < layout->count(); ++i) {
-        QWidget* widget = layout->itemAt(i)->widget();
-        if (!widget)
-            continue;                   // the bottom spacer
-        ++widgets;
-        // sizeHint, not height(): a widget the layout stretched (or one that has
-        // not been laid out yet) would otherwise decide the row height.
-        if (rowHeight <= 0)
-            rowHeight = qMax(widget->sizeHint().height(),
-                             widget->minimumSizeHint().height());
-    }
-    if (rowHeight <= 0)
-        rowHeight = fontMetrics().height() + 10;
-    // Leave one line for 0 entries: 6px's empty entries read like a squashed border, and the list must always be able to catch the dragged in tag.
-    // High rules:
-    //   Maximum of 4 rows, leave 10px on the outside of the row; if there are less than 4 rows, the actual number of rows × row height + 10;
-    //   When there are 0 items, it only occupies one line and does not add 10px (the empty list should not be higher than one tag).
-    const int rows = qMin(qMax(widgets, 1), 4);
-    const int wanted = rows * rowHeight + (widgets == 0 ? 0 : 10);
-    // Both halves matter: the scroll area shows the rows, and the control itself
-    // is what the editor row lays out. Setting only the scroll area leaves the
-    // row at the height it had while the list was empty, so the visible height
-    // lags one tag behind until the page is rebuilt.
-    sc->setFixedHeight(wanted);
-    // The control also carries the title + "+/-" row above the scroll area; a
-    // fixed height of just `wanted` would take those pixels away from the tags.
-    int chrome = 0;
-    if (wlayout) {
-        for (int i = 0; i < wlayout->count(); ++i) {
-            QLayoutItem* item = wlayout->itemAt(i);
-            if (!item || item->widget() == sc)
-                continue;
-            QWidget* widget = item->widget();
-            if (widget && widget->isHidden())
-                continue;
-            chrome += item->sizeHint().height();
-        }
-        const QMargins margins = wlayout->contentsMargins();
-        chrome += margins.top() + margins.bottom();
-    }
-    setFixedHeight(wanted + chrome);
-    updateGeometry();
-    // Ask the editor page to lay out again. The control is one widget in a row;
-    // a row inside a page built while this list was empty would otherwise keep
-    // its old geometry until the page is rebuilt.
-    for (QWidget* parent = parentWidget(); parent; parent = parent->parentWidget()) {
-        parent->updateGeometry();
-        if (QLayout* layout = parent->layout())
-            layout->activate();
-        if (qobject_cast<QScrollArea*>(parent))
-            break;
-    }
-}
-
 void teRefTagListWidget::showEvent(QShowEvent* event)
 {
     teTagListWidgetBase::showEvent(event);
@@ -715,14 +848,22 @@ teTagWidgetBase *teRefTagListWidget::taginsert(int index,std::shared_ptr<teTag>i
     connectTag(widget);
     // Same as the main tag list: the context object plus a QPointer, so a
     // recycled tag or a destroyed list cannot be touched from the callback.
-    const QPointer<teRefTagWidget> guard(widget);
-    QTimer::singleShot(0,this,[this,guard]{
-        if(!sc)
-            return;
-        if(guard)
-            sc->ensureWidgetVisible(guard);
-        sc->horizontalScrollBar()->setValue(0);
-    });
+    // One timer per batch, not per inserted tag: reading a picture inserts
+    // dozens of rows across the editors, and scrolling each into view in its
+    // own event was most of the event-loop cost of switching pictures.
+    m_pendingReveal = widget;
+    if (!m_revealPending) {
+        m_revealPending = true;
+        QTimer::singleShot(0,this,[this]{
+            m_revealPending = false;
+            if(!sc)
+                return;
+            if(m_pendingReveal)
+                sc->ensureWidgetVisible(m_pendingReveal);
+            m_pendingReveal.clear();
+            sc->horizontalScrollBar()->setValue(0);
+        });
+    }
     if(select){
         setSelectCurrent(widget);
     }

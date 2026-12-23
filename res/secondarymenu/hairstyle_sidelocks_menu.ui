@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>hairstyle_sidelocks_menu</class>
+ <widget class="QWidget" name="hairstyle_sidelocks_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>520</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>sidelocks</string></property>
+     <property name="tags" stdset="0"><string>sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_long_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>long sidelocks</string></property>
+     <property name="tags" stdset="0"><string>long sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="1" column="0">
+    <widget class="QPushButton" name="chk_single_sidelock">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>single sidelock</string></property>
+     <property name="tags" stdset="0"><string>single sidelock</string></property>
+    </widget>
+   </item>
+   <item row="1" column="1">
+    <widget class="QPushButton" name="chk_drill_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>drill sidelocks</string></property>
+     <property name="tags" stdset="0"><string>drill sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="2" column="0">
+    <widget class="QPushButton" name="chk_low_tied_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>low-tied sidelocks</string></property>
+     <property name="tags" stdset="0"><string>low-tied sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="2" column="1">
+    <widget class="QPushButton" name="chk_asymmetrical_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>asymmetrical sidelocks</string></property>
+     <property name="tags" stdset="0"><string>asymmetrical sidelocks</string></property>
+    </widget>
+   </item>
+   <item row="3" column="0">
+    <widget class="QPushButton" name="chk_braided_sidelocks">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>braided sidelocks</string></property>
+     <property name="tags" stdset="0"><string>braided sidelocks</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

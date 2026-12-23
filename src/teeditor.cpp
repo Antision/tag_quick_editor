@@ -2,7 +2,20 @@
 #include "tagmarks.h"
 #include "tetag.h"
 #include "teeditorcontrol.h"
+#include "tereftaglistwidget.h"
 #include "testyle.h"
+#include <QScrollArea>
+
+namespace {
+void scheduleEditorPageRebalance(QWidget* widget)
+{
+    for (QWidget* parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget())
+        if (auto* page = qobject_cast<QScrollArea*>(parent)) {
+            teRefTagListWidget::schedulePageRebalance(page);
+            return;
+        }
+}
+}
 teEditor::teEditor(TagListView*in_taglistwidget,const QString& name,QWidget *parent):QFrame(parent),name(name),taglistwidget(in_taglistwidget){
     setObjectName(name);
 }
@@ -192,8 +205,10 @@ void teEditor_standard::fold(){
     for(QWidget* page : subPages)
         page->hide();
     back_to_main_page->hide();
+    scheduleEditorPageRebalance(this);
 }
 
 void teEditor_standard::unfold(){
     content->show();
+    scheduleEditorPageRebalance(this);
 }
