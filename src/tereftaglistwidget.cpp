@@ -85,6 +85,36 @@ QScrollArea* editorPageFor(const teRefTagListWidget* list)
     }
     return nullptr;
 }
+
+/// Changing a ref list's fixed height must be propagated through every layout
+/// between the list and the page container before the page layout is measured.
+/// Activating only the page layout reads stale cached minimum heights from the
+/// editor layouts (their old expanded/baseline value), which both over- and
+/// under-estimated the available space and made the lists alternate between
+/// the 4-row baseline and an expanded height after each tag deletion.
+void propagateGeometryUp(QWidget* widget, QWidget* stopAt)
+{
+    for (QWidget* parent = widget ? widget->parentWidget() : nullptr; parent; parent = parent->parentWidget()) {
+        parent->updateGeometry();
+        if (QLayout* layout = parent->layout()) {
+            layout->invalidate();
+            layout->activate();
+        }
+        if (parent == stopAt)
+            break;
+    }
+}
+
+void activateContainerLayout(QWidget* container)
+{
+    if (!container)
+        return;
+    if (QLayout* layout = container->layout()) {
+        layout->invalidate();
+        layout->activate();
+    }
+    container->updateGeometry();
+}
 }
 
 void teRefTagListWidget::schedulePageRebalance(QScrollArea* page)
@@ -135,8 +165,12 @@ void teRefTagListWidget::rebalancePage(QScrollArea* page)
         applyRefListRows(list, entry.metrics, entry.rows);
         entries.append(entry);
     }
-    pageLayout->invalidate();
-    pageLayout->activate();
+    // Flush the new heights through the nested editor layouts before asking the
+    // page layout for its minimum height: an activated page layout still reads
+    // the cached minimum size of its children otherwise.
+    for (const Entry& entry : entries)
+        propagateGeometryUp(entry.list, container);
+    activateContainerLayout(container);
     const int viewportHeight = page->viewport() ? page->viewport()->height() : 0;
     const int baselineNeed = pageLayout->minimumSize().height();
     if (viewportHeight <= 0 || baselineNeed > viewportHeight)
@@ -145,25 +179,53 @@ void teRefTagListWidget::rebalancePage(QScrollArea* page)
     // Grow one row at a time, round-robin, while the spare height allows it and
     // the list still has tags left to show. Never spend the room that makes the
     // page ask for a vertical scrollbar.
+    const QVector<int> baselines = [&entries] {
+        QVector<int> result;
+        result.reserve(entries.size());
+        for (const Entry& entry : entries)
+            result.append(entry.rows);
+        return result;
+    }();
+    QVector<int> grownOrder;
     int spare = viewportHeight - baselineNeed;
     bool progressed = true;
     while (progressed) {
         progressed = false;
-        for (Entry& entry : entries) {
+        for (int i = 0; i < entries.size(); ++i) {
+            Entry& entry = entries[i];
             const int maxRows = qMax(entry.metrics.widgets, 1);
             if (entry.rows >= maxRows)
                 continue;
             if (entry.metrics.rowHeight > spare)
                 continue;
             ++entry.rows;
+            grownOrder.append(i);
             spare -= entry.metrics.rowHeight;
             progressed = true;
         }
     }
-    for (const Entry& entry : entries)
-        applyRefListRows(entry.list, entry.metrics, entry.rows);
-    // Same per-row propagation the single-list path always did: the list's own
-    // layout, the editor frame, then the page container all have to re-ask.
+    auto applyAll = [&] {
+        for (const Entry& entry : entries)
+            applyRefListRows(entry.list, entry.metrics, entry.rows);
+        for (const Entry& entry : entries)
+            propagateGeometryUp(entry.list, container);
+        activateContainerLayout(container);
+    };
+    applyAll();
+    // Computed spare should be exact once every layout is activated; keep a
+    // hard guarantee anyway: if the page still asks for more than the viewport,
+    // roll back the newest rows until it fits.
+    int guard = 0;
+    while (!grownOrder.isEmpty()
+           && pageLayout->minimumSize().height() > viewportHeight
+           && ++guard <= grownOrder.size() + 4) {
+        const int index = grownOrder.takeLast();
+        if (entries[index].rows <= baselines.value(index, 1))
+            continue;
+        --entries[index].rows;
+        applyAll();
+    }
+    // Same per-row propagation for the frames above the page container.
     for (const Entry& entry : entries) {
         for (QWidget* parent = entry.list->parentWidget(); parent; parent = parent->parentWidget()) {
             parent->updateGeometry();

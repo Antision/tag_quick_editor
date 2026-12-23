@@ -432,7 +432,6 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
     // so they move into the add widget as global controls instead of taking a
     // row of the editor page. They still read the tag list like every control.
     auto* multicoloredEyes = new teTagCheckBox({ "multicolored eyes" });
-    auto* brightPupils = new teTagCheckBox({ "bright pupils" });
     auto* multicoloredHair = [] {
         auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/multicolored_hair_menu.ui"),
                                            qsl("multicolored hair"));
@@ -440,10 +439,12 @@ teEditor_hair_and_eyes::teEditor_hair_and_eyes(TagListView*in_taglistwidget,QStr
         button->setOwnTag(qsl("multicolored hair"));
         return button;
     }();
-    hairPalette->addGlobalControls({multicoloredEyes,multicoloredHair,brightPupils});
+    hairPalette->addGlobalControls({multicoloredEyes,multicoloredHair});
     registerControl(multicoloredEyes);
     registerControl(multicoloredHair);
-    registerControl(brightPupils);
+    // `bright pupils` is a standard Danbooru tag but not a tqe recommended
+    // add-widget toggle: the hair list captures it and merges it with a
+    // concrete `<colour> pupils` tag; it never gets a checkbox here.
 
     addControl(new ponytail_buttongroup);
     // Hairstyles: the pure launcher below the ponytail control. The entries
