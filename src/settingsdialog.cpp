@@ -322,7 +322,7 @@ void SettingsDialog::pickIcon()
     const QString path=QFileDialog::getOpenFileName(
         this,QStringLiteral("Tag icon"),
         QCoreApplication::applicationDirPath()+QStringLiteral("/data/icons"),
-        QStringLiteral("Images (*.png *.ico *.bmp *.jpg);;All files (*)"));
+        QStringLiteral("Images (*.png *.ico *.bmp *.jpg *.jpeg *.webp *.heic *.heif);;All files (*)"));
     if(path.isEmpty())
         return;
     // A file inside data/icons is stored by name: the config then survives moving

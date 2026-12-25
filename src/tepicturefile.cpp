@@ -1,6 +1,7 @@
 #include "tepicturefile.h"
 #include "func.h"
 #include "task_runner.h"
+#include "imageio.h"
 #include <QSaveFile>
 
 namespace {
@@ -23,6 +24,7 @@ QSize previewSize(const QSize& original, int refered_pixels)
 QImage decodeThumbnail(const QString& path, int refered_pixels)
 {
     QImageReader reader(path);
+    imageio::configureReader(reader, path);
     reader.setAutoTransform(true);
 
     const QSize target = previewSize(reader.size(), refered_pixels);
@@ -36,6 +38,7 @@ QImage decodeThumbnail(const QString& path, int refered_pixels)
     // Fallback: some plugins report a bogus size() (or cannot do a scaled read)
     // and fail the first attempt. Read unscaled and scale here instead.
     QImageReader retry(path);
+    imageio::configureReader(retry, path);
     retry.setAutoTransform(true);
     image = retry.read();
     if (image.isNull())

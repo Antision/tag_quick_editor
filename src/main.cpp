@@ -6,11 +6,15 @@
 #include "dedupenv.h"   // common/dedup: deduplication window prompt sound
 #include "audio.h"
 #include <QApplication>
+#include <QtPlugin>
 #include"tesignalwidget.h"
 #include"task_runner.h"
 #include"trojan.h"
 
 #include <cstdlib>
+
+// Static HEIC/HEIF image plugin (libheif); registered before QApplication starts.
+Q_IMPORT_PLUGIN(HeifImagePlugin)
 
 #ifndef APP_VERSION
 #define APP_VERSION "1.0.0"

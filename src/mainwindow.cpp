@@ -37,6 +37,7 @@
 #include "datasetbrowserwindow.h"      // DS-11: Tools -> Dataset manager
 #include "datasetindex.h"
 #include "datasetissues.h"
+#include "datasettypes.h"              // isImageExtension(): single image-format list
 
 #include <QDialog>
 #include <QDialogButtonBox>
@@ -3416,17 +3417,9 @@ bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askS
 }
 
 bool is_image_file(const std::filesystem::path &file) {
-    // Lower-cased: ".PNG" or ".JPG" must not silently disappear from the list.
-    const std::string extension = file.extension().string();
-    std::string lower;
-    lower.reserve(extension.size());
-    for (char c : extension)
-        lower.push_back(char(std::tolower(static_cast<unsigned char>(c))));
-    return lower == ".png" || lower == ".jpg"
-           || lower == ".jpeg" || lower == ".bmp"
-           || lower == ".gif" || lower == ".avif"
-           || lower == ".webp" || lower == ".jfif"
-           || lower == ".tif" || lower == ".tiff";
+    // Shared image-format list (common/datasetkit): keeps tqe, Dataset Manager
+    // and the dedup module from silently drifting apart (HEIC/HEIF included).
+    return datasetkit::isImageExtension(QString::fromStdString(file.extension().string()));
 }
 
 void MainWindow::on_sortByLexButton_clicked()

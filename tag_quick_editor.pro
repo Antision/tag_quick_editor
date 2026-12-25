@@ -23,6 +23,13 @@ LIBS += -ldwmapi
 LIBS += -lgdi32
 RC_ICONS = res/icon.ico
 
+# HEIC/HEIF decoding (libheif + libde265, self-contained DLLs, no system HEIF extension).
+# common/imageio/imageio.pri consumes HEIF_ROOT; keep the env/fallback convention used by DEDUP_*.
+HEIF_ROOT = $$(HEIF_ROOT)
+isEmpty(HEIF_ROOT): HEIF_ROOT = F:/libs/libheif
+!exists($$HEIF_ROOT): HEIF_ROOT = D:/libs/libheif
+DEFINES += QT_STATICPLUGIN
+
 # Public code base (shared with gallery_info, independent warehouse, git submodule -> ../common)
 include($$PWD/common/common.pri)
 
@@ -186,4 +193,10 @@ win32 {
     }
     QMAKE_POST_LINK += $$escape_expand(\\n\\t) $$QMAKE_COPY /Y "$$shell_path($$JPEG_BIN/jpeg62.dll)" "$$shell_path($$RUNTIME_DST)"
     QMAKE_POST_LINK += $$escape_expand(\\n\\t) $$QMAKE_COPY /Y "$$shell_path($$JPEG_BIN/turbojpeg.dll)" "$$shell_path($$RUNTIME_DST)"
+    # libheif + HEVC codec DLLs (heif.dll hard-depends on libx265.dll as well).
+    HEIF_BIN   = $$HEIF_ROOT/lib
+    HEIF_DLLS  = heif.dll libde265.dll libx265.dll
+    for(dll, HEIF_DLLS) {
+        QMAKE_POST_LINK += $$escape_expand(\\n\\t) $$QMAKE_COPY /Y "$$shell_path($$HEIF_BIN/$$dll)" "$$shell_path($$RUNTIME_DST)"
+    }
 }
