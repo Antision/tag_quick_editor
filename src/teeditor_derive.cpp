@@ -330,7 +330,15 @@ teEditor_pretreat::teEditor_pretreat(TagListView*in_taglistwidget,QString&& name
     }();
     auto* shota = new teTagCheckBox({"shota"});
     auto* chibi = new teTagCheckBox({"chibi"});
-    auto* solo = new teTagCheckBox({"solo"});
+    auto* solo = [&] {
+        // "solo" opens its own menu: "solo focus" sits under it. The group keeps
+        // the two exclusive in every picture and at every merge level, and
+        // neither entry carries a merge rule, so one never auto-merges.
+        auto* button = new SecondaryButton(QStringLiteral(":/secondarymenu/solo_menu.ui"), qsl("solo"));
+        button->setObjectName(qsl("solo"));
+        button->setOwnTag(qsl("solo"));
+        return button;
+    }();
     addRow({{},{},{loli,shota,chibi,solo}});
 
     addControl(new Mature_Buttongroup);
@@ -990,7 +998,7 @@ teEditor_clothes::teEditor_clothes(TagListView*in_taglistwidget,QString &&name, 
         {
             // The two pattern words sit next to each other (they are the two
             // triggers of the colour queue), the rest around them.
-            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("striped"),qsl("gradient"),qsl("fishnet"),qsl("layered")},false},
+            {{qsl("torn"),qsl("frilled"),qsl("pleated"),qsl("plaid"),qsl("polka dot"),qsl("striped"),qsl("gradient"),qsl("fishnet"),qsl("layered")},false},
             {{qsl("off-shoulder"),qsl("naked"),qsl("open"),qsl("unworn")},false},
             {{qsl("see-through"),qsl("wet"),qsl("backless"),qsl("sleeveless")},false},
             {{qsl("crotchless"),qsl("double-breasted"),qsl("side slit")},false},

@@ -2942,47 +2942,58 @@ bool MainWindow::nativeEvent(const QByteArray &eventType, void *message, qintptr
         break;
     }
     case WM_NCHITTEST: {
-        // lParam is the physical screen pixel. To replace it with Qt logical coordinates, you need to divide the window's own DPI ratio.
+        // lParam is a physical screen coordinate. Under mixed-DPI multi-monitor setups
+        // Qt's global logical coordinates are NOT simply physical / GetDpiForWindow(hwnd):
+        // Qt converts native positions using the DPI of the screen/context at that point,
+        // so dividing by the window scale and calling mapFromGlobal() can shift local.x()
+        // far enough that the right half of the window matches `x >= width - boundaryWidth`
+        // and becomes an HTRIGHT resize zone after dragging across monitors.
+        //
+        // Do the border hit test purely in Win32 physical pixels relative to the native
+        // client origin. ClientToScreen() also accounts for the invisible overshoot Windows
+        // adds when maximizing a borderless window, which frameGeometry() does not.
         const QPoint phys(GET_X_LPARAM(msg->lParam), GET_Y_LPARAM(msg->lParam));
-        const double scale = getWindowScale(msg->hwnd); // e.g. 1.25, 1.5, 2.0
-        // Use mapFromGlobal instead of subtracting frameGeometry(): the window rectangle is expanded by the system when maximizing
-        // 9px (the client area is the work area), minus frameGeometry() will offset the overall hit area.
-        const QPoint local = mapFromGlobal(QPoint(qRound(phys.x() / scale),
-                                                  qRound(phys.y() / scale)));
+        POINT origin = {0, 0};
+        ::ClientToScreen(msg->hwnd, &origin);
+        const QPoint localPhys(phys.x() - origin.x, phys.y() - origin.y);
+        RECT cr = {0, 0, 0, 0};
+        ::GetClientRect(msg->hwnd, &cr);
+        const int clientW = cr.right - cr.left;
+        const int clientH = cr.bottom - cr.top;
+        const double scale = getWindowScale(msg->hwnd); // e.g. 1.0, 1.25, 1.5, 2.0
+        const int edge = qMax(1, qRound(boundaryWidth * scale));
         const bool zoomed = IsZoomed(msg->hwnd) != 0;
 
-        // Title bar = The section of the horizontal strip of the menu bar that does not belong to menu items or window buttons.
-        // The three rectangles are uniformly converted to window coordinates using mapTo (this). It is not assumed that the menu bar is exactly attached to
-        // y=0..height(): As long as the two are staggered a little (maximization, border or non-zero client area origin), it is hard-coded
-        // The y range will move the title bar below the menu bar.
+        // Widget geometry from Qt is in logical pixels of this window; dividing the
+        // physical offset by this window's own scale is exact for those rectangles.
+        const QPoint local(qRound(localPhys.x() / scale), qRound(localPhys.y() / scale));
         const QRect barRect(ui->menuBar->mapTo(this, QPoint(0, 0)), ui->menuBar->size());
         const QRect minBtnRect(minimize_btn->mapTo(this, QPoint(0, 0)), minimize_btn->size());
         const QRect lastActionGeom = ui->menuBar->actionGeometry(ui->menuBar->actions().back());
         const int lastActionRightX = barRect.x() + lastActionGeom.x() + lastActionGeom.width();
 
         LRESULT hit = HTCLIENT;
-        // The strip at the top is judged first: it is a zoom border, even if it falls on the title bar. If HTCAPTION is judged first,
-        // The blank space on the left side of the menu bar will be treated as a pure title bar. If you press and hold, you can only drag the window, but not the top border.
-        const bool topEdge = !zoomed && local.y() < boundaryWidth;
+        // The top strip takes priority over HTCAPTION: it is a resize border even where
+        // it overlaps the title bar, otherwise the top edge could only drag the window.
+        const bool topEdge = !zoomed && localPhys.y() < edge;
         if (topEdge) {
-            if (local.x() < boundaryWidth)          hit = HTTOPLEFT;
-            else if (local.x() >= width() - boundaryWidth) hit = HTTOPRIGHT;
-            else                                    hit = HTTOP;
+            if (localPhys.x() < edge)                 hit = HTTOPLEFT;
+            else if (localPhys.x() >= clientW - edge) hit = HTTOPRIGHT;
+            else                                      hit = HTTOP;
         } else if (barRect.contains(local) && local.x() > lastActionRightX && local.x() < minBtnRect.left()) {
-            // You must also return when maximizing. HTCAPTION: system relies on "press and hold the title bar and drag down" to maximize
-            // The window is restored, and there is no way to return other values.
+            // HTCAPTION must also be returned while maximized: Windows relies on
+            // dragging the title bar down to restore the window.
             hit = HTCAPTION;
         } else if (!zoomed) {
-            // In the maximized state, the window has no draggable border (the same as the ordinary Windows window): How many pixels
-            // It is attached to the edge of the screen. Dragging it should neither change the size nor tear off the window.
-            const bool left = local.x() < boundaryWidth;
-            const bool right = local.x() >= width() - boundaryWidth;
-            const bool bottom = local.y() >= height() - boundaryWidth;
-            if (bottom && left)      hit = HTBOTTOMLEFT;
-            else if (bottom && right)hit = HTBOTTOMRIGHT;
-            else if (left)           hit = HTLEFT;
-            else if (right)          hit = HTRIGHT;
-            else if (bottom)         hit = HTBOTTOM;
+            // Maximized windows have no resizable border, matching normal Windows windows.
+            const bool left   = localPhys.x() < edge;
+            const bool right  = localPhys.x() >= clientW - edge;
+            const bool bottom = localPhys.y() >= clientH - edge;
+            if (bottom && left)       hit = HTBOTTOMLEFT;
+            else if (bottom && right) hit = HTBOTTOMRIGHT;
+            else if (left)            hit = HTLEFT;
+            else if (right)           hit = HTRIGHT;
+            else if (bottom)          hit = HTBOTTOM;
         }
 
         if (hit == HTCLIENT)

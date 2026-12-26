@@ -77,10 +77,10 @@
     </widget>
    </item>
    <item row="2" column="2">
-    <widget class="QPushButton" name="chk_10">
+    <widget class="QPushButton" name="chk_shaded_face">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>tearing up</string></property>
-     <property name="tags" stdset="0"><string>tearing up</string></property>
+     <property name="text"><string>shaded face</string></property>
+     <property name="tags" stdset="0"><string>shaded face</string></property>
     </widget>
    </item>
    <item row="3" column="0" colspan="6">
@@ -419,6 +419,8 @@
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>tears</string></property>
      <property name="tags" stdset="0"><string>tears</string></property>
+     <property name="submenu" stdset="0"><string>:/secondarymenu/faces_tears_menu.ui</string></property>
+     <property name="family" stdset="0"><bool>true</bool></property>
     </widget>
    </item>
    <item row="17" column="1">

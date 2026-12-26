@@ -292,6 +292,7 @@ inline const QHash<QString,QString>& clothesStandaloneModifierForms()
         {qsl("crotchless"),qsl("crotchless")},
         {qsl("double-breasted"),qsl("double-breasted")},
         {qsl("side slit"),qsl("side slit")},
+        {qsl("polka dot"),qsl("polka dot")},
     };
     return forms;
 }
@@ -306,7 +307,7 @@ inline QStringList standaloneClothesTypes{
     qsl("frills"),qsl("fishnets"),qsl("backless outfit"),
     qsl("fur trim"),qsl("lace trim"),qsl("ribbon trim"),qsl("gold trim"),
     qsl("sleeveless"),qsl("crotchless"),qsl("double-breasted"),qsl("side slit"),
-    qsl("off shoulder"),qsl("striped"),qsl("gradient")
+    qsl("off shoulder"),qsl("polka dot"),qsl("striped"),qsl("gradient")
 };
 
 /// Every word the clothes editor recognises as a garment type.
@@ -588,6 +589,7 @@ inline std::multimap<QString, QString> prefix_back{
 inline std::multimap<QString, QString> prefix_front{
     {qsl(""),qsl("torn")},
     {qsl(""),qsl("plaid")},
+    {qsl(""),qsl("polka dot")},
     {qsl(""),qsl("detached")},
     {qsl(""),qsl("unworn")},
     {qsl(""),qsl("short")},
@@ -796,7 +798,8 @@ inline QStringList clothesFusedWords(const QStringList& words)
     static const QVector<QStringList> tokens{
         {qsl("pom"), qsl("pom"), qsl("("), qsl("clothes"), qsl(")")},
         {qsl("pom"), qsl("pom")},
-        {qsl("side"), qsl("slit")}
+        {qsl("side"), qsl("slit")},
+        {qsl("polka"), qsl("dot")}
     };
     QStringList out;
     out.reserve(words.size());
@@ -835,16 +838,18 @@ inline QStringList clothesFusedWords(const QStringList& words)
 
 inline ClothesParts clothesParse(const teTag& tag)
 {
-    // Fusing only matters for "pom pom" and "side slit". Most tags contain
-    // neither stem, and this runs many times per clothes tag while a picture
-    // is read; scan for the two stems instead of copying every word list.
+    // Fusing only matters for "pom pom", "side slit" and "polka dot". Most tags
+    // contain none of those stems, and this runs many times per clothes tag
+    // while a picture is read; scan for the stems instead of copying every
+    // word list.
     bool needsFuse=false;
     for(teWord* word : tag.words){
         if(!word)
             continue;
         const QString& text=word->text;
         if(text.compare(qsl("pom"),Qt::CaseInsensitive)==0
-           ||text.compare(qsl("side"),Qt::CaseInsensitive)==0){
+           ||text.compare(qsl("side"),Qt::CaseInsensitive)==0
+           ||text.compare(qsl("polka"),Qt::CaseInsensitive)==0){
             needsFuse=true;
             break;
         }
@@ -1014,6 +1019,7 @@ inline const QHash<QString,QString>& clothesStandaloneModifierWords()
         {qsl("ribbon trim"),qsl("ribbon-trimmed")},
         {qsl("gold trim"),qsl("gold-trimmed")},
         {qsl("off shoulder"),qsl("off-shoulder")},
+        {qsl("polka dot"),qsl("polka dot")},
     };
     return forms;
 }
@@ -1021,6 +1027,91 @@ inline const QHash<QString,QString>& clothesStandaloneModifierWords()
 inline bool clothesModifierColorsCompatible(const QStringList& a,const QStringList& b)
 {
     return a.isEmpty()||b.isEmpty()||a==b;
+}
+
+/// The modifier word a standalone modifier tag contributes to a garment, or an
+/// empty string when the tag is not a standalone modifier.
+///
+/// Every value of clothesStandaloneModifierForms() is what the modifier column
+/// writes when no garment is chosen: `sleeveless`, `frills`, `fur trim`,
+/// `side slit`, `fishnets`, `torn clothes`, `off shoulder`, `polka dot`, ...
+/// The matching key is the word the same modifier has on a garment:
+/// `white dress` + `frills` -> `white frilled dress`, `white dress` +
+/// `fur trim` -> `white fur-trimmed dress`. Colours written in front of the
+/// standalone tag ("black frills") are ignored here; the composition checks
+/// them separately against the garment's colours.
+inline QString clothesStandaloneModifierSpelling(const ClothesParts& parts)
+{
+    if(parts.type.isEmpty())
+        return QString();
+    QStringList words;
+    for(const QStringList* bucket : {&parts.front,&parts.adjectives,&parts.back})
+        for(const QString& text : *bucket)
+            words.append(text);
+    for(const QString& text : clothesTypeWords(parts.type))
+        words.append(text);
+    const QString form=words.join(QLatin1Char(' '));
+    if(form.isEmpty())
+        return QString();
+    const auto& forms=clothesStandaloneModifierForms();
+    for(auto it=forms.constBegin();it!=forms.constEnd();++it)
+        if(it.value()==form)
+            return it.key();
+    // `striped` / `gradient` are also tags of their own (the colour-queue head
+    // words), while their free-standing form is "striped clothes" / "gradient
+    // clothes". On a garment their modifier word is the bare word.
+    const QString clothesForm=form+qsl(" clothes");
+    const QString outfitForm=form+qsl(" outfit");
+    for(auto it=forms.constBegin();it!=forms.constEnd();++it)
+        if(it.key()==form&&(it.value()==clothesForm||it.value()==outfitForm))
+            return it.key();
+    return QString();
+}
+
+inline QString clothesStandaloneModifierSpelling(const QString& type)
+{
+    if(type.isEmpty())
+        return QString();
+    return clothesStandaloneModifierSpelling(clothesParse(teTag(type)));
+}
+
+/// Puts `word` in the bucket prefix_front / prefix_back assigns it to (the
+/// general adjective bucket when neither map knows it), so the canonical order
+/// of the composed tag stays `colours front adjectives back type`.
+inline void clothesComposeModifierWord(ClothesParts& parts,const QString& word)
+{
+    if(word.isEmpty())
+        return;
+    if(findInPrefixMap(prefix_front,parts.type,word))
+        parts.front.append(word);
+    else if(findInPrefixMap(prefix_back,parts.type,word))
+        parts.back.append(word);
+    else
+        parts.adjectives.append(word);
+}
+
+/**
+ * @brief True when a manual merge composes a standalone modifier tag into a
+ *        garment ("black dress" + "sleeveless" -> "black sleeveless dress").
+ *
+ * Exactly one side has to be the modifier tag and the other side a garment
+ * (not a generic garment word and not another modifier). Colours written on
+ * the modifier tag, when any, must agree with the garment's.
+ */
+inline bool clothesStandaloneModifierCompose(const ClothesParts& target,const teTag& incoming)
+{
+    if(target.type.isEmpty()||incoming.words.isEmpty())
+        return false;
+    const ClothesParts in=clothesParse(incoming);
+    const QString targetModifier=clothesStandaloneModifierSpelling(target);
+    const QString incomingModifier=clothesStandaloneModifierSpelling(in);
+    if(targetModifier.isEmpty()==incomingModifier.isEmpty())
+        return false;
+    const ClothesParts& garment=targetModifier.isEmpty()?target:in;
+    if(garment.type.isEmpty()||isGenericClothesType(garment.type))
+        return false;
+    const QStringList& modifierColors=targetModifier.isEmpty()?in.colors:target.colors;
+    return clothesModifierColorsCompatible(garment.colors,modifierColors);
 }
 
 /** One side is the standalone tag, the other spells its modifier on a garment. */
@@ -1082,6 +1173,26 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
     // start from its parts and only carry over the standalone tag's descriptors.
     const auto& standaloneForms=clothesStandaloneModifierWords();
     const QString incomingType=incoming.words.isEmpty()?QString():clothesTypeSuffix(incoming);
+    const ClothesParts in=clothesParse(incoming);
+    // A standalone modifier tag composes into the garment it is merged with:
+    // `black dress` + `sleeveless` -> `black sleeveless dress`, whichever side
+    // the user picked first.
+    const QString incomingModifier=clothesStandaloneModifierSpelling(in);
+    const QString targetModifier=clothesStandaloneModifierSpelling(target);
+    if(!incomingModifier.isEmpty()&&targetModifier.isEmpty()&&!target.type.isEmpty()){
+        ClothesParts composed=target;
+        if(composed.colors.isEmpty())
+            composed.colors=in.colors;
+        clothesComposeModifierWord(composed,incomingModifier);
+        return clothesCanonicalWords(composed);
+    }
+    if(!targetModifier.isEmpty()&&incomingModifier.isEmpty()&&!incoming.words.isEmpty()){
+        ClothesParts composed=in;
+        if(composed.colors.isEmpty())
+            composed.colors=target.colors;
+        clothesComposeModifierWord(composed,targetModifier);
+        return clothesCanonicalWords(composed);
+    }
     if(standaloneForms.contains(target.type)&&!standaloneForms.contains(incomingType)
        &&clothesStandaloneModifierMatch(target,incoming)){
         ClothesParts modified=clothesParse(incoming);
@@ -1098,7 +1209,6 @@ inline QStringList clothesMergedWords(const ClothesParts& target,const teTag& in
         if(isGenericClothesType(merged.type)&&!isGenericClothesType(incomingType))
             merged.type = incomingType;
     }
-    const ClothesParts in = clothesParse(incoming);
     if(merged.colors.isEmpty())
         merged.colors = in.colors;
     // "animal ears" is a generic name for various "<animal> ears": which side of the specific animal wins, regardless of
@@ -1362,6 +1472,67 @@ inline bool clothesLevel1MergeSafe(const teTag& target,const teTag& incoming,
     const QString targetText=clothesCanonicalWords(clothesParse(target)).join(QLatin1Char(' '));
     const QString incomingText=clothesCanonicalWords(clothesParse(incoming)).join(QLatin1Char(' '));
     return merged==targetText||merged==incomingText;
+}
+
+/**
+ * @brief True when `tag` names a hair ornament ("hair ornament", "<kind> hair
+ *        ornament", including the registered "tassel hair ornament").
+ */
+inline bool clothesIsHairOrnamentTag(const teTag& tag)
+{
+    if(tag.words.isEmpty())
+        return false;
+    const QString type=clothesTypeSuffix(tag);
+    return type==qsl("hair ornament")||type.endsWith(qsl(" hair ornament"));
+}
+
+/// The words that name which hair ornament a tag is: every non-colour
+/// modifier, plus the leading word of a compound type ("tassel" in
+/// "tassel hair ornament"). A bare "hair ornament" (or a colour-only
+/// "red hair ornament") has no kind.
+inline QStringList clothesHairOrnamentKinds(const ClothesParts& parts)
+{
+    QStringList kinds;
+    for(const QStringList* bucket : {&parts.front,&parts.adjectives,&parts.back})
+        for(const QString& word : *bucket)
+            if(!kinds.contains(word))
+                kinds.append(word);
+    if(parts.type.endsWith(qsl(" hair ornament"))){
+        const QString head=parts.type.left(int(parts.type.size())-int(qsl(" hair ornament").size()));
+        for(const QString& word : head.split(QLatin1Char(' '),Qt::SkipEmptyParts))
+            if(!kinds.contains(word))
+                kinds.append(word);
+    }
+    return kinds;
+}
+
+/**
+ * @brief Level 1/2 rule: two different hair ornament kinds must not combine.
+ *
+ * "heart hair ornament" + "wing hair ornament" would invent the combined
+ * "heart wing hair ornament", which names neither kind. What stays allowed:
+ *   - a bare "hair ornament" with any kind ("hair ornament" + "heart hair
+ *     ornament" is just the shorter tag repeating part of the longer one);
+ *   - two spellings of the same kind, i.e. one kind set contains the other
+ *     ("a hair ornament" + "a b hair ornament" -> "a b hair ornament").
+ * Only when both sides carry a kind and neither is a subset of the other is
+ * the pair blocked. Level 3 and manual merges are not subject to this rule.
+ */
+inline bool clothesHairOrnamentConflict(const teTag& a,const teTag& b)
+{
+    if(!clothesIsHairOrnamentTag(a)||!clothesIsHairOrnamentTag(b))
+        return false;
+    const QStringList aKinds=clothesHairOrnamentKinds(clothesParse(a));
+    const QStringList bKinds=clothesHairOrnamentKinds(clothesParse(b));
+    if(aKinds.isEmpty()||bKinds.isEmpty())
+        return false;
+    auto subset=[](const QStringList& part,const QStringList& whole){
+        for(const QString& word:part)
+            if(!whole.contains(word))
+                return false;
+        return true;
+    };
+    return !subset(aKinds,bKinds)&&!subset(bKinds,aKinds);
 }
 
 /// This tag only has type + color/vocabulary modifiers, no unclear words. Pure.
@@ -1768,7 +1939,8 @@ struct ClothesList : public teTagListControl {
         const bool targetContainsIncoming=clothesTagContains(*target,*incoming);
         const bool incomingContainsTarget=clothesTagContains(*incoming,*target);
         if(!targetContainsIncoming&&!incomingContainsTarget
-           &&!clothesMergeable(parts,*incoming))
+           &&!clothesMergeable(parts,*incoming)
+           &&!(manual&&clothesStandaloneModifierCompose(parts,*incoming)))
             return false;
         // The words containing: incoming in the forward direction are already in target, and clothesMergedWords() returns
         // target itself word order. For reverse inclusion (the short one is linked first), the longer one is used directly.
@@ -1778,6 +1950,11 @@ struct ClothesList : public teTagListControl {
                 : clothesMergedWords(parts,*incoming);
         if(!manual){
             if(mergeLevel<1)
+                return false;
+            // Level 1/2: "heart hair ornament" + "wing hair ornament" would
+            // invent a combined kind; the same kind (or a bare "hair ornament")
+            // still merges. Level 3 and manual merges may combine them.
+            if(mergeLevel<3&&clothesHairOrnamentConflict(*target,*incoming))
                 return false;
             // "<modifier> clothes" merges from level 1 on, but only into a
             // garment that already carries the modifier ("plaid clothes" +
@@ -1840,7 +2017,9 @@ struct ClothesList : public teTagListControl {
             const ClothesParts anchorParts=clothesParse(*anchor);
             if(candidateParts.type.isEmpty()||anchorParts.type.isEmpty())
                 continue;
-            if(clothesMergeable(candidateParts,*anchor)||clothesMergeable(anchorParts,*candidate))
+            if(clothesMergeable(candidateParts,*anchor)||clothesMergeable(anchorParts,*candidate)
+               ||clothesStandaloneModifierCompose(candidateParts,*anchor)
+               ||clothesStandaloneModifierCompose(anchorParts,*candidate))
                 return candidate;
         }
         return {};
