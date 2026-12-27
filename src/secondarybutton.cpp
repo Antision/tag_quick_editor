@@ -1712,6 +1712,12 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
         m_rightUsedMenu = nullptr;
         m_rightClickUsed = false;
         m_rightPressedId.clear();
+        // This press lands on the preview menu (a large menu flips over and
+        // covers its own button, so the click-through preview forwards it to
+        // the button). Starting the drag has to make that menu solid too, or
+        // it stays a translucent click-through preview while the entries are
+        // being highlighted and picked.
+        m_active->setPreview(false);
         if (right)
             handleMenuPress(global, true);
         event->accept();

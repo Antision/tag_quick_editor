@@ -120,6 +120,9 @@ private:
     QFlowLayout* m_flow=nullptr;
     QFlowLayoutReorderer* m_wordReorderer=nullptr;
     QPlainTextEdit* m_editor=nullptr;
+    /// Text the editor was opened with; closing only writes when the user
+    /// actually typed a change (an external tag edit must not be overwritten).
+    QString m_editorInitialText;
     QPoint m_pressGlobal;
     int m_grabOffsetY=0;
     bool m_draggingTag=false;

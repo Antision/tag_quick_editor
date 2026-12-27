@@ -236,7 +236,7 @@ void teTagDisplayWidget::showFor(teTagWidgetBase* source,const QPoint& anchor)
     if (!source || !source->core)
         return;
     if (m_editor)
-        finishEditing(false);                   // switching tag aborts a pending edit
+        finishEditing(true);                   // keep what was typed when switching tag
 
     m_source = source;
     readCore(source->core);
@@ -252,7 +252,7 @@ void teTagDisplayWidget::showForCore(std::shared_ptr<teTag> tagCore,const QPoint
     if (!tagCore)
         return;
     if (m_editor)
-        finishEditing(false);                   // switching tag aborts a pending edit
+        finishEditing(true);                   // keep what was typed when switching tag
 
     m_source = nullptr;                         // no widget behind this row
     readCore(tagCore);
@@ -310,6 +310,16 @@ bool teTagDisplayWidget::eventFilter(QObject* watched,QEvent* event)
             return true;
         }
         return QWidget::eventFilter(watched,event);
+    }
+    // Escape cancels the pending edit wherever it arrives; every other close
+    // path (outside click, wheel, switching tag, hiding the popup) commits in
+    // finishEditing(true) / hideDisplay(). Watch this before the outside-press
+    // branch so Escape on the view while the editor owns focus does not count
+    // as "close and keep".
+    if (m_editor&&event->type()==QEvent::KeyPress
+        &&static_cast<QKeyEvent*>(event)->key()==Qt::Key_Escape){
+        finishEditing(false);
+        return true;
     }
     if (event->type()!=QEvent::MouseButtonPress&&event->type()!=QEvent::Wheel)
         return QWidget::eventFilter(watched,event);
@@ -404,7 +414,7 @@ void teTagDisplayWidget::placeNextTo(const QPoint& anchor)
 void teTagDisplayWidget::hideDisplay()
 {
     if (m_editor)
-        finishEditing(false);
+        finishEditing(true);                    // closing keeps the typed text (Esc cancels)
     if (m_watching&&qApp){
         qApp->removeEventFilter(this);
         m_watching=false;
@@ -456,7 +466,7 @@ void teTagDisplayWidget::mouseMoveEvent(QMouseEvent* event)
         m_draggingTag = true;
         setOpaque();                            // dragging a tag: full opacity
         if (m_editor)
-            finishEditing(false);       // do not edit while moving the tag
+            finishEditing(true);       // keep the text when leaving the editor
     }
 
     if (QWidget* container = m_source->parentWidget()) {
@@ -532,6 +542,7 @@ void teTagDisplayWidget::startEditing(teWordWidgetBase* clickedWord)
     editor->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
     editor->setFrameShape(QFrame::NoFrame);
     editor->setPlainText(*core);
+    m_editorInitialText=editor->toPlainText();
     const QFontMetrics metrics(editor->font());
     editor->setGeometry(QRect(rect().left()+2,rect().top()+2,
                              std::max(40,rect().width()-4),metrics.height()+8));
@@ -578,11 +589,14 @@ void teTagDisplayWidget::finishEditing(bool accept)
     editor->removeEventFilter(this);
     editor->disconnect(this);
     const QString text = editor->toPlainText();
+    const bool typed = text != m_editorInitialText;
+    m_editorInitialText.clear();
     editor->hide();
     editor->deleteLater();
     showWordWidgets();                      // the words are back (editor is gone)
 
-    if (accept && core && m_owner && text != static_cast<QString>(*core) && isCoreStillListed())
+    if (accept && typed && core && m_owner && text != static_cast<QString>(*core)
+        && isCoreStillListed())
         m_owner->tagEdit(core,text);        // dedupe + undo + editors, all in one place
     // The edit signal normally rebuilds the words (edit_with_layout -> load), but
     // the popup that is being edited must show the new text even when that signal
