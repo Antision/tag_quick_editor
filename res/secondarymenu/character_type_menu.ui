@@ -390,38 +390,38 @@
     </widget>
    </item>
    <item row="18" column="0">
-    <widget class="QPushButton" name="chk_magical_girl">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>magical girl</string></property>
-     <property name="tags" stdset="0"><string>magical girl</string></property>
-    </widget>
-   </item>
-   <item row="18" column="1">
     <widget class="QPushButton" name="chk_maid">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>maid</string></property>
      <property name="tags" stdset="0"><string>maid</string></property>
     </widget>
    </item>
-   <item row="18" column="2">
-    <widget class="QPushButton" name="chk_idol">
+   <item row="18" column="1">
+    <widget class="QPushButton" name="chk_playboy_bunny">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>idol</string></property>
-     <property name="tags" stdset="0"><string>idol</string></property>
+     <property name="text"><string>playboy bunny</string></property>
+     <property name="tags" stdset="0"><string>playboy bunny</string></property>
+    </widget>
+   </item>
+   <item row="18" column="2">
+    <widget class="QPushButton" name="chk_magical_girl">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>magical girl</string></property>
+     <property name="tags" stdset="0"><string>magical girl</string></property>
     </widget>
    </item>
    <item row="18" column="3">
+    <widget class="QPushButton" name="chk_nun">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>nun</string></property>
+     <property name="tags" stdset="0"><string>nun</string></property>
+    </widget>
+   </item>
+   <item row="19" column="0">
     <widget class="QPushButton" name="chk_nurse">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>nurse</string></property>
      <property name="tags" stdset="0"><string>nurse</string></property>
-    </widget>
-   </item>
-   <item row="19" column="0">
-    <widget class="QPushButton" name="chk_teacher">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>teacher</string></property>
-     <property name="tags" stdset="0"><string>teacher</string></property>
     </widget>
    </item>
    <item row="19" column="1">
@@ -432,61 +432,68 @@
     </widget>
    </item>
    <item row="19" column="2">
-    <widget class="QPushButton" name="chk_policewoman">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>policewoman</string></property>
-     <property name="tags" stdset="0"><string>policewoman</string></property>
-    </widget>
-   </item>
-   <item row="19" column="3">
-    <widget class="QPushButton" name="chk_dominatrix">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>dominatrix</string></property>
-     <property name="tags" stdset="0"><string>dominatrix</string></property>
-    </widget>
-   </item>
-   <item row="20" column="0">
-    <widget class="QPushButton" name="chk_stripper">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>stripper</string></property>
-     <property name="tags" stdset="0"><string>stripper</string></property>
-    </widget>
-   </item>
-   <item row="20" column="1">
-    <widget class="QPushButton" name="chk_nun">
-     <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>nun</string></property>
-     <property name="tags" stdset="0"><string>nun</string></property>
-    </widget>
-   </item>
-   <item row="20" column="2">
     <widget class="QPushButton" name="chk_miko">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>miko</string></property>
      <property name="tags" stdset="0"><string>miko</string></property>
     </widget>
    </item>
-   <item row="20" column="3">
-    <widget class="QPushButton" name="chk_knight">
+   <item row="19" column="3">
+    <widget class="QPushButton" name="chk_idol">
      <property name="checkable"><bool>true</bool></property>
-     <property name="text"><string>knight</string></property>
-     <property name="tags" stdset="0"><string>knight</string></property>
+     <property name="text"><string>idol</string></property>
+     <property name="tags" stdset="0"><string>idol</string></property>
     </widget>
    </item>
-   <item row="21" column="0">
+   <item row="20" column="0">
     <widget class="QPushButton" name="chk_waitress">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>waitress</string></property>
      <property name="tags" stdset="0"><string>waitress</string></property>
     </widget>
    </item>
-  <item row="22" column="0">
+   <item row="20" column="1">
+    <widget class="QPushButton" name="chk_knight">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>knight</string></property>
+     <property name="tags" stdset="0"><string>knight</string></property>
+    </widget>
+   </item>
+   <item row="20" column="2">
+    <widget class="QPushButton" name="chk_policewoman">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>policewoman</string></property>
+     <property name="tags" stdset="0"><string>policewoman</string></property>
+    </widget>
+   </item>
+   <item row="20" column="3">
+    <widget class="QPushButton" name="chk_teacher">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>teacher</string></property>
+     <property name="tags" stdset="0"><string>teacher</string></property>
+    </widget>
+   </item>
+   <item row="21" column="0">
     <widget class="QPushButton" name="chk_patchwork_skin">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>patchwork skin</string></property>
      <property name="tags" stdset="0"><string>patchwork skin</string></property>
     </widget>
-  </item>
+   </item>
+   <item row="21" column="1">
+    <widget class="QPushButton" name="chk_dominatrix">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>dominatrix</string></property>
+     <property name="tags" stdset="0"><string>dominatrix</string></property>
+    </widget>
+   </item>
+   <item row="21" column="2">
+    <widget class="QPushButton" name="chk_stripper">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>stripper</string></property>
+     <property name="tags" stdset="0"><string>stripper</string></property>
+    </widget>
+   </item>
   </layout>
  </widget>
  <resources/>

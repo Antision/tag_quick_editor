@@ -74,7 +74,8 @@ namespace {
 QString trojConsoleFontFamily()
 {
     static const QString family = [] {
-        for (const char* path : {":/res/fonts/ShareTechMono-Regular.ttf",
+        for (const char* path : {":/common/fonts/ShareTechMono-Regular.ttf",
+                                 ":/res/fonts/ShareTechMono-Regular.ttf",
                                  ":/fonts/ShareTechMono-Regular.ttf"}) {
             const int id = QFontDatabase::addApplicationFont(QString::fromLatin1(path));
             if (id >= 0) {
@@ -1168,7 +1169,8 @@ QString TROjan::GlitchWindow::consoleFontFamily()
 {
 
     static const QString family = [] {
-        for (const char* path : {":/res/fonts/ShareTechMono-Regular.ttf",
+        for (const char* path : {":/common/fonts/ShareTechMono-Regular.ttf",
+                                 ":/res/fonts/ShareTechMono-Regular.ttf",
                                  ":/fonts/ShareTechMono-Regular.ttf"}) {
             const int id = QFontDatabase::addApplicationFont(QString::fromLatin1(path));
             if (id >= 0) {

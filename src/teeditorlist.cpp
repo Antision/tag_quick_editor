@@ -220,6 +220,42 @@ void teEditorList::connectTaglistWidget(TagListView *in_listWidget){
     for(teEditor*e:editorlist){
         e->setTagListWidget(in_listWidget);
     }
+    // Undo/redo reorders the rows through layoutChanged (reorderTo() has no
+    // signal of its own): keep the ref lists in the main list's order then too.
+    if(m_modelLayoutConn)
+        disconnect(m_modelLayoutConn);
+    if(m_modelRemovedConn)
+        disconnect(m_modelRemovedConn);
+    if(m_modelInsertedConn)
+        disconnect(m_modelInsertedConn);
+    if(tagListWidget&&tagListWidget->tagModel()){
+        QAbstractItemModel* model=tagListWidget->tagModel();
+        m_modelLayoutConn=connect(model,&QAbstractItemModel::layoutChanged,
+                                  this,[this]{ syncRefTagOrder(); });
+        // Model row signals also arrive for lists whose tagErased predicate
+        // signal is suppressed (test lists have isTagsLoaded false and normal
+        // undos can detach): keep the derived state and ref order in step.
+        m_modelRemovedConn=connect(model,&QAbstractItemModel::rowsRemoved,
+                                   this,[this](const QModelIndex&,int,int){
+            // Deferred: a derived tag (duo) may be erased, and erasing inside
+            // the model's own rowsRemoved emission would nest another removal.
+            QTimer::singleShot(0,this,[this]{
+                if(!m_readingList){
+                    notifyListChanged();
+                    syncRefTagOrder();
+                }
+            });
+        });
+        m_modelInsertedConn=connect(model,&QAbstractItemModel::rowsInserted,
+                                    this,[this](const QModelIndex&,int,int){
+            QTimer::singleShot(0,this,[this]{
+                if(!m_readingList){
+                    notifyListChanged();
+                    syncRefTagOrder();
+                }
+            });
+        });
+    }
     // The view tells its host directly (TV-03); it must not know this class,
     // because the view also lives in the shared library.
     in_listWidget->setEditorHost(this);
@@ -274,47 +310,99 @@ void teEditorList::readList(teTagList *input_taglist){
         connectedList = input_taglist;
     if(!connectedList)
         return;                     // nothing to read (a picture without a caption)
-    // Reading a list is not editing it. The controls normalise what they read
-    // (two mergeable clothes tags become one), and those merges must neither land
-    // on the undo stack nor count as "the user changed something" - they were
-    // undo steps before, so the first Ctrl+Z after opening a picture undid a merge
-    // nobody had asked for.
-    teTagList::ChangeSuppressor suppressor(connectedList);
-    // Tags absorbed below are erased when this goes out of scope, not while the
-    // editors are still reading the list.
-    teTagList::RetireDeferrer retireDeferrer(connectedList);
-    connect(connectedList,&teTagList::tagInserted,this,&teEditorList::onNewTagInserted,Qt::DirectConnection);
-    connect(connectedList,&teTagList::tagEdited,this,&teEditorList::onTagEdited,Qt::DirectConnection);
-    int tagsize=connectedList->size();
-    QVector<std::shared_ptr<teTag>>temtaglist = connectedList->getTags();
-    for(int i=0;i<tagsize;++i){
-        std::shared_ptr<teTag> co=temtaglist[i];
-        if(co->type!=teTag::tag)
-            continue;
-        for(teEditor*e:editorlist){
-            // TagHandling::Consumed means "a control absorbed this tag" (it was
-            // merged into another one). Removing it is the list's job, and this
-            // is the single place that decides it.
-            if(e->read(co)==TagHandling::Consumed&&connectedList){
-                connectedList->retire(co);
-                break;
+    m_readingList=true;
+    {
+        // Reading a list is not editing it. The controls normalise what they read
+        // (two mergeable clothes tags become one), and those merges must neither land
+        // on the undo stack nor count as "the user changed something" - they were
+        // undo steps before, so the first Ctrl+Z after opening a picture undid a merge
+        // nobody had asked for.
+        teTagList::ChangeSuppressor suppressor(connectedList);
+        // Tags absorbed below are erased when this goes out of scope, not while the
+        // editors are still reading the list.
+        teTagList::RetireDeferrer retireDeferrer(connectedList);
+        connect(connectedList,&teTagList::tagInserted,this,&teEditorList::onNewTagInserted,Qt::DirectConnection);
+        connect(connectedList,&teTagList::tagEdited,this,&teEditorList::onTagEdited,Qt::DirectConnection);
+        connect(connectedList,&teTagList::tagErased,this,&teEditorList::onTagErased,Qt::DirectConnection);
+        connect(connectedList,&teTagList::tagMoved,this,[this](std::shared_ptr<teTag>){ syncRefTagOrder(); },Qt::DirectConnection);
+        int tagsize=connectedList->size();
+        QVector<std::shared_ptr<teTag>>temtaglist = connectedList->getTags();
+        for(int i=0;i<tagsize;++i){
+            std::shared_ptr<teTag> co=temtaglist[i];
+            if(co->type!=teTag::tag)
+                continue;
+            for(teEditor*e:editorlist){
+                // TagHandling::Consumed means "a control absorbed this tag" (it was
+                // merged into another one). Removing it is the list's job, and this
+                // is the single place that decides it.
+                if(e->read(co)==TagHandling::Consumed&&connectedList){
+                    connectedList->retire(co);
+                    break;
+                }
             }
         }
+        // A control may also have marked a tag while reading without reporting it
+        // (a merge marks the tag it absorbed from inside filter()), so hand every
+        // marked tag over as well. Both paths end in teTagList::retire().
+        for(const std::shared_ptr<teTag>& co : connectedList->getTags()){
+            if(co->retired)
+                connectedList->retire(co);
+        }
+        // Whatever the controls changed while reading is the state the first edit of
+        // this picture starts from.
+        if(connectedList)
+            connectedList->syncUndoBaseline();
     }
-    // A control may also have marked a tag while reading without reporting it
-    // (a merge marks the tag it absorbed from inside filter()), so hand every
-    // marked tag over as well. Both paths end in teTagList::retire().
-    for(const std::shared_ptr<teTag>& co : connectedList->getTags()){
-        if(co->retired)
-            connectedList->retire(co);
+    m_readingList=false;
+    // Let the tag list driven editor pages apply their automatic rules (auto
+    // convert/delete) now that every control is linked and the undo baseline is
+    // set. Then controls that watch tags they do not claim react (duo), and
+    // every ref list follows the main list order.
+    if(connectedList){
+        for(teEditor* e:editorlist)
+            if(e)
+                for(EditorControl* control:e->controls)
+                    if(control)
+                        control->listReadFinished(connectedList);
     }
-    // Whatever the controls changed while reading is the state the first edit of
-    // this picture starts from.
-    if(connectedList)
-        connectedList->syncUndoBaseline();
+    notifyListChanged();
+    syncRefTagOrder();
+}
+
+void teEditorList::notifyListChanged()
+{
+    if(m_notifyingList||m_readingList)
+        return;
+    m_notifyingList=true;
+    for(teEditor* e:editorlist)
+        if(e)
+            for(EditorControl* control:e->controls)
+                if(control)
+                    control->onListChanged();
+    m_notifyingList=false;
+}
+
+void teEditorList::syncRefTagOrder()
+{
+    if(!tagListWidget||!tagListWidget->showing_list)
+        return;
+    const QVector<std::shared_ptr<teTag>> order=tagListWidget->showing_list->getTags();
+    for(teEditor* e:editorlist)
+        if(e)
+            for(EditorControl* control:e->controls)
+                if(auto* list=dynamic_cast<teRefTagListWidget*>(control))
+                    list->syncToOrder(order);
+}
+
+void teEditorList::onTagErased(std::shared_ptr<teTag> in_tag)
+{
+    Q_UNUSED(in_tag);
+    notifyListChanged();
 }
 
 void teEditorList::unloadList(){
+    m_readingList=false;
+    m_notifyingList=false;
     for(teEditor*e:editorlist){
         e->clear();
     }
@@ -329,20 +417,33 @@ void teEditorList::onNewTagInserted(std::shared_ptr<teTag> in_tag){
         return;
     for(teEditor*e:editorlist)
         if(e->read(in_tag)==TagHandling::Consumed){
+            notifyListChanged();
+            syncRefTagOrder();
             return;
         }
+    notifyListChanged();
+    syncRefTagOrder();
 }
 
 void teEditorList::onTagEdited(std::shared_ptr<teTag> in_tag){
+    bool consumed=false;
     for(teEditor*e:editorlist){
         if(e->re_read(in_tag)==TagHandling::Consumed){
-            return;
+            consumed=true;
+            break;
         }
+    }
+    if(consumed){
+        notifyListChanged();
+        syncRefTagOrder();
+        return;
     }
     // The text changed, and the decoration is a function of it. Doing it here
     // covers every control, including the ones that handle their own edits and
     // never go through EditorControl::re_read().
     refreshTagDecoration(in_tag);
+    notifyListChanged();
+    syncRefTagOrder();
 }
 const QString editorListScrollAreaStyle = qsl(R"(QScrollArea{border:1px solid #4c399e;}
 QScrollArea:hover{

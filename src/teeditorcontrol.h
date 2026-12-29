@@ -52,9 +52,54 @@ inline int countNounTags(teTagList* list,const QString& noun)
  */
 inline bool isMultiPeople(teTagList* list)
 {
+    if(!list)
+        return false;
+    // "multiple views" and "duo" are explicit multi-person/multi-pose markers
+    // even without a counted noun tag: a multiple-views picture may show one
+    // person in several outfits/expressions, and duo always means two people.
+    // The multiplayer relaxations must treat them like two counted people.
+    for(const std::shared_ptr<teTag>& tag:list->getTags()){
+        if(!tag||tag->retired)
+            continue;
+        const QString text=static_cast<QString>(*tag);
+        if(text==qsl("multiple views")||text==qsl("duo"))
+            return true;
+    }
     return countNounTags(list,QStringLiteral("girl"))
           +countNounTags(list,QStringLiteral("boy"))
           +countNounTags(list,QStringLiteral("other"))>1;
+}
+
+/**
+ * @brief True when the numbered count tags describe exactly two people.
+ *
+ * Only the three forms the "duo" rule names: `1girl` + `1boy`, `2girls` or
+ * `2boys` (with no other noun counted). The `multiple <noun>` tags the
+ * "multiple people" box writes are ignored here - they are a consequence of
+ * the counts, not a second person.
+ */
+inline bool isTwoPersonCountTags(teTagList* list)
+{
+    if(!list)
+        return false;
+    static const QRegularExpression counted(QStringLiteral(R"(^(\d+)\+?(girl|boy|other)s?$)"));
+    int girls=0,boys=0,others=0;
+    for(const std::shared_ptr<teTag>& tag:list->getTags()){
+        if(!tag||tag->retired)
+            continue;
+        const auto match=counted.match(static_cast<QString>(*tag));
+        if(!match.hasMatch())
+            continue;
+        const int n=match.captured(1).toInt();
+        const QString noun=match.captured(2);
+        if(noun==QStringLiteral("girl"))
+            girls+=n;
+        else if(noun==QStringLiteral("boy"))
+            boys+=n;
+        else
+            others+=n;
+    }
+    return others==0&&((girls==2&&boys==0)||(girls==0&&boys==2)||(girls==1&&boys==1));
 }
 
 /**
@@ -136,6 +181,17 @@ public:
      * Not pure: several controls have nothing to show beyond what the base does.
      */
     virtual void refreshState(){}
+    /**
+     * @brief The shown tag list changed (a tag was inserted, edited or erased).
+     *
+     * Controls whose derived state depends on tags they do not claim (the
+     * "multiple people" box watching the people counts for `duo`) override
+     * this; the default does nothing.
+     */
+    virtual void onListChanged(){}
+    /// Called once after the editors finished reading a newly loaded tag list
+    /// (the auto convert/delete page applies its rules here).
+    virtual void listReadFinished(teTagList*){}
     virtual bool linked(std::shared_ptr<teTag>tag);
     virtual void setTaglistwidget(TagListView* in_taglistwidget);
     /**

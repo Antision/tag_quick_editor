@@ -760,32 +760,51 @@ void teRefTagListWidget::Destroy(teRefTagWidget *tag){
 }
 
 void teRefTagListWidget::tagdroped(teTagWidgetBase *in_tag, int modifiers){
-    if(!in_tag){layout->update();return;}
-    int in_y=in_tag->y();
-    int in_id=-1;
-    int i=0;
-    for(;i<tags.size();++i){
-        teRefTagWidget*tagptr = (teRefTagWidget*)layout->itemAt(i)->widget();
-        if(tagptr!=in_tag){
-            if(in_y < tagptr->y()){
-                if(in_id!=-1&&i==in_id+1){
-                    layout->update();
-                    return;
-                }
-                break;
-            }
-        }else{
-            in_id=i;
-        }
+    Q_UNUSED(in_tag);
+    Q_UNUSED(modifiers);
+    // Dragging no longer reorders a ref list: its order is always the main tag
+    // list's order (see syncToOrder()).
+    layout->update();
+}
+
+void teRefTagListWidget::syncToOrder(const QVector<std::shared_ptr<teTag>>& order)
+{
+    if(!layout||!layout->count())
+        return;
+    QHash<teTag*,int> rank;
+    for(int i=0;i<order.size();++i)
+        if(order[i])
+            rank.insert(order[i].get(),i);
+    struct Row { int rank; QWidget* widget; };
+    QVector<Row> rows;
+    for(int i=0;i<layout->count();++i){
+        QLayoutItem* item=layout->itemAt(i);
+        QWidget* widget=item?item->widget():nullptr;
+        auto* tag=dynamic_cast<teTagWidgetBase*>(widget);
+        if(!tag)
+            continue;                           // the bottom spacer
+        rows.append({rank.value(tag->core.get(),INT_MAX),widget});
     }
-    if(in_id==-1){
-        in_id = i+1;
-        while(in_tag!=(teRefTagWidget*)layout->itemAt(in_id)->widget()){
-            ++in_id;
+    if(rows.size()<2)
+        return;
+    QVector<Row> sorted=rows;
+    std::stable_sort(sorted.begin(),sorted.end(),[](const Row& a,const Row& b){
+        return a.rank<b.rank;
+    });
+    bool changed=false;
+    for(int i=0;i<rows.size();++i)
+        if(rows[i].widget!=sorted[i].widget){
+            changed=true;
+            break;
         }
-    }else --i;
-    if(i==in_id){layout->update();return;}
-    layout->insertItem(i,layout->takeAt(in_id));
+    if(!changed)
+        return;
+    for(const Row& row:rows)
+        layout->removeWidget(row.widget);
+    for(int i=0;i<sorted.size();++i)
+        layout->insertWidget(i,sorted[i].widget);
+    layout->activate();
+    layout->update();
 }
 
 

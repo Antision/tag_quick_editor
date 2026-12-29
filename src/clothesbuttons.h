@@ -70,7 +70,6 @@ inline QVector<clothesAddArea> clothesAddAreas()
             { "collar", 'T' },
             { "choker", 'T' },
             { "necktie", 'T' },
-            { "bowtie", 'B' },
             { "neckerchief", 'B' },
             { "scarf", 'B' },
             { "necklace", 'T' },

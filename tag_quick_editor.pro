@@ -76,6 +76,7 @@ SOURCES += \
     src/wikiwindow.cpp \
     src/tagviewhost.cpp \
     src/decorationeditorpage.cpp \
+    src/autoeditorpage.cpp \
     src/settingsdialog.cpp \
     src/decorationcontrol.cpp \
     src/teeditor.cpp \
@@ -128,6 +129,7 @@ HEADERS += \
     src/wikiwindow.h \
     src/tagviewhost.h \
     src/decorationeditorpage.h \
+    src/autoeditorpage.h \
     src/settingsdialog.h \
     src/decorationcontrol.h \
     src/teeditor.h \

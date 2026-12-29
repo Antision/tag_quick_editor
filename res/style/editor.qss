@@ -47,6 +47,9 @@ QPushButton#editor_switch[accent="nsfw"]{
 QPushButton#editor_switch[accent="wiki"]{
     color:#7ddc9f;
 }
+QPushButton#editor_switch[accent="autoedit"]{
+    color:#e6c07b;
+}
 
 /* NSFW mode off: hide the four big title letters, keep the title button. */
 QPushButton#editor_switch[accent="nsfw"][nsfwTitleMasked="true"]{

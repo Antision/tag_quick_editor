@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ui version="4.0">
+ <class>chibi_menu</class>
+ <widget class="QWidget" name="chibi_menu">
+  <property name="geometry">
+   <rect><x>0</x><y>0</y><width>240</width><height>60</height></rect>
+  </property>
+  <layout class="QGridLayout" name="grid">
+   <property name="leftMargin"><number>4</number></property>
+   <property name="topMargin"><number>4</number></property>
+   <property name="rightMargin"><number>4</number></property>
+   <property name="bottomMargin"><number>4</number></property>
+   <property name="horizontalSpacing"><number>2</number></property>
+   <property name="verticalSpacing"><number>2</number></property>
+   <item row="0" column="0">
+    <widget class="QPushButton" name="chk_chibi">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>chibi</string></property>
+     <property name="tags" stdset="0"><string>chibi</string></property>
+     <property name="group" stdset="0"><string>chibi</string></property>
+    </widget>
+   </item>
+   <item row="0" column="1">
+    <widget class="QPushButton" name="chk_chibi_only">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>chibi only</string></property>
+     <property name="tags" stdset="0"><string>chibi only</string></property>
+     <property name="group" stdset="0"><string>chibi</string></property>
+    </widget>
+   </item>
+   <item row="0" column="2">
+    <widget class="QPushButton" name="chk_chibi_inset">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>chibi inset</string></property>
+     <property name="tags" stdset="0"><string>chibi inset</string></property>
+     <property name="group" stdset="0"><string>chibi</string></property>
+    </widget>
+   </item>
+  </layout>
+ </widget>
+ <resources/>
+ <connections/>
+</ui>

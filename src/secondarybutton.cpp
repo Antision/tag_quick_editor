@@ -1014,6 +1014,23 @@ bool SecondaryButton::clickOpenMenuAt(const QPoint& globalPos)
     return clickLevel(m_active);
 }
 
+bool SecondaryButton::openMenuEntryHasSubmenuAt(const QPoint& globalPos) const
+{
+    const auto isLauncher=[](SecondaryMenu* menu,const QPoint& pos){
+        if(!menu||!menu->isVisible()||!menu->frameGeometry().contains(pos))
+            return false;
+        const int index=menu->itemAt(pos);
+        if(index<0)
+            return false;
+        const SecondaryAction* action=menu->action(menu->itemId(index));
+        return action&&!action->submenuPath.isEmpty();
+    };
+    for(int i=m_children.size()-1;i>=0;--i)
+        if(auto* child=m_children[i];isLauncher(child,globalPos))
+            return true;
+    return isLauncher(m_active,globalPos);
+}
+
 bool SecondaryButton::activateOpenMenuLeafAt(const QPoint& globalPos, bool keepOpen)
 {
     if (m_mode != Mode::Pinned)

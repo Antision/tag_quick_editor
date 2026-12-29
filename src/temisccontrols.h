@@ -241,11 +241,83 @@
                         taglistwidget->tagInsertAbove(false,
                             std::make_shared<teTag>(QStringLiteral("multiple ")+reg.match(*tag).captured(1)),1);
                 }
+                syncDuoTag();
             }
             // The group above shows what this box stands for and listens to this
             // signal; without it the label kept saying "(nobody)" until something
             // else happened to refresh it.
             edited();
+        }
+
+        void onListChanged()override { syncDuoTag(); }
+        void unlinkCounted(std::shared_ptr<teTag> tag)override {
+            teTagCheckBoxPlus::unlinkCounted(tag);
+            syncDuoTag();
+        }
+        void clear()override {
+            teTagCheckBoxPlus::clear();
+            m_autoDuo.reset();
+            m_prevDuoWanted=false;
+            m_syncingDuo=false;
+        }
+
+    private:
+        /// The `duo` tag this box added (nullptr when it did not add one, or
+        /// when it was removed again). A pre-existing duo is left alone.
+        std::shared_ptr<teTag> m_autoDuo;
+        /// Whether the last sync wanted duo (box selected + exactly two people).
+        bool m_prevDuoWanted=false;
+        bool m_syncingDuo=false;
+
+        static std::shared_ptr<teTag> activeTag(teTagList* list,const QString& text){
+            if(!list)
+                return nullptr;
+            for(const std::shared_ptr<teTag>& tag:list->getTags())
+                if(tag&&!tag->retired&&static_cast<QString>(*tag)==text)
+                    return tag;
+            return nullptr;
+        }
+
+        /**
+         * @brief Keeps `duo` in step with the box and the people counts.
+         *
+         * While the box is selected and the counts are exactly two people
+         * (`1girl`+`1boy`, `2girls`, `2boys`) a missing `duo` is added. When the
+         * counts later stop saying two people, `duo` is removed again. Unticking
+         * the box removes the `duo` it added, but never one the caption already
+         * had. The add is edge-triggered (selected becomes true, or counts become
+         * two): deleting an auto-added duo by hand does not make it pop straight
+         * back.
+         */
+        void syncDuoTag(){
+            if(m_syncingDuo)
+                return;
+            if(!taglistwidget||!taglistwidget->showing_list)
+                return;
+            m_syncingDuo=true;
+            teTagList* list=taglistwidget->showing_list;
+            const bool active=isChecked();
+            const bool two=isTwoPersonCountTags(list);
+            const bool wanted=active&&two;
+            if(wanted){
+                if(!m_prevDuoWanted&&!activeTag(list,QStringLiteral("duo"))){
+                    const std::shared_ptr<teTag> duo=std::make_shared<teTag>(QStringLiteral("duo"));
+                    m_autoDuo=duo;
+                    taglistwidget->tagInsertAbove(false,duo);
+                }
+            }else{
+                if(m_autoDuo){
+                    if(list->find(m_autoDuo)>=0)
+                        taglistwidget->tagErase(m_autoDuo);
+                    m_autoDuo.reset();
+                }
+                if(active&&!two){
+                    if(const std::shared_ptr<teTag> duo=activeTag(list,QStringLiteral("duo")))
+                        taglistwidget->tagErase(duo);
+                }
+            }
+            m_prevDuoWanted=wanted;
+            m_syncingDuo=false;
         }
     };
 

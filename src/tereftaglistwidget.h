@@ -34,6 +34,8 @@ public:
         list->erase(core);
     }
     void worddroped(teWordWidgetBase*in_word,int xpos)override;
+    /// Tag order in a ref list always mirrors the main tag list: no dragging.
+    void mouseMoveEvent(QMouseEvent*) override {}
 };
 
 bool teRefTagCmp(teRefTagWidget*a,teRefTagWidget*b);
@@ -114,6 +116,14 @@ public:
     static void rebalancePage(QScrollArea* page);
     /// Measure again when redisplaying: tag added before page reconstruction did not have the real height at that time.
     void showEvent(QShowEvent* event) override;
+    /**
+     * @brief Reorders the rows to the order of `order` (the main tag list).
+     *
+     * Only tags this list shows are moved; the relative order of the rest is
+     * untouched. Called after inserts/edits/reorders/undo in the main list so
+     * a ref list can never disagree with it.
+     */
+    void syncToOrder(const QVector<std::shared_ptr<teTag>>& order);
     /// The step that actually measures the height (standalone list fallback; inside an editor page the whole page is rebalanced).
     void applyAdaptiveHeight();
     bool m_heightUpdatePending=false;

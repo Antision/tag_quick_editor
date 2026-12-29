@@ -248,6 +248,9 @@ public:
      * Returns true when the position belonged to an open menu.
      */
     bool clickOpenMenuAt(const QPoint& globalPos);
+    /// True when the click at `globalPos` lands on a visible entry that opens a
+    /// submenu (used by the reftag hover drag to keep the left drag alive).
+    bool openMenuEntryHasSubmenuAt(const QPoint& globalPos) const;
     /// Expansion-only form for the press half of a left click: toggle the
     /// submenu of a launcher under `globalPos` without activating any leaf.
     bool expandOpenMenuLauncherAt(const QPoint& globalPos);

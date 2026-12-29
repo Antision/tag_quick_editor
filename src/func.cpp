@@ -1,4 +1,5 @@
 #include "func.h"
+#include "autoeditorpage.h"
 
 #include <QFile>
 #include <QPointer>
@@ -152,7 +153,8 @@ void editorLayoutFix(editorListLayout&layout){
             continue;
         }
         if(editorNames[i]==QStringLiteral("decorations")
-           ||editorNames[i]==QStringLiteral("wiki")){
+           ||editorNames[i]==QStringLiteral("wiki")
+           ||editorNames[i]==QStringLiteral("auto convert|delete")){
             while(layout.editors.size()<2)
                 layout.editors.push_back({});
             layout.editors[1].push_back(editorNames[i]);
@@ -311,6 +313,8 @@ int load_config(){
             custom_tags.push_back(v.toString());
         }
 
+        loadAutoEditSettings(configObj);
+
         // Per-tag icon/colour overrides (settings dialog).
         tagDecorations.clear();
         for(const QJsonValue& value:configObj.value("tagDecorations").toArray()){
@@ -456,6 +460,7 @@ int save_config() {
         tagDecorationArr.append(obj);
     }
     configObj.insert("tagDecorations", tagDecorationArr);
+    saveAutoEditSettings(configObj);
 
     {
     QFile previous(appConfigPath());

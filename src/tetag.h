@@ -158,6 +158,10 @@ public:
     void initialize(){
         setMaximumHeight(20);
     }
+    /// Reftag rows follow the main tag list order; words in them are not
+    /// draggable any more (the drag conflicted with the hold-left menu gesture).
+    void mouseMoveEvent(QMouseEvent*) override {}
+    void mouseReleaseEvent(QMouseEvent*) override {}
 };
 /**
  * @brief What an editor control did with a tag it was offered.

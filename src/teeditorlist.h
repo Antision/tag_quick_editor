@@ -75,6 +75,16 @@ public:
     void unloadList();
     void onNewTagInserted(std::shared_ptr<teTag>in_tag);
     void onTagEdited(std::shared_ptr<teTag>in_tag);
+    void onTagErased(std::shared_ptr<teTag>in_tag);
+    /// Tells every control the shown tag list changed (EditorControl::onListChanged).
+    void notifyListChanged();
+    /// Reorders every ref-list control to the main tag list's current order.
+    void syncRefTagOrder();
+    bool m_readingList=false;
+    bool m_notifyingList=false;
+    QMetaObject::Connection m_modelLayoutConn;
+    QMetaObject::Connection m_modelRemovedConn;
+    QMetaObject::Connection m_modelInsertedConn;
     QVector<teEditor*>::iterator begin(){
         return editorlist.begin();
     }

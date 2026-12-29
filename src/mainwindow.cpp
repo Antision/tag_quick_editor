@@ -6,6 +6,7 @@
 #include "tagviewhost.h"
 #include "decorationeditorpage.h"
 #include "wikieditorpage.h"
+#include "autoeditorpage.h"
 #include "wikistore.h"
 #include "wikiservice.h"
 #include "wikiwindow.h"
@@ -870,6 +871,9 @@ MainWindow::MainWindow(QWidget *parent)
         ,new DecorationEditorPage{ui->taglist,QStringLiteral("decorations")}
         // WIKI-01: the alias pills on the tag rows; its title opens the manager.
         ,new WikiEditorPage{ui->taglist,QStringLiteral("wiki")}
+        // Auto convert / delete: rules applied when a tag list is loaded; its
+        // title opens the rule editor.
+        ,new AutoEditEditorPage{ui->taglist,QStringLiteral("auto convert|delete")}
     };
     extern int nsfwMode;
     ui->editorlist->loadEditors(allEditors,&editorlistlayout);

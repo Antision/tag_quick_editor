@@ -1,9 +1,5 @@
 <RCC>
     <qresource prefix="/">
-        <file>../res/fonts/Ubuntu-Light.ttf</file>
-        <file>../res/fonts/Ubuntu-Regular.ttf</file>
-        <file>../res/fonts/Ubuntu-Bold.ttf</file>
-        <file>../res/fonts/ShareTechMono-Regular.ttf</file>
         <file>../res/icon.ico</file>
         <file>../res/icon.png</file>
     </qresource>
@@ -222,6 +218,7 @@
   <file alias="clothes_thighhighs_menu.ui">../res/secondarymenu/clothes_thighhighs_menu.ui</file>
   <file alias="clothes_tassel_menu.ui">../res/secondarymenu/clothes_tassel_menu.ui</file>
   <file alias="loli_menu.ui">../res/secondarymenu/loli_menu.ui</file>
+  <file alias="chibi_menu.ui">../res/secondarymenu/chibi_menu.ui</file>
   <file alias="after_menu.ui">../res/secondarymenu/after_menu.ui</file>
   <file alias="body_parts_penis_animal_menu.ui">../res/secondarymenu/body_parts_penis_animal_menu.ui</file>
   <file alias="body_parts_penis_bulge_menu.ui">../res/secondarymenu/body_parts_penis_bulge_menu.ui</file>
