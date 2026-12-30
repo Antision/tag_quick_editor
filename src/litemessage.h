@@ -49,4 +49,8 @@ bool liteConfirm(QWidget* owner, const QString& title, const QString& text,
                  const QString& cancelText = QStringLiteral("Cancel"),
                  LiteMessageIcon icon = LiteMessageIcon::Warning);
 
+/// Short non-modal floating hint (e.g. "undo: ~ \"a\" > \"b\"") shown at the
+/// bottom-centre of `anchor`. Never takes focus or blocks input.
+void liteToast(QWidget* anchor, const QString& text, int durationMs = 1900);
+
 #endif // LITEMESSAGE_H

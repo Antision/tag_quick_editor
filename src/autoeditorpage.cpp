@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QLabel>
 #include <QPushButton>
+#include <QShortcut>
 #include <QTableWidget>
 #include <QTableWidgetItem>
 #include <QVBoxLayout>
@@ -130,9 +131,19 @@ public:
         if(m_table->rowCount() == 0)
             appendRow(QString(), QString());
 
-        QObject::connect(addButton, &QPushButton::clicked, this, [this] {
+        const auto addEmptyRow = [this] {
             appendRow(QString(), QString());
-        });
+            const int row = m_table->rowCount() - 1;
+            m_table->setCurrentCell(row, 0);
+            if(QTableWidgetItem* item = m_table->item(row, 0))
+                m_table->editItem(item);
+        };
+        QObject::connect(addButton, &QPushButton::clicked, this, addEmptyRow);
+        // Ctrl+W: the same "new row" gesture as the tag lists and the decoration
+        // dialog. WidgetShortcut so an open cell editor keeps its own Ctrl+W.
+        auto* addShortcut = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), m_table);
+        addShortcut->setContext(Qt::WidgetShortcut);
+        QObject::connect(addShortcut, &QShortcut::activated, this, addEmptyRow);
         QObject::connect(removeButton, &QPushButton::clicked, this, [this] {
             QList<int> rows;
             for(const QModelIndex& index : m_table->selectionModel()->selectedRows())

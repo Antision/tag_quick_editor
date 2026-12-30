@@ -2,12 +2,20 @@
 #include "func.h"
 #include "datasetops.h"
 #include "datasetprompt.h"
+#include "datasettypes.h"
 #include "movedialog.h"
 #include "recyclebin.h"
 #include "menustyle.h"
 #include "revealfile.h"
 #include "renamedialog.h"
 #include "svgicon.h"
+#include <QDragEnterEvent>
+#include <QDropEvent>
+#include <QMimeData>
+#include <QSet>
+#include <QUrl>
+#include <algorithm>
+
 #include <QContextMenuEvent>
 #include <QFileInfo>
 #include <QJsonObject>
@@ -181,7 +189,9 @@ void tePictureFileDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
     painter->drawRect(rect.adjusted(1, 1, -1, -1));
 
     // thumbnail() returns a refcounted copy taken under the loader's mutex.
-    const QImage image = file->thumbnail();
+    // A dropped text item has no image at all.
+    const bool textOnly = file->isTextItem();
+    const QImage image = textOnly ? QImage() : file->thumbnail();
     QRect imageRect{0,0,0,0};
     if (!image.isNull()) {
         imageRect = {rect.topLeft() + QPoint(1, 1), image.size()};
@@ -190,6 +200,32 @@ void tePictureFileDelegate::paint(QPainter *painter, const QStyleOptionViewItem 
 
     static const QFont nameFont(appFontFamily(), 14);
     static const QFont tagCountFont(appFontFamily(), 12, QFont::StyleItalic);
+
+    if (textOnly) {
+        // Text item: TXT badge + file name + tag count, vertically centred.
+        QFont badgeFont(appFontFamily(), 10);
+        badgeFont.setBold(true);
+        painter->setFont(badgeFont);
+        const QRect badgeRect(rect.left() + 12, rect.top() + (rect.height() - 24) / 2, 42, 24);
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(QColor(40, 100, 108, 120));
+        painter->drawRoundedRect(badgeRect, 4, 4);
+        painter->setPen(QColor(150, 220, 226));
+        painter->drawText(badgeRect, Qt::AlignCenter, QStringLiteral("TXT"));
+
+        const int textLeft = badgeRect.right() + 8;
+        const int avail = std::max(0, rect.right() - textLeft - 8);
+        painter->setFont(nameFont);
+        painter->setPen(Qt::white);
+        painter->drawText(QPoint(textLeft, rect.center().y() - 2),
+                          painter->fontMetrics().elidedText(file->name(), Qt::ElideMiddle, avail));
+        painter->setFont(tagCountFont);
+        painter->setPen(QColor(200, 200, 200));
+        painter->drawText(QPoint(textLeft, rect.center().y() + 16),
+                          QString("%1 tags").arg(file->taglist.size()));
+        painter->restore();
+        return;
+    }
 
     painter->setFont(nameFont);
     painter->setPen(Qt::white);
@@ -227,6 +263,81 @@ tePictureListView::tePictureListView(QWidget *parent):QListView(parent){
     setSelectionBehavior(QAbstractItemView::SelectItems);
     setContextMenuPolicy(Qt::DefaultContextMenu);
     setMouseTracking(true);
+    setAcceptDrops(true);
+}
+
+namespace {
+/// True when a dropped local path is something the picture list accepts: an
+/// image (its same-name .txt is picked up by tePictureFile) or a caption file.
+bool isDropTargetFile(const QString& path)
+{
+    const QFileInfo info(path);
+    if(!info.exists() || !info.isFile())
+        return false;
+    const QString suffix = info.suffix();
+    if(suffix.compare(QStringLiteral("txt"), Qt::CaseInsensitive) == 0)
+        return true;
+    return datasetkit::isImageExtension(suffix);
+}
+
+bool mimeHasDropTargetFiles(const QMimeData* mime)
+{
+    if(!mime || !mime->hasUrls())
+        return false;
+    for(const QUrl& url : mime->urls())
+        if(url.isLocalFile() && isDropTargetFile(QDir::cleanPath(QDir::fromNativeSeparators(url.toLocalFile()))))
+            return true;
+    return false;
+}
+} // namespace
+
+void tePictureListView::dragEnterEvent(QDragEnterEvent* event)
+{
+    if(mimeHasDropTargetFiles(event->mimeData()))
+        event->acceptProposedAction();
+    else
+        event->ignore();
+}
+
+void tePictureListView::dragMoveEvent(QDragMoveEvent* event)
+{
+    if(mimeHasDropTargetFiles(event->mimeData()))
+        event->acceptProposedAction();
+    else
+        event->ignore();
+}
+
+void tePictureListView::dropEvent(QDropEvent* event)
+{
+    if(!mimeHasDropTargetFiles(event->mimeData())) {
+        event->ignore();
+        return;
+    }
+    QSet<QString> present;
+    for(tePictureFile* file : picturefileModel.picturefiles)
+        if(file)
+            present.insert(QDir::cleanPath(QDir::fromNativeSeparators(file->filepath.qstring)).toLower());
+
+    QList<tePictureFile*> added;
+    for(const QUrl& url : event->mimeData()->urls()) {
+        if(!url.isLocalFile())
+            continue;
+        const QString path = QDir::cleanPath(QDir::fromNativeSeparators(url.toLocalFile()));
+        if(!isDropTargetFile(path))
+            continue;
+        const QString key = path.toLower();
+        if(present.contains(key))
+            continue;                       // already in the list
+        present.insert(key);
+        const bool isText = QFileInfo(path).suffix().compare(QStringLiteral("txt"), Qt::CaseInsensitive) == 0;
+        added.append(new tePictureFile(tePath(path), 80, isText));
+    }
+    if(added.isEmpty()) {
+        event->ignore();
+        return;
+    }
+    picturefileModel.append(added);
+    event->acceptProposedAction();
 }
 
 tePictureListView::~tePictureListView(){

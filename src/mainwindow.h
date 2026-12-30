@@ -1,6 +1,7 @@
 #ifndef MAINWINDOW_H
 #define MAINWINDOW_H
 
+#include <QHash>
 #include <QMainWindow>
 #include <QPointer>
 #include "teimagewidget.h"
@@ -88,6 +89,23 @@ struct teDuplicateStemReport{
     int renamed = 0;
     int skipped = 0;
     QStringList details;    ///< one human readable line per affected file
+};
+
+/// One picture's tag list inside a session-wide undo action.
+struct UndoListDelta{
+    teTagList* list = nullptr;
+    teTagSnapshotList before;
+    teTagSnapshotList after;
+};
+
+/// One user gesture, possibly touching several pictures at once (e.g. an edit
+/// in the multi-selection tag list). The session-wide undo stack keeps these so
+/// Ctrl+Z always undoes the last *gesture*, whichever list produced it.
+struct UndoAction{
+    QString kind;
+    QString label;
+    QString detail;
+    QVector<UndoListDelta> lists;
 };
 
 /**
@@ -415,6 +433,28 @@ private:
     QString datasetRelativePath(const QString& filePath) const;
     /// DS-10: scans a freshly opened folder and reports issues to log + hint.
     void checkDatasetIssues(const QString& root);
+
+    // ---- session-wide undo/redo -------------------------------------------
+    /// Watches one picture's tag list for committed undo steps.
+    void trackUndoList(teTagList* list,const QString& name);
+    /// Collects a step; steps of the same event across lists become one action.
+    void onUndoListStepCommitted(teTagList* list,const teTagSnapshotList& before,
+                                 const teTagSnapshotList& after,const QString& kind,
+                                 const QString& label,const QString& detail);
+    /// Turns the collected per-list steps into one UndoAction.
+    void flushPendingUndoSteps();
+    void undoStep();
+    void redoStep();
+    /// Drops a destroyed picture's list from the history.
+    void pruneUndoList(teTagList* list);
+    void clearUndoHistory();
+    /// Floating label + log line for a finished undo/redo.
+    void announceUndo(bool redo,const UndoAction& action);
+    QVector<UndoAction> m_undoSteps;
+    int m_undoCursor = 0;
+    QVector<UndoAction> m_pendingUndoSteps;
+    QTimer* m_undoFlushTimer = nullptr;
+    QHash<teTagList*,QString> m_undoListNames;
 
     /// The relative-path bubble next to the tag list (DS-10, hover).
     PicturePathPreview* picturePathPreview = nullptr;

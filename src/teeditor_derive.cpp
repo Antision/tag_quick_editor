@@ -13,6 +13,7 @@
 #include "tesignalwidget.h"
 #include <QCursor>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QStyle>
 #include "testyle.h"
 QSet<QString> all_colors = { "red","blue","green","orange","yellow",
@@ -1231,14 +1232,22 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     addRow({{},{},{new teTagCheckBox({ "facial" }),
                     new teTagCheckBox({ "bukkake" })}});
 
-    addRow({{},{},{new teTagCheckBox({ "(female)", "female ejaculation" }),
-                    new teTagCheckBox({ "ejaculation" })}});
+    {
+        // ejaculation is an activatable secondary button: a click writes the
+        // tag itself, its menu folds female ejaculation / precum / pussy juice.
+        auto* ejaculation = new SecondaryButton(
+            QStringLiteral(":/secondarymenu/ejaculation_menu.ui"), qsl("ejaculation"));
+        ejaculation->setObjectName(qsl("ejaculation"));
+        ejaculation->setOwnTag(qsl("ejaculation"));
+        addRow({{},{},{ejaculation}});
+    }
 
     // orgasm / moaning and the worked-up expressions live in the faces menu now
     // (`orgasm face` is not a danbooru tag - it is `orgasm`).
 
     addRow({{qsl("comic elements")},{},{new teTagCheckBox({ "trembling" }),
-                                        new teTagCheckBox({ "twitching" })}});
+                                        new teTagCheckBox({ "twitching" }),
+                                        new teTagCheckBox({ "heavy breathing" })}});
     addRow({{},{},{new teTagCheckBox({ "speech bubble" }),
                     new teTagCheckBox({ "sound effects" })}});
     // "text" is not a danbooru tag: the button only opens the menu of tags
@@ -1335,6 +1344,36 @@ teEditor_nsfw::teEditor_nsfw(TagListView*in_taglistwidget,QString &&name, QWidge
     addControl(censor);
 }
 
+namespace {
+/// Builds the masked stylesheet for an ordinary checkable button.
+///
+/// The editor controls reset their own sheet to a bare `color:white;` in
+/// clear() (setStyleSheetOnce). A selector-less declaration beats a type
+/// selector in the same sheet, so the appended QPushButton colour rule never
+/// won and inactive buttons kept showing their captions. Strip the bare colour
+/// first, then append the mask rules.
+QString maskedButtonSheet(const QString& original)
+{
+    QString base = original.trimmed();
+    if(!base.contains(QLatin1Char('{'))){
+        QStringList kept;
+        const QStringList decls = base.split(QLatin1Char(';'), Qt::SkipEmptyParts);
+        for(const QString& decl : decls){
+            if(decl.trimmed().startsWith(QStringLiteral("color"), Qt::CaseInsensitive))
+                continue;
+            kept.append(decl.trimmed() + QLatin1Char(';'));
+        }
+        base = kept.join(QLatin1Char(' '));
+    }else{
+        static const QRegularExpression bareColor(
+            QStringLiteral("(?<![\\w-])color\\s*:\\s*[^;{}]+;?"));
+        base.remove(bareColor);
+    }
+    return base + QStringLiteral("\nQPushButton{color:rgba(0,0,0,0);}\n"
+                                 "QPushButton:checked{color:#ffffff;}\n");
+}
+}
+
 void teEditor_nsfw::setTextMasked(bool masked)
 {
     m_textMasked=masked;
@@ -1369,9 +1408,7 @@ void teEditor_nsfw::setTextMasked(bool masked)
                     button->setProperty("nsfwMaskApplied",true);
                 }
                 const QString original=button->property("nsfwOriginalStyle").toString();
-                button->setStyleSheet(original+QStringLiteral(
-                    "\nQPushButton{color:rgba(0,0,0,0);}\n"
-                    "QPushButton:checked{color:#ffffff;}\n"));
+                button->setStyleSheet(maskedButtonSheet(original));
             }else if(button->property("nsfwMaskApplied").toBool()){
                 button->setStyleSheet(button->property("nsfwOriginalStyle").toString());
                 button->setProperty("nsfwMaskApplied",false);

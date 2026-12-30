@@ -358,6 +358,7 @@ bool MergeSession::dissolve(tePictureFile* file, teTag* core)
     // - snapshots do not carry merge records, so the row degrades to Unchanged.
     const bool previousSwitch = MergeSwitch;
     MergeSwitch = false;
+    list->setNextGestureKind(QStringLiteral("dissolve"));
     survivor->mergeSuppressed = true;
     survivor->mergeRecord.clear();
     survivor->mergeState = TagMergeState::None;

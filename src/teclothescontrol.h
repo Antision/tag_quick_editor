@@ -466,7 +466,9 @@ inline QHash<QString,QSet<QString>> genericClothesTypes{
     {qsl("underwear"),{qsl("panties")}},
     {qsl("footwear"),{qsl("shoes"),qsl("boots")}},
     {qsl("animal ears"),{qsl("cat ears"),qsl("rabbit ears"),qsl("fox ears"),
-                         qsl("dog ears"),qsl("wolf ears"),qsl("horse ears")}},
+                         qsl("dog ears"),qsl("wolf ears"),qsl("horse ears"),
+                         qsl("mouse ears"),qsl("cow ears"),qsl("tiger ears"),
+                         qsl("raccoon ears")}},
 };
 
 /**
@@ -1981,6 +1983,11 @@ struct ClothesList : public teTagListControl {
             if(!mergeAllowed(*target,*incoming))
                 return false;
         }
+        // The step joins an open edit gesture (or opens one) and is labelled as
+        // a merge even when the survivor's old spelling is also replaced.
+        if(taglistwidget&&taglistwidget->showing_list
+           &&taglistwidget->showing_list->recordingChanges())
+            taglistwidget->showing_list->setNextGestureKind(QStringLiteral("merge"));
         markMerged(*target,*incoming);
         incoming->retired=true;
         writeWords(target,words);

@@ -5,10 +5,15 @@
 #include "tesignalwidget.h"     // applyLiteWindowStyle(LiteWindow*)
 
 #include <QEventLoop>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QPushButton>
+#include <QPointer>
+#include <QScreen>
+#include <QTimer>
 #include <QVBoxLayout>
+#include <algorithm>
 
 namespace {
 
@@ -143,4 +148,63 @@ bool liteConfirm(QWidget* owner, const QString& title, const QString& text,
     return liteMessage(owner, title, text,
                        {{cancelText, 0}, {okText, 1}}, icon, 1)
            == 1;
+}
+
+void liteToast(QWidget* anchor, const QString& text, int durationMs)
+{
+    if(text.isEmpty())
+        return;
+    static QPointer<QWidget> toast;
+    if(!toast){
+        auto* w = new QWidget(nullptr, Qt::Tool | Qt::FramelessWindowHint
+                               | Qt::WindowStaysOnTopHint | Qt::WindowDoesNotAcceptFocus);
+        w->setAttribute(Qt::WA_ShowWithoutActivating, true);
+        w->setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        w->setAttribute(Qt::WA_TranslucentBackground, true);
+        auto* layout = new QHBoxLayout(w);
+        layout->setContentsMargins(0, 0, 0, 0);
+        auto* label = new QLabel(w);
+        label->setObjectName(QStringLiteral("liteToastLabel"));
+        label->setAlignment(Qt::AlignCenter);
+        label->setTextFormat(Qt::PlainText);
+        label->setStyleSheet(QStringLiteral(
+            "#liteToastLabel{background:rgba(18,20,24,232);color:#e8f4f2;"
+            "border:1px solid #3f7c82;border-radius:6px;padding:6px 14px;"
+            "font-size:12px;}"));
+        layout->addWidget(label);
+        toast = w;
+    }
+    auto* label = toast->findChild<QLabel*>(QStringLiteral("liteToastLabel"));
+    if(!label)
+        return;
+    label->setText(text);
+    label->adjustSize();
+    toast->adjustSize();
+    QRect anchorRect;
+    if(anchor && anchor->isVisible())
+        anchorRect = QRect(anchor->mapToGlobal(QPoint(0, 0)), anchor->size());
+    else if(QScreen* screen = QGuiApplication::primaryScreen())
+        anchorRect = screen->availableGeometry();
+    int x = anchorRect.center().x() - toast->width() / 2;
+    int y = anchorRect.bottom() - toast->height() - 14;
+    if(QScreen* screen = QGuiApplication::screenAt(anchorRect.center())){
+        const QRect avail = screen->availableGeometry();
+        x = std::clamp(x, avail.left() + 6,
+                       std::max(avail.left() + 6, avail.right() - toast->width() - 6));
+        y = std::clamp(y, avail.top() + 6,
+                       std::max(avail.top() + 6, avail.bottom() - toast->height() - 6));
+    }
+    toast->move(x, y);
+    toast->show();
+    toast->raise();
+    static QTimer* hideTimer = nullptr;
+    if(!hideTimer){
+        hideTimer = new QTimer(qApp);
+        hideTimer->setSingleShot(true);
+        QObject::connect(hideTimer, &QTimer::timeout, [] {
+            if(toast)
+                toast->hide();
+        });
+    }
+    hideTimer->start(durationMs);
 }

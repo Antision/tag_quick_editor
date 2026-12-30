@@ -550,6 +550,7 @@ MainWindow::MainWindow(QWidget *parent)
         shownMultiTagFiles.clear();
         ui->editorlist->unloadList();
         picturefileModel->clear();
+        clearUndoHistory();
         folder_paths.clear();
     });
     editorlistlayoutwidget = new EditorListLayoutWidget(&editorlistlayout);
@@ -733,6 +734,14 @@ MainWindow::MainWindow(QWidget *parent)
             }, Qt::DirectConnection);
 
     connect(picturefileModel,&tePictureFileModel::newFileLoaded,ui->GlobalMultiTaglistView->model,&teSelectionTagModel::loadFiles,Qt::DirectConnection);
+    // Every picture's tag list feeds the session-wide undo history, including
+    // files added later by drag & drop or a merge session restore.
+    connect(picturefileModel,&tePictureFileModel::newFileLoaded,this,
+            [this](QList<tePictureFile*> files,bool){
+                for(tePictureFile* file:files)
+                    if(file)
+                        trackUndoList(&file->taglist,file->name());
+            },Qt::DirectConnection);
     connect(picturefileModel,&tePictureFileModel::clearAllFiles,ui->GlobalMultiTaglistView->model,&teSelectionTagModel::clear,Qt::DirectConnection);
 
     // Removing files (recycle bin) has to go through the model so the rows
@@ -807,10 +816,20 @@ MainWindow::MainWindow(QWidget *parent)
 
     ui->editorlist->tagListWidget = ui->taglist;
     global_window=this;
-    connect(ui->action_undo,&QAction::triggered,ui->taglist,&TagListView::undo,Qt::DirectConnection);
+    connect(ui->action_undo,&QAction::triggered,this,&MainWindow::undoStep,Qt::DirectConnection);
     // Undo restores the merge provenance with the words (see teTagSnapshot), so
     // it needs no warning of its own: the chips come back with their rows.
-    connect(ui->action_redo,&QAction::triggered,ui->taglist,&TagListView::redo,Qt::DirectConnection);
+    connect(ui->action_redo,&QAction::triggered,this,&MainWindow::redoStep,Qt::DirectConnection);
+    connect(ui->taglist,&TagListView::undoStepPerformed,this,
+            [this](bool redo,const QString& kind,const QString& label,const QString& detail){
+                if(label.isEmpty()&&detail.isEmpty())
+                    return;
+                const QString prefix=redo?QStringLiteral("redo"):QStringLiteral("undo");
+                liteToast(visibleTagListWidget(),
+                          QStringLiteral("%1  %2").arg(prefix,label.isEmpty()?kind:label));
+                telog(QStringLiteral("[%1] %2 | %3")
+                          .arg(prefix,kind.isEmpty()?QStringLiteral("edit"):kind,detail));
+            },Qt::DirectConnection);
     // Lucide icon (runtime coloring): menu bar actions and sort buttons. Old PNG has been deleted.
     ui->action_save->setIcon(svgicon::menuIcon(":/icons/save.svg",QSize(14,14)));
     ui->action_undo->setIcon(svgicon::menuIcon(":/icons/undo-2.svg",QSize(14,14)));
@@ -2849,10 +2868,13 @@ int MainWindow::loadState()
     QList<tePictureFile*> appendPicturelist;
     if (picturesArr.isEmpty() && !hasMergeState)
         return 0;
+    clearUndoHistory();
 
     for (QJsonValue pictureV : picturesArr) {
         QJsonObject picture = pictureV.toObject();
-        tePictureFile* newpicture = new tePictureFile(picture.value("filepath").toString());
+        const QString restoredPath = picture.value("filepath").toString();
+        const bool textItem = QFileInfo(restoredPath).suffix().compare(QStringLiteral("txt"), Qt::CaseInsensitive) == 0;
+        tePictureFile* newpicture = new tePictureFile(QString(restoredPath), 80, textItem);
 
         newpicture->taglist.clear();
 
@@ -3354,6 +3376,7 @@ bool MainWindow::openFolderPath(const QString& folderPath, bool clear, bool askS
             if(askSave&&!checkSave())
                 return false;                     // the user cancelled the save prompt
             picturefileModel->clear();
+            clearUndoHistory();
             // A different dataset is being opened: this is the right moment to
             // give the recycled tag/word widgets back to the system.
             widgetpool.realloc();
@@ -3454,4 +3477,243 @@ void MainWindow::on_sortByOccurrenceButton_clicked()
     // on_sortByLexButton_clicked() on why this stays a pure row reorder.
     if(ui->GlobalMultiTaglistView->model)
         ui->GlobalMultiTaglistView->model->sortByOccurrence();
+}
+
+// ---------------------------------------------------------------------------
+// Session-wide undo/redo
+//
+// The per-list histories still serve the single TagListView (and the tests),
+// but the window keeps one chronological stack built from every list's
+// undoStepCommitted. Steps committed in the same event turn (a selection-taglist
+// edit fans out to every selected picture) are grouped into one action, so one
+// Ctrl+Z undoes the whole gesture. Undo/redo then walks that stack and explains
+// the step in a floating label + a log line.
+// ---------------------------------------------------------------------------
+
+void MainWindow::trackUndoList(teTagList* list, const QString& name)
+{
+    if(!list)
+        return;
+    m_undoListNames.insert(list, name);
+    if(list->property("tqeUndoTracked").toBool())
+        return;
+    list->setProperty("tqeUndoTracked", true);
+    connect(list, &teTagList::undoStepCommitted, this,
+            [this](teTagList* l, const teTagSnapshotList& before,
+                   const teTagSnapshotList& after, const QString& kind,
+                   const QString& label, const QString& detail){
+                onUndoListStepCommitted(l, before, after, kind, label, detail);
+            }, Qt::DirectConnection);
+    connect(list, &QObject::destroyed, this, [this, list] {
+        pruneUndoList(list);
+    });
+}
+
+void MainWindow::onUndoListStepCommitted(teTagList* list, const teTagSnapshotList& before,
+                                         const teTagSnapshotList& after, const QString& kind,
+                                         const QString& label, const QString& detail)
+{
+    if(!list)
+        return;
+    if(!m_undoFlushTimer){
+        m_undoFlushTimer = new QTimer(this);
+        m_undoFlushTimer->setSingleShot(true);
+        m_undoFlushTimer->setInterval(0);
+        connect(m_undoFlushTimer, &QTimer::timeout, this, &MainWindow::flushPendingUndoSteps);
+    }
+    // The same list committing again inside one event extends the pending step.
+    for(UndoAction& action : m_pendingUndoSteps){
+        for(UndoListDelta& delta : action.lists){
+            if(delta.list == list){
+                delta.after = after;
+                if(!kind.isEmpty())
+                    action.kind = kind;
+                if(!label.isEmpty())
+                    action.label = label;
+                if(!detail.isEmpty())
+                    action.detail = detail;
+                m_undoFlushTimer->start();
+                return;
+            }
+        }
+    }
+    UndoAction action;
+    action.kind = kind;
+    action.label = label;
+    action.detail = detail;
+    action.lists.append(UndoListDelta{list, before, after});
+    m_pendingUndoSteps.append(action);
+    m_undoFlushTimer->start();
+}
+
+void MainWindow::flushPendingUndoSteps()
+{
+    if(m_undoFlushTimer)
+        m_undoFlushTimer->stop();
+    if(m_pendingUndoSteps.isEmpty())
+        return;
+    UndoAction combined;
+    if(m_pendingUndoSteps.size() == 1){
+        combined = m_pendingUndoSteps.first();
+    }else{
+        QString firstLabel;
+        for(const UndoAction& a : m_pendingUndoSteps){
+            if(firstLabel.isEmpty())
+                firstLabel = a.label;
+            combined.lists += a.lists;
+            if(teUndoKindPriority(a.kind) > teUndoKindPriority(combined.kind))
+                combined.kind = a.kind;
+            if(!a.detail.isEmpty()){
+                if(!combined.detail.isEmpty())
+                    combined.detail += QStringLiteral(" || ");
+                combined.detail += a.detail;
+            }
+        }
+        if(combined.kind.isEmpty())
+            combined.kind = QStringLiteral("edit");
+        combined.label = QStringLiteral("%1 [x%2]").arg(firstLabel).arg(combined.lists.size());
+        if(combined.detail.size() > 800)
+            combined.detail = combined.detail.left(797) + QStringLiteral("...");
+    }
+    m_pendingUndoSteps.clear();
+    if(m_undoCursor < m_undoSteps.size())
+        m_undoSteps.resize(m_undoCursor);
+    while(m_undoSteps.size() >= 100)
+        m_undoSteps.removeFirst();
+    m_undoSteps.append(combined);
+    m_undoCursor = m_undoSteps.size();
+}
+
+void MainWindow::undoStep()
+{
+    if(m_undoFlushTimer && m_undoFlushTimer->isActive())
+        flushPendingUndoSteps();
+    // A gesture done just before Ctrl+Z may still be open on its list (the
+    // 0 ms commit timer has not fired yet). Close it so this undo takes that
+    // gesture, not the one before it.
+    const QList<teTagList*> tracked = m_undoListNames.keys();
+    for(teTagList* list : tracked)
+        if(list)
+            list->commitChange();
+    if(!m_pendingUndoSteps.isEmpty())
+        flushPendingUndoSteps();
+    if(m_undoCursor <= 0){
+        liteToast(visibleTagListWidget(), QStringLiteral("undo: nothing to undo"));
+        telog(QStringLiteral("[undo] nothing to undo"));
+        return;
+    }
+    const UndoAction action = m_undoSteps.at(m_undoCursor - 1);
+    --m_undoCursor;
+    for(const UndoListDelta& delta : action.lists){
+        if(!delta.list)
+            continue;
+        if(ui->taglist && ui->taglist->showing_list == delta.list)
+            ui->taglist->applySnapshot(delta.before);
+        else
+            teApplySnapshotToList(delta.list, delta.before);
+    }
+    refreshEditorMergeAppearance();
+    if(mergeMode)
+        refreshMergeBar();
+    announceUndo(false, action);
+}
+
+void MainWindow::redoStep()
+{
+    if(m_undoFlushTimer && m_undoFlushTimer->isActive())
+        flushPendingUndoSteps();
+    const QList<teTagList*> tracked = m_undoListNames.keys();
+    for(teTagList* list : tracked)
+        if(list)
+            list->commitChange();
+    if(!m_pendingUndoSteps.isEmpty())
+        flushPendingUndoSteps();
+    if(m_undoCursor >= m_undoSteps.size()){
+        liteToast(visibleTagListWidget(), QStringLiteral("redo: nothing to redo"));
+        telog(QStringLiteral("[redo] nothing to redo"));
+        return;
+    }
+    const UndoAction action = m_undoSteps.at(m_undoCursor);
+    ++m_undoCursor;
+    for(const UndoListDelta& delta : action.lists){
+        if(!delta.list)
+            continue;
+        if(ui->taglist && ui->taglist->showing_list == delta.list)
+            ui->taglist->applySnapshot(delta.after);
+        else
+            teApplySnapshotToList(delta.list, delta.after);
+    }
+    refreshEditorMergeAppearance();
+    if(mergeMode)
+        refreshMergeBar();
+    announceUndo(true, action);
+}
+
+void MainWindow::announceUndo(bool redo, const UndoAction& action)
+{
+    const QString prefix = redo ? QStringLiteral("redo") : QStringLiteral("undo");
+    const QString label = action.label.isEmpty() ? action.kind : action.label;
+    liteToast(visibleTagListWidget(), QStringLiteral("%1  %2").arg(prefix, label));
+    const int ordinal = redo ? m_undoCursor : m_undoCursor + 1;
+    QStringList names;
+    for(const UndoListDelta& delta : action.lists){
+        const QString name = m_undoListNames.value(delta.list, QStringLiteral("?"));
+        if(!names.contains(name))
+            names.append(name);
+    }
+    QString detail = action.detail;
+    if(detail.size() > 600)
+        detail = detail.left(597) + QStringLiteral("...");
+    telog(QStringLiteral("[%1 %2/%3] %4 | lists=[%5] %6")
+              .arg(prefix)
+              .arg(ordinal)
+              .arg(m_undoSteps.size())
+              .arg(action.kind.isEmpty() ? QStringLiteral("edit") : action.kind,
+                   names.join(QStringLiteral(", ")),
+                   detail));
+}
+
+void MainWindow::pruneUndoList(teTagList* list)
+{
+    m_undoListNames.remove(list);
+    for(UndoAction& action : m_pendingUndoSteps){
+        QVector<UndoListDelta> kept;
+        for(const UndoListDelta& delta : action.lists)
+            if(delta.list != list)
+                kept.append(delta);
+        action.lists = kept;
+    }
+    {
+        QVector<UndoAction> keepPending;
+        for(const UndoAction& action : m_pendingUndoSteps)
+            if(!action.lists.isEmpty())
+                keepPending.append(action);
+        m_pendingUndoSteps = keepPending;
+    }
+    QVector<UndoAction> next;
+    int nextCursor = 0;
+    for(int i = 0; i < m_undoSteps.size(); ++i){
+        UndoAction action = m_undoSteps.at(i);
+        QVector<UndoListDelta> kept;
+        for(const UndoListDelta& delta : action.lists)
+            if(delta.list != list)
+                kept.append(delta);
+        action.lists = kept;
+        if(action.lists.isEmpty())
+            continue;
+        if(i < m_undoCursor)
+            ++nextCursor;
+        next.append(action);
+    }
+    m_undoSteps = next;
+    m_undoCursor = qBound(0, nextCursor, int(m_undoSteps.size()));
+}
+
+void MainWindow::clearUndoHistory()
+{
+    if(m_undoFlushTimer)
+        m_undoFlushTimer->stop();
+    m_pendingUndoSteps.clear();
+    m_undoSteps.clear();
+    m_undoCursor = 0;
 }

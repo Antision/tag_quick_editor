@@ -54,6 +54,13 @@
     </widget>
    </item>
    <item row="2" column="1">
+    <widget class="QPushButton" name="chk_standing_doggystyle">
+     <property name="checkable"><bool>true</bool></property>
+     <property name="text"><string>standing doggystyle</string></property>
+     <property name="tags" stdset="0"><string>standing doggystyle</string></property>
+    </widget>
+   </item>
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_top_down_bottom_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>top-down bottom-up</string></property>

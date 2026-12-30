@@ -153,17 +153,20 @@ void teEditorListPageDelegate::updateEditorGeometry(QWidget *editor, const QStyl
 void teEditorListPageDelegate::paint(QPainter *painter, const QStyleOptionViewItem &option, const QModelIndex &index) const {
     painter->save();
     const QString editorName = index.data(Qt::DisplayRole).toString();
-    // Rows are rounded yellow cards: 2 px border, bold 13 pt label. Selection
-    // keeps the tag-list green as the state cue.
+    // Rows are rounded green cards (moderately dark green, not bold) with a
+    // translucent green fill while selected.
     const bool selected=option.state&QStyle::State_Selected;
     const bool hovered=option.state&QStyle::State_MouseOver;
     QColor borderColor;
+    QColor fillColor;
     QColor textColor;
     if(selected){
-        borderColor=QColor(0x00,0xd9,0x6d);
-        textColor=QColor(0x00,0xd9,0x6d);
+        borderColor=hovered?QColor(112,208,162):QColor(94,192,146);
+        fillColor=hovered?QColor(86,196,143,104):QColor(86,196,143,72);
+        textColor=QColor(226,248,236);
     }else{
-        borderColor=hovered?QColor(0xff,0xe0,0x66):QColor(0xff,0xd4,0x3b);
+        borderColor=hovered?QColor(94,186,142):QColor(63,158,110);
+        fillColor=hovered?QColor(86,196,143,36):QColor(0,0,0,0);
         textColor=QColor(Qt::white);
     }
     const QRect rect = option.rect;
@@ -172,12 +175,17 @@ void teEditorListPageDelegate::paint(QPainter *painter, const QStyleOptionViewIt
     painter->setBrush(QColor(0,0,0));
     painter->drawRect(rect);
 
+    const QRectF card = QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0);
+    if(fillColor.alpha()>0){
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(fillColor);
+        painter->drawRoundedRect(card, 5.0, 5.0);
+    }
     painter->setPen(QPen(borderColor, 2));
     painter->setBrush(Qt::NoBrush);
-    painter->drawRoundedRect(QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0), 5.0, 5.0);
+    painter->drawRoundedRect(card, 5.0, 5.0);
 
     QFont font(appFontFamily(), 13);
-    font.setBold(true);
     painter->setFont(font);
     painter->setPen(textColor);
     painter->drawText(rect.adjusted(8, 0, -4, 0), Qt::AlignVCenter | Qt::AlignLeft, editorName);

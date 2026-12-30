@@ -23,40 +23,45 @@ QSize previewSize(const QSize& original, int refered_pixels)
 /// Decodes a down-scaled preview of `path`.
 QImage decodeThumbnail(const QString& path, int refered_pixels)
 {
+    // Decode at full size, then shrink with nearest-neighbor: the picture list
+    // thumbnails are deliberately crisp pixel blocks (not smoothed like the
+    // dedup comparison views). QImageReader's own scaled read applies smooth
+    // filtering in several plugins, so it is not used here.
     QImageReader reader(path);
     imageio::configureReader(reader, path);
     reader.setAutoTransform(true);
 
-    const QSize target = previewSize(reader.size(), refered_pixels);
-    if (target.isValid())
-        reader.setScaledSize(target);
-
     QImage image = reader.read();
-    if (!image.isNull())
-        return image;
-
-    // Fallback: some plugins report a bogus size() (or cannot do a scaled read)
-    // and fail the first attempt. Read unscaled and scale here instead.
-    QImageReader retry(path);
-    imageio::configureReader(retry, path);
-    retry.setAutoTransform(true);
-    image = retry.read();
-    if (image.isNull())
-        return image;
+    if (image.isNull()) {
+        // Some plugins report a bogus size() or fail the first attempt.
+        QImageReader retry(path);
+        imageio::configureReader(retry, path);
+        retry.setAutoTransform(true);
+        image = retry.read();
+        if (image.isNull())
+            return image;
+    }
     const QSize scaled = previewSize(image.size(), refered_pixels);
     if (scaled.isValid() && (scaled.width() < image.width() || scaled.height() < image.height()))
-        image = image.scaled(scaled, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+        image = image.scaled(scaled, Qt::KeepAspectRatio, Qt::FastTransformation);
     return image;
 }
 
 }
 
-tePictureFile::tePictureFile(const tePath& input_filepath, int r)
-    : filepath(input_filepath), refered_pixels(r*r)
+tePictureFile::tePictureFile(const tePath& input_filepath, int r, bool textOnly)
+    : filepath(input_filepath), refered_pixels(r*r), m_textOnly(textOnly)
 {
     image_slot = std::make_shared<ImageSlot>();
     load_token = std::make_shared<LoadToken>();
     load_token->slot = image_slot;
+
+    if (m_textOnly) {
+        // A dropped caption file is its own item: no image, no thumbnail decode.
+        if (readCaptionFile(filepath.qstring) == -2)
+            telog("Could not open text file");
+        return;
+    }
 
     const int ret = openpath();
     if (ret == -1) {
@@ -82,23 +87,14 @@ void tePictureFile::cancelLoading()
 
 QString tePictureFile::tagFilePath() const
 {
+    if (m_textOnly)
+        return filepath.qstring;                // the text file is the item itself
     const QFileInfo info(filepath.qstring);
     return info.absolutePath() + QLatin1Char('/') + info.completeBaseName() + QStringLiteral(".txt");
 }
 
-int tePictureFile::openpath(std::string tagfile_extension)
+int tePictureFile::readCaptionFile(const QString& tagfilePath)
 {
-    const QFileInfo fileInfo(filepath.qstring);
-    if (!fileInfo.exists()) {
-        telog(QString("Couldn't test the existence of file %1").arg(filepath.qstring));
-        return -1;
-    }
-
-    startLoadPicture();
-
-    const QString tagfilePath = fileInfo.absolutePath() + QLatin1Char('/')
-                                + fileInfo.completeBaseName() + QString::fromStdString(tagfile_extension);
-
     QFile txtfile(tagfilePath);
     if (!txtfile.exists()) {
         // A missing caption file is perfectly normal for a fresh dataset.
@@ -128,8 +124,33 @@ int tePictureFile::openpath(std::string tagfile_extension)
     return 0;
 }
 
+int tePictureFile::openpath(std::string tagfile_extension)
+{
+    if (m_textOnly) {
+        if (!QFileInfo::exists(filepath.qstring)) {
+            telog(QString("Couldn't test the existence of file %1").arg(filepath.qstring));
+            return -1;
+        }
+        return readCaptionFile(filepath.qstring);
+    }
+
+    const QFileInfo fileInfo(filepath.qstring);
+    if (!fileInfo.exists()) {
+        telog(QString("Couldn't test the existence of file %1").arg(filepath.qstring));
+        return -1;
+    }
+
+    startLoadPicture();
+
+    const QString tagfilePath = fileInfo.absolutePath() + QLatin1Char('/')
+                                + fileInfo.completeBaseName() + QString::fromStdString(tagfile_extension);
+    return readCaptionFile(tagfilePath);
+}
+
 void tePictureFile::startLoadPicture()
 {
+    if (m_textOnly)
+        return;
     auto token = load_token;
     // `file` is captured by value: the outer lambda must not capture `this`,
     // because it may run after this tePictureFile is gone.
@@ -194,7 +215,10 @@ void tePictureFile::save()
     // user's back (it may have been removed on purpose, e.g. in Explorer):
     // warn in the log window instead of writing a new file there.
     const QString captionPath = tagFilePath();
-    if (!QFileInfo::exists(captionPath)) {
+    // A caption file of an image that is no longer on disk is not re-created
+    // behind the user's back (it may have been removed on purpose, e.g. in
+    // Explorer). A dropped text item is its own file, so saving writes it.
+    if (!m_textOnly && !QFileInfo::exists(captionPath)) {
         tewarn(QStringLiteral("[tePictureFile::save] caption file no longer exists, not recreated: %1")
                    .arg(captionPath));
         return;

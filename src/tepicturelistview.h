@@ -106,6 +106,12 @@ public:
     void mouseMoveEvent(QMouseEvent* event) override;
     void leaveEvent(QEvent* event) override;
     void wheelEvent(QWheelEvent* event) override;
+    /// Accepts dropped image files and .txt caption files (multiple items at
+    /// once): an image scans its directory for a same-name .txt; a .txt becomes
+    /// a text-only item with no thumbnail.
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dragMoveEvent(QDragMoveEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
 
     /// DS-05's "auto paste" check box; the host persists it.
     void setDatasetAutoPaste(bool on) { m_datasetAutoPaste = on; }

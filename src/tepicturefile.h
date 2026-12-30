@@ -69,8 +69,11 @@ public:
     int refered_pixels;
     teTagList taglist;
 
-    explicit tePictureFile(const tePath& input_filepath,int r=80);
+    explicit tePictureFile(const tePath& input_filepath,int r=80,bool textOnly=false);
     ~tePictureFile();
+
+    /// True for a dropped caption file: the item is the .txt itself and has no thumbnail.
+    bool isTextItem() const { return m_textOnly; }
 
     /// Reads the caption file and kicks off the asynchronous thumbnail decode.
     int openpath(std::string tagfile_extension=std::string(".txt"));
@@ -102,12 +105,15 @@ public:
     void save();
 
 private:
+    /// Reads tags from `tagfilePath` into taglist; -1 missing, -2 unreadable.
+    int readCaptionFile(const QString& tagfilePath);
     struct LoadToken{
         std::atomic<bool> alive{true};
         std::shared_ptr<ImageSlot> slot;
     };
     std::shared_ptr<ImageSlot> image_slot;
     std::shared_ptr<LoadToken> load_token;
+    bool m_textOnly = false;
 };
 
 #endif // TEPICTUREFILE_H

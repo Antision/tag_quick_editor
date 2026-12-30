@@ -94,6 +94,12 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
     auto* deleteShortcut=new QShortcut(QKeySequence::Delete,ui->table);
     deleteShortcut->setContext(Qt::WidgetShortcut);
     connect(deleteShortcut,&QShortcut::activated,this,&SettingsDialog::removeSelection);
+    // Ctrl+W: same as the "+" button, add a new decoration row (the tag list's
+    // add shortcut). WindowShortcut so it also works after addItem() moved the
+    // focus into the tag editor field; this dialog has no inline cell editor.
+    auto* addShortcut=new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W),this);
+    addShortcut->setContext(Qt::WindowShortcut);
+    connect(addShortcut,&QShortcut::activated,this,&SettingsDialog::addItem);
 
     m_items=tagDecorations;
     int seedRow=0;

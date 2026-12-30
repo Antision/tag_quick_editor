@@ -648,34 +648,37 @@ void teTagListDelegate::paint(QPainter *painter, const QStyleOptionViewItem &opt
         return;
 
     painter->save();
+    painter->setRenderHint(QPainter::Antialiasing, true);
+    const bool selected = option.state & QStyle::State_Selected;
+    const bool hovered = option.state & QStyle::State_MouseOver;
+    // Cyan, kept moderately dark: a dashed rounded frame with a translucent
+    // cyan fill while selected (the row shape and count stay readable).
     QColor borderColor;
     QColor bgColor;
-    if (option.state & QStyle::State_Selected) {
-        if (option.state & QStyle::State_MouseOver) {
-            bgColor = QColor(21, 63, 34);
-            borderColor = QColor(76, 230, 56);
-        } else {
-            bgColor = QColor(16, 43, 24);
-            borderColor = QColor(61, 194, 43);
-        }
+    if (selected) {
+        bgColor = hovered ? QColor(86, 178, 184, 104) : QColor(86, 178, 184, 72);
+        borderColor = hovered ? QColor(120, 204, 210) : QColor(98, 184, 190);
     } else {
-        bgColor = QColor(0, 0, 0);
-        if (option.state & QStyle::State_MouseOver) {
-            borderColor = QColor(132, 207, 205);
-        } else {
-            borderColor = QColor(41, 122, 122);
-        }
+        bgColor = QColor(0, 0, 0, 0);
+        borderColor = hovered ? QColor(92, 176, 182) : QColor(58, 140, 146);
     }
     const QRect rect = option.rect;
+    const QRectF cell = QRectF(rect).adjusted(2.0, 2.0, -2.0, -2.0);
     painter->setPen(Qt::NoPen);
-    painter->setBrush(bgColor);
+    painter->setBrush(QColor(0, 0, 0));
     painter->drawRect(rect);
+    if (bgColor.alpha() > 0) {
+        painter->setPen(Qt::NoPen);
+        painter->setBrush(bgColor);
+        painter->drawRoundedRect(cell, 5.0, 5.0);
+    }
+    QPen borderPen(borderColor, 1);
+    borderPen.setStyle(Qt::DashLine);
+    painter->setPen(borderPen);
+    painter->setBrush(Qt::NoBrush);
+    painter->drawRoundedRect(cell, 5.0, 5.0);
 
-    painter->setPen(QPen(borderColor, 1));
-    painter->drawRect(rect.adjusted(1, 1, -1, -1));
-
-    painter->setPen(option.state & QStyle::State_Selected
-                        ? QColor(0, 217, 109) : QColor(178, 136, 255));
+    painter->setPen(selected ? QColor(0, 217, 109) : QColor(178, 136, 255));
     if(!tag->text.isEmpty()){
         // The inline editor is a child widget drawn on top of this cell, so the
         // text is painted unconditionally. Skipping it while editing made the
