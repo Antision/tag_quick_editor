@@ -45,35 +45,35 @@
      <property name="tags" stdset="0"><string>from below</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_from_behind">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>from behind</string></property>
      <property name="tags" stdset="0"><string>from behind</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_mtu_virus">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>mtu virus</string></property>
      <property name="tags" stdset="0"><string>mtu virus</string></property>
     </widget>
    </item>
-   <item row="8" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_foreshortening">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>foreshortening</string></property>
      <property name="tags" stdset="0"><string>foreshortening</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_pantyshot">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>pantyshot</string></property>
      <property name="tags" stdset="0"><string>pantyshot</string></property>
     </widget>
    </item>
-   <item row="9" column="0">
+   <item row="4" column="1">
     <widget class="QPushButton" name="chk_dutch_angle">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>dutch angle</string></property>

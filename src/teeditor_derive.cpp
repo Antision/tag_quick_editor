@@ -585,133 +585,97 @@ public:
         m_timer.setInterval(120);
         connect(&m_timer,&QTimer::timeout,this,[this]{ poll(); });
         m_timer.start();
+        // The hold-drag follows the pointer wherever it goes: the preview is a
+        // separate window and the tag can lose the pointer on the way to an
+        // entry, so the gesture is driven from the application's mouse events
+        // instead of events delivered to the tag alone.
+        qApp->installEventFilter(this);
+    }
+    ~ClothesHoverPreview() override {
+        // The menu buttons are siblings that may already be gone; just stop
+        // watching. Closing the page tears their menus down with it.
+        m_timer.stop();
+        if(qApp)
+            qApp->removeEventFilter(this);
     }
 protected:
     bool eventFilter(QObject* watched,QEvent* event) override{
-        auto* widget=qobject_cast<QWidget*>(watched);
-        if(!widget||!m_anchor
-           ||(widget!=m_anchor&&!m_anchor->isAncestorOf(widget)))
-            return QObject::eventFilter(watched,event);
+        Q_UNUSED(watched);
         switch(event->type()){
         case QEvent::MouseButtonPress: {
             auto* mouse=static_cast<QMouseEvent*>(event);
             const QPoint global=mouse->globalPosition().toPoint();
-            if(mouse->button()==Qt::LeftButton&&m_anchor){
-                if(mouse->modifiers()!=Qt::NoModifier||m_dragging)
-                    break;
-                // Hover preview is on screen: a left press begins the normal
-                // SecondaryButton gesture. It is not consumed yet so a plain
-                // click (select, double-click edit) still reaches the list; the
-                // drag starts on the first move past the drag distance.
-                if(m_shown&&!m_leftPending){
-                    m_leftPending=true;
-                    m_leftPressPos=global;
-                    return false;
+            if(mouse->button()==Qt::RightButton){
+                if(m_dragging&&m_pinned){
+                    // Holding left + right click: the same thing a right click
+                    // does while dragging a normal SecondaryButton - expand a
+                    // launcher or toggle the entry under the pointer. Consumed
+                    // so the tag's context menu never opens during the hold.
+                    m_pinned->rightPressMenuAt(global);
+                    return true;
                 }
-                break;
+                if(m_shown||(m_pinned&&m_pinned->menu())){
+                    // Right click belongs to the tag's own context menu now: the
+                    // hover preview is gone before it opens and stays away while
+                    // the pointer rests on this tag.
+                    suppress();
+                    dismiss();
+                }
+                return false;
             }
-            if(mouse->button()==Qt::RightButton&&m_dragging&&m_pinned){
-                // Hold left, then right click expands the launcher (or activates
-                // an entry), the same two-button gesture a SecondaryButton has.
-                // A launcher leaves the left drag alive so its child leaf can
-                // still be chosen by releasing the left button; a leaf/blank
-                // right click ends the gesture without a second pick.
-                const bool launcher=m_pinned->openMenuEntryHasSubmenuAt(global);
-                m_pinned->clickOpenMenuAt(global);
-                m_rightUsed=!launcher;
-                return true;
+            if(mouse->button()!=Qt::LeftButton)
+                break;
+            // A gesture whose menu was picked/closed elsewhere must not swallow
+            // the next press.
+            if(m_dragging&&!menuShown())
+                endGesture();
+            if(m_dragging)
+                break;
+            if(mouse->modifiers()!=Qt::NoModifier)
+                break;
+            if(m_shown&&m_anchor&&anchorContains(global)){
+                SecondaryButton* button=m_shown;
+                m_shown=nullptr;
+                // Solid from the press on, exactly like holding a SecondaryButton:
+                // the menu must not stay translucent while the button is down.
+                button->makeMenuInteractive();
+                m_pinned=button;
+                m_dragging=true;
+                button->setMenuHoverAt(global);
+                return false;               // the tag list still gets the press
             }
             break;
         }
-        case QEvent::MouseButtonDblClick:
-            // A double click is an edit, not a menu gesture.
-            if(m_leftPending){
-                m_leftPending=false;
-                return false;
-            }
-            break;
         case QEvent::MouseMove: {
-            auto* mouse=static_cast<QMouseEvent*>(event);
-            const QPoint global=mouse->globalPosition().toPoint();
-            if(m_leftPending&&m_shown&&(mouse->buttons()&Qt::LeftButton)){
-                if((global-m_leftPressPos).manhattanLength()<QApplication::startDragDistance())
-                    return false;
-                m_leftPending=false;
-                m_pinned=m_shown;
-                m_shown=nullptr;
-                m_dragging=true;
-                m_rightUsed=false;
-                if(m_pinned){
-                    m_pinned->pinShownMenu();   // solid + interactive, like holding the button
-                    if(m_pinned->menu())
-                        m_pinned->menu()->setHoverIndex(m_pinned->menu()->itemAt(global));
-                }
-                if(m_anchor)
-                    m_anchor->grabMouse();
-                return true;
-            }
-            if(m_dragging&&m_pinned){
-                if(m_pinned->menu())
-                    m_pinned->menu()->setHoverIndex(m_pinned->menu()->itemAt(global));
-                return true;
-            }
-            break;
+            if(!m_dragging||!m_pinned)
+                break;
+            if(auto* mouse=static_cast<QMouseEvent*>(event))
+                m_pinned->setMenuHoverAt(mouse->globalPosition().toPoint());
+            return false;
         }
         case QEvent::MouseButtonRelease: {
             auto* mouse=static_cast<QMouseEvent*>(event);
+            if(mouse->button()==Qt::RightButton){
+                if(m_dragging)
+                    return true;            // consumed by the hold gesture
+                break;
+            }
+            if(mouse->button()!=Qt::LeftButton||!m_dragging||!m_pinned)
+                break;
             const QPoint global=mouse->globalPosition().toPoint();
-            if(mouse->button()==Qt::LeftButton){
-                if(m_leftPending){
-                    m_leftPending=false;
-                    if(m_shown){
-                        // A plain left click on the tag solidifies the preview.
-                        m_shown->pinShownMenu();
-                        m_shown=nullptr;
-                        dropAnchor();
-                        return true;
-                    }
-                    return false;
-                }
-                if(m_dragging){
-                    m_dragging=false;
-                    SecondaryButton* pinned=m_pinned;
-                    m_pinned=nullptr;
-                    if(m_anchor)
-                        m_anchor->releaseMouse();
-                    const bool rightUsed=m_rightUsed;
-                    m_rightUsed=false;
-                    if(pinned){
-                        if(pinned->menu())
-                            pinned->menu()->setHoverIndex(-1);
-                        // Releasing on a leaf picks it. A right click during the
-                        // drag, or a release on a launcher/blank, leaves the
-                        // already-pinned menu up for the user.
-                        if(!rightUsed)
-                            pinned->activateOpenMenuLeafAt(global,false);
-                    }
-                    dropAnchor();
-                    return true;
-                }
-            }
-            if(mouse->button()==Qt::RightButton&&m_dragging)
-                return true;
-            break;
+            SecondaryButton* pinned=m_pinned;
+            const bool picked=pinned->releaseMenuLeafAt(global);
+            // Releasing on a launcher/blank/outside leaves the menu up (pinned)
+            // for normal use; a picked leaf has already closed it.
+            if(!picked&&menuShown())
+                pinned->pinShownMenu();
+            endGesture();
+            return false;
         }
-        case QEvent::Leave:
-        case QEvent::Hide:
-            // Only the anchor leaving/hiding ends the hover; a word child can
-            // hide while the tag itself stays under the pointer (reload/editor).
-            if(watched==m_anchor){
-                if(m_dragging||event->type()==QEvent::Hide)
-                    dismiss();
-                else if(!m_leftPending)
-                    dismiss();
-            }
-            break;
         default:
             break;
         }
-        return QObject::eventFilter(watched,event);
+        return false;
     }
 private:
     /// The menu button that stands for `under`'s tag, and the tag widget itself.
@@ -742,30 +706,33 @@ private:
                 return list;
         return nullptr;
     }
-    void watchWidget(QObject* object){
-        if(!object||m_watched.contains(object))
-            return;
-        object->installEventFilter(this);
-        m_watched.append(object);
+    bool anchorContains(const QPoint& global) const{
+        return m_anchor&&m_anchor->rect().contains(m_anchor->mapFromGlobal(global));
     }
-    void refreshWatched(){
-        if(!m_anchor)
-            return;
-        watchWidget(m_anchor);
-        for(QObject* child:m_anchor->children())
-            if(qobject_cast<teWordWidgetBase*>(child))
-                watchWidget(child);
+    bool menuShown() const{
+        return m_pinned&&m_pinned->menu()&&m_pinned->menu()->isVisible();
+    }
+    /// Right click on the hovered tag: keep the preview away while the pointer
+    /// stays on that tag (the context menu is the only menu allowed here).
+    void suppress(){
+        if(m_anchor){
+            m_suppressRect=QRect(m_anchor->mapToGlobal(QPoint(0,0)),m_anchor->size());
+            m_suppressed=true;
+        }
+    }
+    void endGesture(){
+        if(m_pinned)
+            m_pinned->setMenuHoverAt(QPoint(-100000,-100000));
+        m_pinned=nullptr;
+        m_dragging=false;
+        dropAnchor();
     }
     void dismiss(){
-        m_leftPending=false;
-        m_rightUsed=false;
-        if(m_dragging&&m_anchor){
-            m_dragging=false;
-            m_anchor->releaseMouse();
-        }
-        if(m_pinned){
-            m_pinned->dismissMenu();
+        if(m_dragging){
+            if(m_pinned)
+                m_pinned->dismissMenu();
             m_pinned=nullptr;
+            m_dragging=false;
         }
         if(m_shown&&m_shown->previewVisible())
             m_shown->dismissMenu();
@@ -773,44 +740,65 @@ private:
         dropAnchor();
     }
     void dropAnchor(){
-        for(QPointer<QObject>& object:m_watched)
-            if(object)
-                object->removeEventFilter(this);
-        m_watched.clear();
         m_anchor=nullptr;
         m_anchorShown=false;
+    }
+    void showAt(SecondaryButton* button,teTagWidgetBase* tagWidget){
+        m_anchor=tagWidget;
+        m_anchorShown=true;
+        m_shown=button;
+        button->showPreviewAt(QRect(tagWidget->mapToGlobal(QPoint(0,0)),tagWidget->size()),
+                              tagWidget->core);
     }
     void poll(){
         if(!m_page->isVisible()){
             dismiss();
             return;
         }
-        if((m_leftPending||m_dragging)&&!m_anchor)
-            dismiss();
-        if(m_leftPending||m_dragging)
+        // While holding there is no hover tracking: the gesture is driven by
+        // the mouse events, and a menu picked/closed by the button ends it.
+        if(m_dragging){
+            if(!menuShown())
+                endGesture();
             return;
+        }
+        if(m_suppressed&&!m_suppressRect.contains(QCursor::pos()))
+            m_suppressed=false;
+        if(m_shown&&!m_shown->previewVisible())
+            m_shown=nullptr;
+        if(QApplication::activePopupWidget()||QGuiApplication::mouseButtons()!=Qt::NoButton){
+            if(m_shown)
+                dismiss();
+            return;
+        }
+        if(m_suppressed){
+            if(m_shown)
+                dismiss();
+            return;
+        }
         const QPoint global = QCursor::pos();
         if(!m_page->rect().contains(m_page->mapFromGlobal(global))){
             dismiss();
             return;
         }
-        if(m_shown&&!m_shown->previewVisible())
-            m_shown=nullptr;                    // pinned/closed: it is the user's now
         SecondaryButton* button = nullptr;
         teTagWidgetBase* tagWidget = nullptr;
-        if(!resolve(QApplication::widgetAt(global),button,tagWidget))
+        if(!resolve(QApplication::widgetAt(global),button,tagWidget)){
+            // The pointer left every tag (a popup, another control): the hover
+            // preview belongs to the tag it was opened on.
+            if(m_shown||m_anchor)
+                dismiss();
             return;
+        }
         teTagListWidgetBase* owner = listOf(tagWidget);
         const bool selected = owner && owner->isSelected(tagWidget);
         if(tagWidget==m_anchor){
-            refreshWatched();
-            if(!m_anchorShown&&selected&&button&&!m_pinned
-               &&!(button->menu()&&!button->previewVisible())){
-                m_anchorShown=true;
-                m_shown=button;
-                button->showPreviewAt(QRect(tagWidget->mapToGlobal(QPoint(0,0)),tagWidget->size()),
-                                      tagWidget->core);
+            if(!selected||!button||(button->menu()&&!button->previewVisible())){
+                dismiss();
+                return;
             }
+            if(!m_anchorShown||m_shown!=button)
+                showAt(button,tagWidget);
             return;
         }
         if(!button){
@@ -818,30 +806,21 @@ private:
             return;
         }
         dismiss();
-        if(!selected||(button->menu()&&!button->previewVisible())){
-            dropAnchor();
+        if(!selected||(button->menu()&&!button->previewVisible()))
             return;
-        }
-        m_anchor=tagWidget;
-        refreshWatched();
-        m_anchorShown=true;
-        m_shown=button;
-        button->showPreviewAt(QRect(tagWidget->mapToGlobal(QPoint(0,0)),tagWidget->size()),
-                              tagWidget->core);
+        showAt(button,tagWidget);
     }
     QWidget* m_page;
     QVector<SecondaryButton*> m_buttons;
     QTimer m_timer;
     SecondaryButton* m_shown = nullptr;
-    /// The menu pinned by the left drag (kept while the drag is running).
+    /// The menu held open by the left-drag gesture.
     SecondaryButton* m_pinned = nullptr;
     QPointer<teTagWidgetBase> m_anchor;
-    QList<QPointer<QObject>> m_watched;
-    QPoint m_leftPressPos;
+    QRect m_suppressRect;
     bool m_anchorShown = false;
-    bool m_leftPending = false;
     bool m_dragging = false;
-    bool m_rightUsed = false;
+    bool m_suppressed = false;
 };
 
 constexpr clothesAreaLayout kClothesAreaLayout[] = {

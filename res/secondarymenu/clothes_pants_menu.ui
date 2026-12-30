@@ -44,7 +44,7 @@
      <property name="group" stdset="0"><string>pants</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_sweatpants">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👖 sweatpants</string></property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>pants</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_lowleg_pants">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👖 lowleg pants</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>pants</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_bell_bottoms">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🔔 bell-bottoms</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>pants</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_detached_pants">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🦵 detached pants</string></property>

@@ -673,38 +673,12 @@ void WikiStore::pruneMissingImages()
 {
     if(!m_loaded)
         load();
-    if(wikiSettings.cacheMode!=WikiCacheMode::Disk)
-        return;                     // nothing is stored on disk to be missing
-    bool changed=false;
-    auto prune=[this,&changed](QHash<QString,WikiRecord>& records){
-        for(auto it=records.begin();it!=records.end();++it){
-            WikiRecord& record=it.value();
-            bool recordChanged=false;
-            for(int i=record.images.size()-1;i>=0;--i){
-                const WikiImageRef& ref=record.images.at(i);
-                if(ref.token.isEmpty())
-                    continue;
-                if(QFileInfo::exists(imagePath(ref.token)))
-                    continue;
-                // The local thumbnail file is gone; drop the reference so the
-                // next fetch of the page/post downloads the image again.
-                record.images.removeAt(i);
-                m_memoryImages.remove(ref.token);
-                recordChanged=true;
-                changed=true;
-            }
-            if(recordChanged){
-                // The cached HTML still points at the dropped tokens; with the
-                // references gone the page has to be fetched again next time.
-                record.pageHtml.clear();
-                telog(QStringLiteral("[wiki] local thumbnail missing: %1 needs a refetch").arg(it.key()));
-            }
-        }
-    };
-    prune(m_records);
-    prune(m_posts);
-    if(changed)
-        save();
+    // A missing thumbnail is not a reason to discard the cached page. The text,
+    // links and aliases stay valid offline, and makePage() keeps every image
+    // ref's URL in tokenUrls so loadMissingImages() can re-download only the
+    // missing files when the page is shown. Clearing pageHtml (and dropping the
+    // refs) here made a single failed thumbnail download force a full wiki
+    // re-crawl on the next Ctrl+F (observed with "belly", 2026-12-30).
 }
 
 void WikiStore::clearMemoryCache()

@@ -127,6 +127,21 @@ inline QString countedNoun(const QString& text)
     return noun;
 }
 
+/// Depth of a tag list being read in (teEditorList::readList).
+///
+/// Merges done while a picture is read are normalisation, not a step the user
+/// can undo, so they must not leave `mergeSuppressed` on the surviving tags:
+/// that mark belongs to automatic merges of a user gesture (undo has to stick).
+/// A loaded tag that stays marked would refuse to auto-merge with another
+/// loaded tag later, even after the picture was edited into a mergeable state.
+extern int loadedListNormalisationDepth;
+struct LoadedListNormalisationGuard{
+    LoadedListNormalisationGuard(){ ++loadedListNormalisationDepth; }
+    ~LoadedListNormalisationGuard(){ --loadedListNormalisationDepth; }
+    LoadedListNormalisationGuard(const LoadedListNormalisationGuard&)=delete;
+    LoadedListNormalisationGuard& operator=(const LoadedListNormalisationGuard&)=delete;
+};
+
 /**
  * @brief What every editor control has in common: tags it claimed, and nothing
  *        else.

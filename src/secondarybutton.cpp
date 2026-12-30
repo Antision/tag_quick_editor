@@ -211,6 +211,7 @@ void SecondaryButton::showPreviewAt(const QRect& anchor, std::shared_ptr<teTag> 
     m_anchorTag = std::move(tag);
     menu->setPreview(true);
     menu->showAt(anchor);
+    m_previewAnchorRect = anchor;
     m_mode = Mode::Preview;
     qApp->installEventFilter(this);
     syncMenuSelection();
@@ -221,6 +222,118 @@ void SecondaryButton::pinShownMenu()
     if (m_mode != Mode::Preview)
         return;
     pinActive();
+}
+
+void SecondaryButton::makeMenuInteractive()
+{
+    if (!m_active)
+        return;
+    m_hoverRightUsedMenu = nullptr;
+    m_active->setPreview(false);
+    for (SecondaryMenu* child : m_children)
+        if (child)
+            child->setPreview(false);
+}
+
+void SecondaryButton::setMenuHoverAt(const QPoint& globalPos)
+{
+    bool hit = false;
+    const auto apply = [&](SecondaryMenu* menu) {
+        if (!menu || !menu->isVisible())
+            return;
+        if (!hit && menu->frameGeometry().contains(globalPos)) {
+            hit = true;
+            menu->setHoverIndex(menu->itemAt(globalPos));
+        } else {
+            menu->setHoverIndex(-1);
+        }
+    };
+    // Deepest level first: the topmost window wins the pointer.
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        apply(m_children[i]);
+    apply(m_active);
+}
+
+bool SecondaryButton::rightPressMenuAt(const QPoint& globalPos)
+{
+    if (!m_active)
+        return false;
+    m_hoverRightUsedMenu = nullptr;
+    const auto pressLevel = [&](SecondaryMenu* menu) -> bool {
+        if (!menu || !menu->isVisible() || !menu->frameGeometry().contains(globalPos))
+            return false;
+        m_hoverRightUsedMenu = menu;
+        const int index = menu->itemAt(globalPos);
+        if (index < 0) {
+            // Blank part of this level: put the level below it away.
+            if (childOf(menu))
+                dropChildrenOf(menu);
+            return true;
+        }
+        const QString id = menu->itemId(index);
+        const Action* action = menu->action(id);
+        if (!action)
+            return true;
+        if (!action->submenuPath.isEmpty()) {
+            // Expand the level below (and put it away on a second right click),
+            // never rewriting the anchored tag to the launcher's own spelling.
+            toggleSubmenuFor(*action, menu);
+            makeMenuInteractive();
+            m_hoverRightUsedMenu = menu;
+            syncMenuSelection();
+            return true;
+        }
+        // A plain entry is toggled while holding: the menu stays up. The left
+        // release under this same level is not a second pick - the right click
+        // already did it (see releaseMenuLeafAt).
+        activateAction(*action, menu != m_active, true, menu);
+        syncMenuSelection();
+        return true;
+    };
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        if (pressLevel(m_children[i]))
+            return true;
+    if (pressLevel(m_active))
+        return true;
+    // Right click outside every level while holding: put an expanded submenu
+    // away, like the normal button drag does on a blank right press.
+    m_hoverRightUsedMenu = m_active;
+    if (childOf(m_active))
+        dropChildrenOf(m_active);
+    return true;
+}
+
+bool SecondaryButton::releaseMenuLeafAt(const QPoint& globalPos)
+{
+    if (!m_active)
+        return false;
+    SecondaryMenu* rightUsed = m_hoverRightUsedMenu;
+    m_hoverRightUsedMenu = nullptr;
+    const auto releaseLeaf = [&](SecondaryMenu* menu) -> bool {
+        if (!menu || !menu->isVisible() || !menu->frameGeometry().contains(globalPos))
+            return false;
+        const int index = menu->itemAt(globalPos);
+        if (index < 0)
+            return false;
+        if (menu == rightUsed) {
+            // A right click already worked in this level: letting go here is not
+            // a pick. Keep the menu up for the user to continue with.
+            return false;
+        }
+        const Action* action = menu->action(menu->itemId(index));
+        if (!action || !action->submenuPath.isEmpty())
+            return false;
+        // Only a real entry counts - the frame/scroll bar is not a pick.
+        if (!qobject_cast<QAbstractButton*>(menu->childAt(menu->mapFromGlobal(globalPos))))
+            return false;
+        activateAction(*action, menu != m_active, false, menu);
+        syncMenuSelection();
+        return true;
+    };
+    for (int i = m_children.size() - 1; i >= 0; --i)
+        if (releaseLeaf(m_children[i]))
+            return true;
+    return releaseLeaf(m_active);
 }
 
 void SecondaryButton::setPaletteMode(bool on)
@@ -685,6 +798,8 @@ void SecondaryButton::hideMenu()
     // The menu is gone: so is the tag it was editing. A later press must not
     // rewrite a tag the user has long left.
     m_anchorTag.reset();
+    m_previewAnchorRect = QRect();
+    m_hoverRightUsedMenu = nullptr;
 }
 
 const SecondaryButton::Action* SecondaryButton::findAction(const QString& id,
@@ -1710,22 +1825,19 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
     // it has to start the same interaction a press on the button would.
     if (!m_dragging && m_active && m_mode == Mode::Preview
         && m_active->frameGeometry().contains(global)) {
-        // SC-05: a right press switches to the second menu even when it lands on
-        // the first one's preview - the preview is what the cursor happened to
-        // hover, not what was asked for.
-        if (right && !m_rightMenuPath.isEmpty() && m_active != m_rightMenu) {
+        if (right) {
+            // Right click never starts a secondary-menu gesture any more: it is
+            // the captured tags' context menu (on release). Drop the hover
+            // preview that happened to cover the button first.
+            hideMenu();
+            m_rightPressPending = true;
+            m_rightPressPos = global;
             QPushButton::mousePressEvent(event);
-            if (openPreview(true)) {
-                m_dragging = true;
-                m_dragLeftHeld = false;
-                m_rightUsedMenu = nullptr;         // opened by the right button alone
-                m_active->setPreview(false);
-            }
             event->accept();
             return;
         }
         m_dragging = true;
-        m_dragLeftHeld = !right;
+        m_dragLeftHeld = true;
         m_rightUsedMenu = nullptr;
         m_rightClickUsed = false;
         m_rightPressedId.clear();
@@ -1735,8 +1847,6 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
         // it stays a translucent click-through preview while the entries are
         // being highlighted and picked.
         m_active->setPreview(false);
-        if (right)
-            handleMenuPress(global, true);
         event->accept();
         return;
     }
@@ -1758,23 +1868,17 @@ void SecondaryButton::mousePressEvent(QMouseEvent* event)
     m_rightPressedId.clear();
     QPushButton::mousePressEvent(event);    // keeps the :pressed look while dragging
     if (right) {
-        // Right press always works the secondary menu: the second menu when the
-        // button declares one (SC-05), otherwise the ordinary menu. Releasing on
-        // the button locks (pins) it; releasing on an entry triggers that entry.
-        // The old captured-tag context menu is deliberately gone: right-clicking
-        // an add-widget / editor secondary button must not pop up an unrelated
-        // tag-list-style edit menu instead of locking its own menu.
-        if (openPreview(!m_rightMenuPath.isEmpty())) {
-            m_dragging = true;
-            m_dragLeftHeld = false;
-            m_rightUsedMenu = nullptr;
-            if (m_active)
-                m_active->setPreview(false);
-        }
+        // A right press is never a secondary-menu gesture: it is the captured
+        // tags' context menu (a release without moving shows it) and the hover
+        // preview, if any, goes away.
+        if (m_mode == Mode::Preview)
+            hideMenu();
+        m_rightPressPending = true;
+        m_rightPressPos = global;
         event->accept();
         return;
     }
-    // SC-05: a left press opens the menu (the right menu on the way back).
+    // A left press opens the menu (the right menu on the way back).
     if (openPreview(false)) {
         m_dragging = true;
         m_dragLeftHeld = left;
@@ -2061,19 +2165,11 @@ void SecondaryButton::showCapturedTagMenu()
 void SecondaryButton::mouseMoveEvent(QMouseEvent* event)
 {
     if (m_rightPressPending && (event->buttons() & Qt::RightButton)) {
-        // The press turned into a drag: that is the "show me the menu" gesture.
+        // A right drag is not a secondary-menu gesture: only a right click (press
+        // and release without moving) opens the captured tags' context menu.
         const QPoint global = event->globalPosition().toPoint();
-        if ((global - m_rightPressPos).manhattanLength() >= QApplication::startDragDistance()) {
+        if ((global - m_rightPressPos).manhattanLength() >= QApplication::startDragDistance())
             m_rightPressPending = false;
-            // SC-05: the second menu when the button declares one; without one the
-            // first menu, whose third level is what a right drag is for there.
-            if (openPreview(!m_rightMenuPath.isEmpty())) {
-                m_dragging = true;
-                m_dragLeftHeld = false;
-                if (m_active)
-                    m_active->setPreview(false);
-            }
-        }
     }
     if (m_dragging && m_active && m_mode == Mode::Preview) {
         // The preview menu is mouse-transparent, so the button keeps the implicit
@@ -2091,7 +2187,9 @@ void SecondaryButton::mouseReleaseEvent(QMouseEvent* event)
     const bool left = event->button() == Qt::LeftButton;
     const bool right = event->button() == Qt::RightButton;
     if (m_rightPressPending && right) {
-        // A right click that did not move: the tags this button captured.
+        // A right click that did not move: the tags this button captured (the
+        // only context menu a SecondaryButton has - right click no longer opens
+        // its secondary menu).
         m_rightPressPending = false;
         QPushButton::mouseReleaseEvent(event);
         showCapturedTagMenu();
@@ -2254,8 +2352,15 @@ bool SecondaryButton::eventFilter(QObject* watched, QEvent* event)
                 break;
             }
         }
-        if (!inMenu && !onButton)
+        if (!inMenu && !onButton) {
+            // A hover preview opened from a reftag starts its hold-drag gesture
+            // with a press on that tag; the tag is neither the button nor the
+            // menu, but it is the anchor. Keep the preview so the press does not
+            // make the menu vanish the moment the user holds the tag.
+            if (m_mode == Mode::Preview && m_previewAnchorRect.contains(global))
+                break;
             hideMenu();
+        }
         break;
     }
     case QEvent::MouseButtonRelease: {

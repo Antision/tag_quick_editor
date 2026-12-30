@@ -44,7 +44,7 @@
      <property name="group" stdset="0"><string>top</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_bandeau">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🎽 bandeau</string></property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>top</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_tube_top">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩱 tube top</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>top</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_underbust">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩱 underbust</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>top</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_bustier">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👙 bustier</string></property>

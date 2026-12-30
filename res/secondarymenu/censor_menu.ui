@@ -57,7 +57,7 @@
      <property name="implies" stdset="0"><string>censored</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_light_censor">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>light censor</string></property>
@@ -65,7 +65,7 @@
      <property name="implies" stdset="0"><string>censored</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_out_of_frame_censoring">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>out-of-frame censoring</string></property>
@@ -73,14 +73,14 @@
      <property name="implies" stdset="0"><string>censored</string></property>
     </widget>
    </item>
-   <item row="8" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_censored">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>censored</string></property>
      <property name="tags" stdset="0"><string>censored</string></property>
     </widget>
    </item>
-  <item row="9" column="0">
+  <item row="3" column="1">
     <widget class="QPushButton" name="chk_uncensored">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>uncensored</string></property>
@@ -88,7 +88,7 @@
      <property name="group" stdset="0"><string>censor</string></property>
     </widget>
   </item>
-  <item row="10" column="0">
+  <item row="4" column="1">
     <widget class="QPushButton" name="chk_censored_identity">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>censored identity</string></property>

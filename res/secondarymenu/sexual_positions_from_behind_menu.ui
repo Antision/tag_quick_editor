@@ -39,21 +39,21 @@
      <property name="tags" stdset="0"><string>bent over</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_prone_bone">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>prone bone</string></property>
      <property name="tags" stdset="0"><string>prone bone</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_standing_sex">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>standing sex</string></property>
      <property name="tags" stdset="0"><string>standing sex</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_top_down_bottom_up">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>top-down bottom-up</string></property>

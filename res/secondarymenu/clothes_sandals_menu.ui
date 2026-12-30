@@ -44,7 +44,7 @@
      <property name="group" stdset="0"><string>sandals</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_flip_flops">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🩴 flip-flops</string></property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>sandals</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_okobo">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👘 okobo</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>sandals</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_gladiator_sandals">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🏛️ gladiator sandals</string></property>

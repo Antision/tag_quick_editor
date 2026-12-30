@@ -144,6 +144,8 @@ void EditorControl::dropAll(std::set<std::shared_ptr<teTag>>&tags,teObject*owner
     }
 }
 
+int loadedListNormalisationDepth=0;
+
 void EditorControl::markMerged(teTag& survivor,teTag& absorbed){
     // Provenance first: the survivor's text is still the pre-merge spelling here
     // (every caller edits it afterwards), which is what dissolving restores.
@@ -171,10 +173,14 @@ void EditorControl::markMerged(teTag& survivor,teTag& absorbed){
     }
     record.absorbedPositions.append(position);
 
-    survivor.mergeSuppressed=true;
-    absorbed.mergeSuppressed=true;
-    if(taglistwidget&&taglistwidget->showing_list)
-        taglistwidget->showing_list->noteMergedForUndo(survivor,absorbed);
+    // A merge while a picture is being read is normalisation, not an undoable
+    // gesture: marking the survivors would make them refuse later auto-merges.
+    if(loadedListNormalisationDepth<=0){
+        survivor.mergeSuppressed=true;
+        absorbed.mergeSuppressed=true;
+        if(taglistwidget&&taglistwidget->showing_list)
+            taglistwidget->showing_list->noteMergedForUndo(survivor,absorbed);
+    }
 }
 
 void EditorControl::clearLinks(){

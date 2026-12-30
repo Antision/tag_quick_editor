@@ -46,7 +46,7 @@
      <property name="group" stdset="0"><string>strap</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
        <widget class="QPushButton" name="chk_panty_straps">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧷 panty straps</string></property>
@@ -54,7 +54,7 @@
      <property name="group" stdset="0"><string>strap</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
        <widget class="QPushButton" name="chk_criss_cross_straps">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧷 criss-cross straps</string></property>
@@ -62,7 +62,7 @@
      <property name="group" stdset="0"><string>strap</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_arm_strap">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🧷 arm strap</string></property>

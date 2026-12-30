@@ -124,6 +124,18 @@ public:
     void showPreviewAt(const QRect& anchor, std::shared_ptr<teTag> tag = {});
     /// Solidify the preview that is on screen (a click on the reftag).
     void pinShownMenu();
+    /// Hold-drag on a reftag: the preview becomes solid and interactive from the
+    /// press on, but stays un-pinned: ClothesHoverPreview owns that gesture.
+    void makeMenuInteractive();
+    /// Highlights the entry under `globalPos` at the deepest open level (the
+    /// reftag hold-drag follows the pointer while the tag keeps the mouse grab).
+    void setMenuHoverAt(const QPoint& globalPos);
+    /// Right press during the hold-drag: expand a launcher or toggle an entry,
+    /// the same thing a right press does while dragging a normal SecondaryButton.
+    bool rightPressMenuAt(const QPoint& globalPos);
+    /// Left release during the hold-drag: picks a leaf under `globalPos` (and
+    /// closes the menu); a launcher/blank keeps the menu up for pinning.
+    bool releaseMenuLeafAt(const QPoint& globalPos);
     /// Close the menu if this button is the one showing it.
     void dismissMenu();
     /// True while the menu is the click-through hover preview (not yet pinned).
@@ -435,6 +447,13 @@ private:
      * outlives the hover that created it. Cleared when the menu closes.
      */
     std::weak_ptr<teTag> m_anchorTag;
+    /// Global rect of the anchor that opened the hover preview (the reftag).
+    /// A press inside it belongs to the hold-drag gesture, not to "outside".
+    QRect m_previewAnchorRect;
+    /// During a reftag hold-drag: the level a right press just worked in.
+    /// Its left release must not pick an entry a second time (same role as
+    /// m_rightUsedMenu during a normal button drag).
+    SecondaryMenu* m_hoverRightUsedMenu = nullptr;
     /// How an entry rewrites that tag; empty when no editor installed a rule.
     std::function<bool(std::shared_ptr<teTag>, const QString&, const QStringList&)> m_rewriteSink;
     mutable QStringList m_familyTags;

@@ -44,7 +44,7 @@
      <property name="group" stdset="0"><string>crown</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_head_wreath">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🌸 head wreath</string></property>
@@ -52,7 +52,7 @@
      <property name="group" stdset="0"><string>crown</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_laurel_crown">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🌿 laurel crown</string></property>
@@ -60,7 +60,7 @@
      <property name="group" stdset="0"><string>crown</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_mini_crown">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👑 mini crown</string></property>
@@ -68,7 +68,7 @@
      <property name="group" stdset="0"><string>crown</string></property>
     </widget>
    </item>
-   <item row="7" column="0">
+   <item row="3" column="1">
     <widget class="QPushButton" name="chk_triangular_headpiece">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>💐 triangular headpiece</string></property>

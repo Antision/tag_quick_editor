@@ -46,21 +46,21 @@
      <property name="tags" stdset="0"><string>star-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_cross_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>cross-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>cross-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="5" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_diamond_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>diamond-shaped pupils</string></property>
      <property name="tags" stdset="0"><string>diamond-shaped pupils</string></property>
     </widget>
    </item>
-   <item row="6" column="0">
+   <item row="2" column="1">
     <widget class="QPushButton" name="chk_flower_shaped_pupils">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>flower-shaped pupils</string></property>

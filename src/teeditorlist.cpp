@@ -312,44 +312,52 @@ void teEditorList::readList(teTagList *input_taglist){
         return;                     // nothing to read (a picture without a caption)
     m_readingList=true;
     {
+        // Merges that happen while the list is read are normalisation: they
+        // must not leave mergeSuppressed on the survivors (see markMerged).
+        LoadedListNormalisationGuard normalising;
         // Reading a list is not editing it. The controls normalise what they read
         // (two mergeable clothes tags become one), and those merges must neither land
         // on the undo stack nor count as "the user changed something" - they were
         // undo steps before, so the first Ctrl+Z after opening a picture undid a merge
         // nobody had asked for.
         teTagList::ChangeSuppressor suppressor(connectedList);
-        // Tags absorbed below are erased when this goes out of scope, not while the
-        // editors are still reading the list.
-        teTagList::RetireDeferrer retireDeferrer(connectedList);
-        connect(connectedList,&teTagList::tagInserted,this,&teEditorList::onNewTagInserted,Qt::DirectConnection);
-        connect(connectedList,&teTagList::tagEdited,this,&teEditorList::onTagEdited,Qt::DirectConnection);
-        connect(connectedList,&teTagList::tagErased,this,&teEditorList::onTagErased,Qt::DirectConnection);
-        connect(connectedList,&teTagList::tagMoved,this,[this](std::shared_ptr<teTag>){ syncRefTagOrder(); },Qt::DirectConnection);
-        int tagsize=connectedList->size();
-        QVector<std::shared_ptr<teTag>>temtaglist = connectedList->getTags();
-        for(int i=0;i<tagsize;++i){
-            std::shared_ptr<teTag> co=temtaglist[i];
-            if(co->type!=teTag::tag)
-                continue;
-            for(teEditor*e:editorlist){
-                // TagHandling::Consumed means "a control absorbed this tag" (it was
-                // merged into another one). Removing it is the list's job, and this
-                // is the single place that decides it.
-                if(e->read(co)==TagHandling::Consumed&&connectedList){
-                    connectedList->retire(co);
-                    break;
+        {
+            // Tags absorbed below are erased when this goes out of scope, not while
+            // the editors are still reading the list.
+            teTagList::RetireDeferrer retireDeferrer(connectedList);
+            connect(connectedList,&teTagList::tagInserted,this,&teEditorList::onNewTagInserted,Qt::DirectConnection);
+            connect(connectedList,&teTagList::tagEdited,this,&teEditorList::onTagEdited,Qt::DirectConnection);
+            connect(connectedList,&teTagList::tagErased,this,&teEditorList::onTagErased,Qt::DirectConnection);
+            connect(connectedList,&teTagList::tagMoved,this,[this](std::shared_ptr<teTag>){ syncRefTagOrder(); },Qt::DirectConnection);
+            int tagsize=connectedList->size();
+            QVector<std::shared_ptr<teTag>>temtaglist = connectedList->getTags();
+            for(int i=0;i<tagsize;++i){
+                std::shared_ptr<teTag> co=temtaglist[i];
+                if(co->type!=teTag::tag)
+                    continue;
+                for(teEditor*e:editorlist){
+                    // TagHandling::Consumed means "a control absorbed this tag" (it was
+                    // merged into another one). Removing it is the list's job, and this
+                    // is the single place that decides it.
+                    if(e->read(co)==TagHandling::Consumed&&connectedList){
+                        connectedList->retire(co);
+                        break;
+                    }
                 }
             }
+            // A control may also have marked a tag while reading without reporting it
+            // (a merge marks the tag it absorbed from inside filter()), so hand every
+            // marked tag over as well. Both paths end in teTagList::retire().
+            for(const std::shared_ptr<teTag>& co : connectedList->getTags()){
+                if(co->retired)
+                    connectedList->retire(co);
+            }
         }
-        // A control may also have marked a tag while reading without reporting it
-        // (a merge marks the tag it absorbed from inside filter()), so hand every
-        // marked tag over as well. Both paths end in teTagList::retire().
-        for(const std::shared_ptr<teTag>& co : connectedList->getTags()){
-            if(co->retired)
-                connectedList->retire(co);
-        }
-        // Whatever the controls changed while reading is the state the first edit of
-        // this picture starts from.
+        // The deferred erases finished above. Only now is the list the state the
+        // user sees; snapshotting before the purge kept the absorbed tags in the
+        // baseline - a merge rewrote the survivor to the absorbed spelling, so the
+        // stale baseline held two identical spellings (or two still-unmerged ones)
+        // and the next undo restored that corrupted state.
         if(connectedList)
             connectedList->syncUndoBaseline();
     }

@@ -82,17 +82,31 @@ void WikiRenderView::setPage(const WikiCachedPage& page,bool keepScroll)
     const int scroll=verticalScrollBar()->value();
     m_images=page.images;
     m_tokenPostUrls=page.tokenPostUrls;
+    // A page snapshot can be older than the last alias click: async image and
+    // fetch callbacks keep the WikiCachedPage they captured before the user
+    // toggled a chip. The header must always show the store's live alias state
+    // for this tab, otherwise a late callback repaints a freshly toggled chip in
+    // its old colour (the bug reproduced 2026-12-30: store ON, document grey).
+    QStringList aliases=page.aliases;
+    QStringList shownAliases=page.shownAliases;
+    const QString tag=property("wikiTagName").toString();
+    if(!tag.isEmpty()){
+        if(const WikiRecord* record=WikiStore::instance().record(tag)){
+            aliases=record->aliases;
+            shownAliases=record->shownAliases;
+        }
+    }
     QString header;
     if(!page.title.isEmpty()){
         header+=QStringLiteral("<h1 style=\"color:#56c8ff;\">%1</h1>")
                     .arg(page.title.toHtmlEscaped());
-        if(!page.aliases.isEmpty()){
+        if(!aliases.isEmpty()){
             header+=QStringLiteral("<p>");
-            for(const QString& alias:page.aliases){
+            for(const QString& alias:aliases){
                 // Clicking an alias shows/hides it on the tag rows: green = shown,
                 // grey = hidden. The scheme is handled by
                 // WikiBrowserWindow::toggleAliasShown().
-                const bool shown=page.shownAliases.contains(alias);
+                const bool shown=shownAliases.contains(alias);
                 const QString href=QStringLiteral("wikialias:")
                     +QString::fromLatin1(QUrl::toPercentEncoding(alias));
                 // A span inside the link: QTextDocument paints the span background,
@@ -878,8 +892,17 @@ void WikiBrowserWindow::toggleAliasShown(WikiRenderView* view,const QString& ali
     // tag rows, and keep the manager in step when it is open and clean.
     if(const WikiRecord* updated=WikiStore::instance().record(tag)){
         const WikiCachedPage page=WikiStore::instance().makePage(*updated);
-        if(page.isValid())
+        if(page.isValid()){
             view->setPage(page,true);
+            // Clicking an anchor leaves Qt's link focus indicator (the dashed
+            // outline) selected around the chip. Drop it so the chip shows only
+            // its active/inactive fill.
+            QTextCursor cursor=view->textCursor();
+            if(cursor.hasSelection()){
+                cursor.clearSelection();
+                view->setTextCursor(cursor);
+            }
+        }
     }
     refreshWikiTagChips();
     if(auto* window=dynamic_cast<MainWindow*>(global_window))

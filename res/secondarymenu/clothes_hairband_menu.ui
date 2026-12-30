@@ -36,7 +36,7 @@
      <property name="group" stdset="0"><string>hairband</string></property>
     </widget>
    </item>
-   <item row="3" column="0">
+   <item row="0" column="1">
     <widget class="QPushButton" name="chk_bow_hairband">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>🎀 bow hairband</string></property>
@@ -44,7 +44,7 @@
      <property name="group" stdset="0"><string>hairband</string></property>
     </widget>
    </item>
-   <item row="4" column="0">
+   <item row="1" column="1">
     <widget class="QPushButton" name="chk_maid_headdress">
      <property name="checkable"><bool>true</bool></property>
      <property name="text"><string>👒 maid headdress</string></property>
