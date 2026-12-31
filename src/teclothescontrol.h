@@ -206,6 +206,7 @@ inline QStringList accessoryClothesTypes{
     // own name, so the clothes list has to know it as a type to capture it
     qsl("sleeves past wrists"),qsl("sleeves past fingers"),
     // accessories added with their menus
+    qsl("bell"),qsl("jingle bell"),qsl("cowbell"),
     qsl("tassel"),qsl("tassel hair ornament"),qsl("neck tassel"),qsl("hat tassel"),
     qsl("fringe trim"),qsl("pom pom (clothes)"),
     qsl("detached sleeves"),qsl("arm warmers"),qsl("single detached sleeve"),

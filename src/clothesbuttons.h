@@ -132,6 +132,9 @@ inline QVector<clothesAddArea> clothesAddAreas()
             { "clothes", 'P' },
         } },
         { "accessories", {
+            { "bow", 'T' },
+            { "ribbon", 'T' },
+            { "bell", 'T' },
             { "gloves", 'T' },
             { "bracelet", 'T' },
             { "ring", 'T' },
@@ -148,8 +151,6 @@ inline QVector<clothesAddArea> clothesAddAreas()
             { "pom pom (clothes)", 'B', "pom pom" },
             { "scrunchie", 'T' },
             { "drawstring", 'B' },
-            { "bow", 'T' },
-            { "ribbon", 'T' },
         } },
     };
 }

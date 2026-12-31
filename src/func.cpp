@@ -427,10 +427,13 @@ int save_config() {
         }
         configObj.insert("mainWindowSplitterLength", mainWindowSplitterLengthArr);
 
-        // In the maximized state, x()/y()/width()/height() is the rectangle covering the work area, save it for next time
-        // Upon startup, it becomes a normal window that fills the screen: a rectangle that stores the normal state.
-        const QRect windowGeom = global_window->isMaximized() ? global_window->normalGeometry()
-                                                              : global_window->geometry();
+        // mainwindowGeometry tracks the last floating (not maximized, not
+        // vertically/fully snapped) rectangle, updated by MainWindow itself.
+        // Saving the live geometry while snapped or maximized would restore a
+        // strange tall/full-screen window on the next launch.
+        const QRect windowGeom = mainwindowGeometry.width() > 0
+                                     ? mainwindowGeometry
+                                     : global_window->geometry();
         QJsonArray mainWindowSizeArr;
         mainWindowSizeArr.append(windowGeom.x());
         mainWindowSizeArr.append(windowGeom.y());

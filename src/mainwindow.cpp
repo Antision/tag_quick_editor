@@ -325,6 +325,111 @@ void refreshWikiTagChips()
         window->refreshWikiChips();
 }
 
+namespace {
+
+qint64 rectGapSquared(const QRect& a,const QRect& b)
+{
+    const qint64 dx=a.left()>b.right() ? a.left()-b.right()
+                  :(b.left()>a.right() ? b.left()-a.right() : 0);
+    const qint64 dy=a.top()>b.bottom() ? a.top()-b.bottom()
+                  :(b.top()>a.bottom() ? b.top()-a.bottom() : 0);
+    return dx*dx+dy*dy;
+}
+
+/// The screen showing the largest part of `rect`, or the closest one when none
+/// of it is on screen any more (a secondary monitor that was switched off).
+QScreen* screenNearestToRect(const QRect& rect)
+{
+    QScreen* best=nullptr;
+    qint64 bestScore=-1;
+    for(QScreen* screen: QGuiApplication::screens()){
+        const QRect available=screen->availableGeometry();
+        const QRect overlap=rect.intersected(available);
+        const qint64 score=overlap.isEmpty()
+            ?rectGapSquared(rect,available)
+            :-(qint64(overlap.width())*qint64(overlap.height()));
+        if(bestScore<0||score<bestScore){
+            bestScore=score;
+            best=screen;
+        }
+    }
+    return best?best:QGuiApplication::primaryScreen();
+}
+
+/// True when the window covers a screen's work-area height completely: the
+/// signature of Windows' vertical fill and side-by-side snap (both keep the
+/// window's width but span the full work-area height).
+bool rectFillsScreenAxis(const QRect& rect)
+{
+    if(rect.width()<=0||rect.height()<=0)
+        return false;
+    for(QScreen* screen: QGuiApplication::screens()){
+        const QRect available=screen->availableGeometry();
+        if(rect.intersected(available).isEmpty())
+            continue;
+        if(rect.top()<=available.top()+1&&rect.bottom()>=available.bottom()-1)
+            return true;
+    }
+    return false;
+}
+
+/// Windows 11's snap/arrange state (vertical fill, side-by-side snap). Resolved
+/// dynamically so older Windows versions simply report "not arranged".
+bool mainWindowIsArranged(QWidget* window)
+{
+#ifdef Q_OS_WIN
+    using IsWindowArrangedFn=BOOL(WINAPI*)(HWND);
+    static const IsWindowArrangedFn isArranged=[]{
+        const HMODULE user32=GetModuleHandleW(L"user32.dll");
+        return user32?reinterpret_cast<IsWindowArrangedFn>(
+                   GetProcAddress(user32,"IsWindowArranged")):nullptr;
+    }();
+    if(isArranged&&isArranged(reinterpret_cast<HWND>(window->winId())))
+        return true;
+#else
+    Q_UNUSED(window);
+#endif
+    return false;
+}
+
+/// Bring a restored window back to the nearest screen where it can be seen in
+/// full. A rect that fills a screen's height or width is a maximized / snapped
+/// snapshot, not a normal floating window: give it a comfortable size at the
+/// screen center instead of restoring a weird tall window (dragging the window
+/// to the top edge and restarting used to restore exactly that).
+QRect fitRestoredMainWindowGeometry(const QRect& desired)
+{
+    if(desired.width()<=0||desired.height()<=0)
+        return desired;
+    QScreen* screen=screenNearestToRect(desired);
+    if(!screen)
+        return desired;
+    const QRect available=screen->availableGeometry();
+    QRect result=desired;
+    const bool fillsHeight=result.height()>=available.height();
+    const bool fillsWidth=result.width()>=available.width();
+    if(fillsHeight){
+        result.setHeight(qMax(1,qRound(available.height()*0.85)));
+        if(fillsWidth)
+            result.setWidth(qMax(1,qRound(available.width()*0.85)));
+    }
+    result.setWidth(qMin(result.width(),available.width()));
+    result.setHeight(qMin(result.height(),available.height()));
+    if(fillsHeight)
+        result.moveCenter(available.center());
+    else
+        result.moveTopLeft(QPoint(
+            qBound(available.left(),result.left(),
+                   qMax(available.left(),available.right()-result.width()+1)),
+            qBound(available.top(),result.top(),
+                   qMax(available.top(),available.bottom()-result.height()+1))));
+    return result;
+}
+
+QPointer<QTimer> g_normalGeometryTimer;
+
+} // namespace
+
 MainWindow::MainWindow(QWidget *parent)
     : QMainWindow(parent)
     , ui(new Ui::MainWindow)
@@ -419,8 +524,29 @@ MainWindow::MainWindow(QWidget *parent)
     }
 
     setWindowIcon(QIcon(":/res/icon.ico"));
-    if(mainwindowGeometry.width()>0)
-        this->setGeometry(mainwindowGeometry);
+    {
+        // Restore the last normal geometry, but bring it onto the nearest
+        // visible screen first: a position saved on a monitor that is switched
+        // off used to launch the window off-screen, and a maximized / vertically
+        // filled snapshot used to restore as a strange tall normal window.
+        const QRect restored=mainwindowGeometry.width()>0
+            ?fitRestoredMainWindowGeometry(mainwindowGeometry)
+            :fitRestoredMainWindowGeometry(geometry());
+        if(restored.width()>0&&restored.height()>0){
+            mainwindowGeometry=restored;
+            setGeometry(restored);
+        }
+        auto* normalGeometryTimer=new QTimer(this);
+        normalGeometryTimer->setSingleShot(true);
+        normalGeometryTimer->setInterval(250);
+        connect(normalGeometryTimer,&QTimer::timeout,this,[this]{
+            if(isMaximized()||isMinimized()||isFullScreen()||mainWindowIsArranged(this)
+               ||rectFillsScreenAxis(geometry()))
+                return;
+            mainwindowGeometry=geometry();
+        });
+        g_normalGeometryTimer=normalGeometryTimer;
+    }
     splitter = new QSplitter(Qt::Horizontal);
     splitter->setStyleSheet("background-color:transparent");
     splitter->setAttribute(Qt::WA_TranslucentBackground);
@@ -1493,6 +1619,15 @@ bool MainWindow::eventFilter(QObject* watched, QEvent* event)
     }
     if (watched == ui->menuBar && event->type() == QEvent::Resize)
         updateMenuBarMask();
+    // Remember the last floating geometry for the next launch. The commit is
+    // debounced so the intermediate frames of a drag that ends in Windows'
+    // vertical fill / maximize never become the saved "normal" rect.
+    if (watched == this && (event->type() == QEvent::Move || event->type() == QEvent::Resize)) {
+        if (!isMaximized() && !isMinimized() && !isFullScreen()
+            && !mainWindowIsArranged(this) && !rectFillsScreenAxis(geometry())
+            && g_normalGeometryTimer)
+            g_normalGeometryTimer->start();
+    }
     // The hover highlighting of three window buttons (QSS: hover) occasionally cannot be drawn: small blocks of sub-controls on the semi-transparent window
     // Asynchronous redrawing will be lost (especially obvious after maximizing the switch, but the click function has always been normal, because the hit test is
     // another way). When hovering in and out, the button will be redrawn simultaneously to make up for the lost frames; redraw a 40x26
@@ -2711,6 +2846,11 @@ MainWindow::~MainWindow()
     // Detach the log target before the window that receives the lines dies.
     teSetLogTarget({});
 
+    // Flush a pending move/resize into the saved normal geometry, but never
+    // while the window is maximized or snapped (vertical fill / half snap).
+    if(!isMaximized()&&!isMinimized()&&!isFullScreen()
+       &&!mainWindowIsArranged(this)&&!rectFillsScreenAxis(geometry()))
+        mainwindowGeometry=geometry();
     save_config();
     WikiStore::instance().save();
     if(wikiSettings.clearCacheOnExit)

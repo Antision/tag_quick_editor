@@ -3,6 +3,7 @@
 #include "teeditorcontrol.h"
 #include "func.h"
 #include "litewindow.h"
+#include "svgicon.h"
 
 #include <QCheckBox>
 #include <QDialogButtonBox>
@@ -84,7 +85,7 @@ public:
             "QPushButton{color:white;border:1px solid #4c399e;background:transparent;"
             "padding:4px 14px;border-radius:3px;}"
             "QPushButton:hover{background:rgba(177,100,255,60);}"
-            "QPushButton#autoAdd, QPushButton#autoRemove{padding:0px;font-size:18pt;}"));
+            "QPushButton#autoAdd, QPushButton#autoRemove{padding:0px;}"));
 
         auto* root = new QVBoxLayout(panel);
         root->setContentsMargins(12, 10, 12, 10);
@@ -110,11 +111,17 @@ public:
         root->addWidget(m_table, 1);
 
         auto* rowButtons = new QHBoxLayout;
-        auto* addButton = new QPushButton(QStringLiteral("+"), panel);
+        auto* addButton = new QPushButton(panel);
         addButton->setObjectName(QStringLiteral("autoAdd"));
+        addButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/plus.svg"), QSize(18, 18)));
+        addButton->setIconSize(QSize(18, 18));
+        addButton->setToolTip(QStringLiteral("Add rule"));
         addButton->setFixedSize(38, 38);
-        auto* removeButton = new QPushButton(QStringLiteral("-"), panel);
+        auto* removeButton = new QPushButton(panel);
         removeButton->setObjectName(QStringLiteral("autoRemove"));
+        removeButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/minus.svg"), QSize(18, 18)));
+        removeButton->setIconSize(QSize(18, 18));
+        removeButton->setToolTip(QStringLiteral("Remove selected rules"));
         removeButton->setFixedSize(38, 38);
         rowButtons->addWidget(addButton);
         rowButtons->addWidget(removeButton);

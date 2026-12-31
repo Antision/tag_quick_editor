@@ -69,12 +69,18 @@ SettingsDialog::SettingsDialog(const QString& seedTag,QWidget* parent)
         "padding:4px 14px;border-radius:3px;}"
         "QPushButton:hover{background:rgba(177,100,255,60);}"
         "QPushButton:disabled{color:#777;border-color:#555;}"
-        // The + and - buttons are 38x38 squares: the 14px horizontal padding
-        // above left only 2px for the glyph, which clipped the "+" down to its
-        // vertical stroke. They get the whole square instead.
-        "QPushButton#addButton,QPushButton#removeButton{padding:0px;font-size:18pt;}"));
+        // The + and - buttons are 38x38 squares painted with the Lucide icons:
+        // the 14px horizontal padding above would leave too little room, so
+        // they get the whole square instead.
+        "QPushButton#addButton,QPushButton#removeButton{padding:0px;}"));
     ui->addButton->setFixedSize(38,38);
     ui->removeButton->setFixedSize(38,38);
+    ui->addButton->setText(QString());
+    ui->addButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/plus.svg"),QSize(18,18)));
+    ui->addButton->setIconSize(QSize(18,18));
+    ui->removeButton->setText(QString());
+    ui->removeButton->setIcon(svgicon::menuIcon(QStringLiteral(":/icons/minus.svg"),QSize(18,18)));
+    ui->removeButton->setIconSize(QSize(18,18));
     ui->table->horizontalHeader()->setSectionResizeMode(0,QHeaderView::Stretch);
     ui->table->horizontalHeader()->setSectionResizeMode(1,QHeaderView::ResizeToContents);
     ui->table->horizontalHeader()->setSectionResizeMode(2,QHeaderView::ResizeToContents);

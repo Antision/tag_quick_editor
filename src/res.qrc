@@ -36,6 +36,7 @@
         <file alias="pen-line.svg">../res/icons/pen-line.svg</file>
         <file alias="pin.svg">../res/icons/pin.svg</file>
         <file alias="plus.svg">../res/icons/plus.svg</file>
+        <file alias="minus.svg">../res/icons/minus.svg</file>
         <file alias="redo-2.svg">../res/icons/redo-2.svg</file>
         <file alias="save.svg">../res/icons/save.svg</file>
         <file alias="scissors.svg">../res/icons/scissors.svg</file>
@@ -100,6 +101,7 @@
         <file alias="clothes_apron_menu.ui">../res/secondarymenu/clothes_apron_menu.ui</file>
         <file alias="clothes_armor_menu.ui">../res/secondarymenu/clothes_armor_menu.ui</file>
         <file alias="clothes_bag_menu.ui">../res/secondarymenu/clothes_bag_menu.ui</file>
+        <file alias="clothes_bell_menu.ui">../res/secondarymenu/clothes_bell_menu.ui</file>
         <file alias="clothes_bikini_menu.ui">../res/secondarymenu/clothes_bikini_menu.ui</file>
         <file alias="clothes_bodysuit_menu.ui">../res/secondarymenu/clothes_bodysuit_menu.ui</file>
         <file alias="clothes_boots_menu.ui">../res/secondarymenu/clothes_boots_menu.ui</file>
